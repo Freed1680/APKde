@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag holding <name>.work.zip and optional *.patch.zip (leave empty to use work/)'
+        description: 'Release tag holding <name>.apk + <name>.work.zip (+ optional *.patch.zip). Empty = use work/'
         required: false
 
 permissions:
@@ -34,15 +34,21 @@ jobs:
           gh release download --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
           mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
 
-      - name: Get work folders (+ small patches) from the Release
+      - name: Get edits from the Release (re-decode the original APK, then apply your edits)
         if: env.TAG != ''
         run: |
           shopt -s nullglob
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern '*.work.zip' --pattern '*.patch.zip' --dir . --clobber
+            --pattern '*.apk' --pattern '*.work.zip' --pattern '*.patch.zip' --dir rel --clobber
+          rm -f rel/*-debugSigned.apk
           mkdir -p work
-          for z in *.work.zip;  do unzip -q -o "$z" -d work; done   # full decompiled folders first
-          for z in *.patch.zip; do unzip -q -o "$z" -d work; done   # then your changed files on top
+          for z in rel/*.work.zip; do
+            n=$(basename "$z" .work.zip)
+            [ -f "rel/$n.apk" ] || { echo "rel/$n.apk (original APK) must be attached to the release"; exit 1; }
+            java -jar tools/apktool.jar d "rel/$n.apk" -o "work/$n" -f   # full original, incl. assets/libs
+            unzip -q -o "$z" -d work                                      # your slim project on top
+          done
+          for z in rel/*.patch.zip; do unzip -q -o "$z" -d work; done   # small patches last
 
       - name: Build every folder in work/
         run: |

@@ -10,6 +10,9 @@ on:
       release_tag:
         description: 'Release tag holding the APK (leave empty to use input/)'
         required: false
+      keep:
+        description: 'Release mode: packages to keep, comma separated (default: the app package)'
+        required: false
 
 permissions:
   contents: write
@@ -20,6 +23,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      KEEP: ${{ inputs.keep }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,7 +42,9 @@ jobs:
 
       - name: Get APK(s) from the Release
         if: env.TAG != ''
-        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir input --clobber
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir input --clobber
+          rm -f input/*-debugSigned.apk      # skip APKs that the Build workflow attached earlier
 
       - name: Decompile every APK in input/
         run: |
@@ -48,8 +54,13 @@ jobs:
           for f in "${files[@]}"; do
             n=$(basename "$f" .apk)
             java -jar tools/apktool.jar d "$f" -o "work/$n" -f
-            tools/jadx/bin/jadx -d "java/$n" "$f" || true   # jadx exits non-zero on partial errors
+            tools/jadx/bin/jadx --export-gradle -d "java/$n" "$f" || true   # jadx exits non-zero on partial errors
           done
+
+      - name: Slim down to source-like files (Release mode)
+        if: env.TAG != ''
+        run: |
+          for d in work/*/; do bash scripts/slim.sh "$(basename "$d")" "$KEEP"; done
 
       - name: Upload result (work = editable, java = read-only)
         uses: actions/upload-artifact@v4
@@ -63,12 +74,14 @@ jobs:
       - name: Save editable work/
         run: |
           if [ -n "$TAG" ]; then
-            # large-file mode: attach work/<name> as <name>.work.zip to the same Release
+            # Release mode: attach the slim projects to the same Release
+            shopt -s nullglob
             for d in work/*/; do
               n=$(basename "$d")
-              (cd work && zip -qr "../$n.work.zip" "$n")
+              (cd work && zip -qr9 "../$n.work.zip" "$n")
+              if [ -d "java/$n" ]; then (cd java && zip -qr9 "../$n.src.zip" "$n"); fi
             done
-            gh release upload "$TAG" ./*.work.zip --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" *.work.zip *.src.zip --clobber --repo "$GITHUB_REPOSITORY"
           else
             # small-file mode: commit work/ into the repo
             git config user.name "github-actions[bot]"
