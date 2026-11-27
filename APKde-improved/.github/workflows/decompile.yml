@@ -1,0 +1,144 @@
+name: Decompile
+
+on:
+  push:
+    paths: ['input/*.apk']          # small APK: commit it to input/
+  release:
+    types: [published]              # large APK: attach it to a Release
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag holding the APK (leave empty to use input/)'
+        required: false
+      keep:
+        description: 'Release mode: packages to keep, comma separated (default: the app package)'
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  APKTOOL_VERSION: '3.0.2'
+  JADX_VERSION: '1.5.4'
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      KEEP: ${{ inputs.keep }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # --- Fix 2: cache tools between runs instead of re-downloading every time
+      - name: Cache tools
+        id: cache-tools
+        uses: actions/cache@v4
+        with:
+          path: tools
+          key: tools-apktool${{ env.APKTOOL_VERSION }}-jadx${{ env.JADX_VERSION }}
+
+      # --- Fix 1: pin jadx to an exact version (was: always "latest" release)
+      - name: Get tools
+        if: steps.cache-tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p tools
+          curl -fsSL -o tools/apktool.jar \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          gh release download "v${JADX_VERSION}" --repo skylot/jadx --pattern 'jadx-[0-9]*.zip' --dir tools
+          unzip -q tools/jadx-*.zip -d tools/jadx
+          chmod +x tools/jadx/bin/jadx
+
+      - name: Verify tools downloaded correctly
+        run: |
+          [ -s tools/apktool.jar ] || { echo "::error::apktool.jar is missing or empty"; exit 1; }
+          [ -x tools/jadx/bin/jadx ] || { echo "::error::jadx binary is missing (cache or download problem)"; exit 1; }
+
+      - name: Get APK(s) from the Release
+        if: env.TAG != ''
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir input --clobber
+          rm -f input/*-debugSigned.apk      # skip APKs that the Build workflow attached earlier
+
+      # --- Fix 3 & 6: report per-APK decompile failures explicitly instead of only "|| true"
+      - name: Decompile every APK in input/
+        run: |
+          shopt -s nullglob
+          files=(input/*.apk)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::No APK found in input/"; exit 1; }
+          failed=()
+          for f in "${files[@]}"; do
+            n=$(basename "$f" .apk)
+            echo "::group::Decompiling $n"
+            if ! java -jar tools/apktool.jar d "$f" -o "work/$n" -f; then
+              echo "::error::apktool failed to decode '$n'"
+              failed+=("$n (apktool)")
+            fi
+            # jadx can exit non-zero on partial decompile errors; that's expected and non-fatal,
+            # but a *total* failure (no output produced at all) should still be flagged.
+            tools/jadx/bin/jadx --export-gradle -d "java/$n" "$f" || true
+            if [ ! -d "java/$n" ] || [ -z "$(ls -A "java/$n" 2>/dev/null)" ]; then
+              echo "::warning::jadx produced no output for '$n' (resource-only APK or total failure)"
+            fi
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::Decompile failed for: ${failed[*]}"
+            exit 1
+          fi
+
+      - name: Slim down to source-like files (Release mode)
+        if: env.TAG != ''
+        run: |
+          for d in work/*/; do bash scripts/slim.sh "$(basename "$d")" "$KEEP"; done
+
+      # --- Fix 5: warn before a silent push failure when work/ is too large for git/GitHub limits
+      - name: Check work/ size before committing (small-file mode)
+        if: env.TAG == ''
+        run: |
+          limit_mb=90   # GitHub rejects pushes with files/refs over ~100MB; warn with headroom
+          size_mb=$(du -sm work | cut -f1)
+          echo "work/ is ${size_mb}MB"
+          if [ "$size_mb" -gt "$limit_mb" ]; then
+            echo "::warning::work/ is ${size_mb}MB, close to or over GitHub's push size limits."
+            echo "::warning::Consider using Release mode (attach the APK to a GitHub Release) instead of input/."
+          fi
+          big=$(find work -type f -size +50M)
+          if [ -n "$big" ]; then
+            echo "::warning::Files over 50MB found (GitHub blocks files over 100MB in a normal push):"
+            echo "$big"
+          fi
+
+      - name: Upload result (work = editable, java = read-only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: decompiled
+          retention-days: 7
+          path: |
+            work
+            java
+
+      - name: Save editable work/
+        run: |
+          if [ -n "$TAG" ]; then
+            # Release mode: attach the slim projects to the same Release
+            shopt -s nullglob
+            for d in work/*/; do
+              n=$(basename "$d")
+              (cd work && zip -qr9 "../$n.work.zip" "$n")
+              if [ -d "java/$n" ]; then (cd java && zip -qr9 "../$n.src.zip" "$n"); fi
+            done
+            gh release upload "$TAG" *.work.zip *.src.zip --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            # small-file mode: commit work/ into the repo
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add work
+            git diff --cached --quiet || (git commit -m "decompile: update work/" && git push)
+          fi
