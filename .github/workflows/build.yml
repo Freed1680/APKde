@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag holding <name>.work.zip (leave empty to use work/)'
+        description: 'Release tag holding <name>.work.zip and optional *.patch.zip (leave empty to use work/)'
         required: false
 
 permissions:
@@ -34,12 +34,15 @@ jobs:
           gh release download --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
           mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
 
-      - name: Get work folders from the Release
+      - name: Get work folders (+ small patches) from the Release
         if: env.TAG != ''
         run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.work.zip' --dir . --clobber
+          shopt -s nullglob
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.work.zip' --pattern '*.patch.zip' --dir . --clobber
           mkdir -p work
-          for z in *.work.zip; do unzip -q -o "$z" -d work; done
+          for z in *.work.zip;  do unzip -q -o "$z" -d work; done   # full decompiled folders first
+          for z in *.patch.zip; do unzip -q -o "$z" -d work; done   # then your changed files on top
 
       - name: Build every folder in work/
         run: |
