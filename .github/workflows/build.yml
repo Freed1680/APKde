@@ -2,12 +2,22 @@ name: Build
 
 on:
   push:
-    paths: ['work/**']
+    paths: ['work/**']              # small APK: edit work/ in the repo
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag holding <name>.work.zip (leave empty to use work/)'
+        required: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -17,14 +27,19 @@ jobs:
           java-version: '17'
 
       - name: Get tools
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p tools
           curl -fsSL -o tools/apktool.jar \
             https://github.com/iBotPeaches/Apktool/releases/download/v3.0.2/apktool_3.0.2.jar
           gh release download --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
           mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+
+      - name: Get work folders from the Release
+        if: env.TAG != ''
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.work.zip' --dir . --clobber
+          mkdir -p work
+          for z in *.work.zip; do unzip -q -o "$z" -d work; done
 
       - name: Build every folder in work/
         run: |
@@ -44,3 +59,7 @@ jobs:
         with:
           name: signed-apk
           path: output/*.apk
+
+      - name: Attach signed APK to the Release
+        if: env.TAG != ''
+        run: gh release upload "$TAG" output/*.apk --clobber --repo "$GITHUB_REPOSITORY"

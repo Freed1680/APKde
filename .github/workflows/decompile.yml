@@ -2,8 +2,14 @@ name: Decompile
 
 on:
   push:
-    paths: ['input/*.apk']
+    paths: ['input/*.apk']          # small APK: commit it to input/
+  release:
+    types: [published]              # large APK: attach it to a Release
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag holding the APK (leave empty to use input/)'
+        required: false
 
 permissions:
   contents: write
@@ -11,6 +17,9 @@ permissions:
 jobs:
   decompile:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -20,8 +29,6 @@ jobs:
           java-version: '17'
 
       - name: Get tools
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p tools
           curl -fsSL -o tools/apktool.jar \
@@ -29,11 +36,15 @@ jobs:
           gh release download --repo skylot/jadx --pattern 'jadx-[0-9]*.zip' --dir tools
           unzip -q tools/jadx-*.zip -d tools/jadx
 
+      - name: Get APK(s) from the Release
+        if: env.TAG != ''
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir input --clobber
+
       - name: Decompile every APK in input/
         run: |
           shopt -s nullglob
           files=(input/*.apk)
-          [ ${#files[@]} -gt 0 ] || { echo "No APK in input/"; exit 1; }
+          [ ${#files[@]} -gt 0 ] || { echo "No APK found"; exit 1; }
           for f in "${files[@]}"; do
             n=$(basename "$f" .apk)
             java -jar tools/apktool.jar d "$f" -o "work/$n" -f
@@ -44,13 +55,24 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: decompiled
+          retention-days: 7
           path: |
             work
             java
 
-      - name: Commit work/ so you can edit it
+      - name: Save editable work/
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add work
-          git diff --cached --quiet || (git commit -m "decompile: update work/" && git push)
+          if [ -n "$TAG" ]; then
+            # large-file mode: attach work/<name> as <name>.work.zip to the same Release
+            for d in work/*/; do
+              n=$(basename "$d")
+              (cd work && zip -qr "../$n.work.zip" "$n")
+            done
+            gh release upload "$TAG" ./*.work.zip --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            # small-file mode: commit work/ into the repo
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add work
+            git diff --cached --quiet || (git commit -m "decompile: update work/" && git push)
+          fi
