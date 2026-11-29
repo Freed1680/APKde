@@ -1,0 +1,60 @@
+{
+  "provenance": {
+    "packages": {
+      "com.example.game": [
+        "manifest package",
+        "package of a High-confidence menu candidate (6 classes)"
+      ],
+      "com.example.game.menu": [
+        "user: custom keep"
+      ]
+    },
+    "classes": {
+      "com.example.game.FloatMenu": [
+        "implements native methods of the analysed library",
+        "menu candidate (High, score 18)"
+      ],
+      "com.example.game.FloatMenu$Item": [
+        "nested/outer class of com.example.game.FloatMenu"
+      ],
+      "com.example.game.MainActivity": [
+        "menu candidate (Medium, score 6)"
+      ],
+      "com.example.game.MenuActivity": [
+        "implements native methods of the analysed library",
+        "menu candidate (High, score 25)"
+      ],
+      "com.example.game.Native_Util": [
+        "implements native methods of the analysed library",
+        "menu candidate (High, score 10)"
+      ]
+    }
+  },
+  "unmatched_user_entries": [],
+  "unmatched_auto_entries": [
+    {
+      "class": "com.example.game.Extra",
+      "note": "named by a native symbol/registration of the library but not defined in the analysed DEX files; not added"
+    }
+  ],
+  "dependency_truncated": false,
+  "settings": {
+    "dep_depth": 2,
+    "max_classes": 3000,
+    "min_confidence": "Medium",
+    "max_auto_package_classes": 150,
+    "excluded_prefixes": [
+      "androidx.",
+      "android.",
+      "kotlin.",
+      "kotlinx.",
+      "java.",
+      "javax.",
+      "dalvik.",
+      "com.google.android.",
+      "com.google.firebase.",
+      "org.jetbrains.",
+      "org.intellij."
+    ]
+  }
+}

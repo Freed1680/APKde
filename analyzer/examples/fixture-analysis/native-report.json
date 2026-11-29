@@ -1,0 +1,648 @@
+{
+  "target_library": "hela.so",
+  "target_found": true,
+  "available_libraries": {
+    "base": [
+      "lib/x86_64/hela.so"
+    ],
+    "other": [
+      "lib/x86_64/hela.so"
+    ]
+  },
+  "base": {
+    "target": [
+      {
+        "name": "hela.so",
+        "size": 14160,
+        "limitations": [],
+        "supported": true,
+        "abi": "x86_64",
+        "machine": "x86-64",
+        "bits": 64,
+        "elf_type": "DYN",
+        "soname": null,
+        "needed": [],
+        "has_section_headers": true,
+        "symbols_source": "section .dynsym",
+        "static_symbols": 0,
+        "stripped": true,
+        "exports": {
+          "count": 3,
+          "functions": [
+            {
+              "name": "Java_com_example_game_Native_1Util_do_1it__I",
+              "address": 4368,
+              "size": 8,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            },
+            {
+              "name": "JNI_OnLoad",
+              "address": 4376,
+              "size": 55,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            },
+            {
+              "name": "Java_com_example_game_MenuActivity_openMenu",
+              "address": 4358,
+              "size": 10,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            }
+          ],
+          "other_count": 0
+        },
+        "imports": {
+          "count": 4,
+          "names": [
+            "_ITM_deregisterTMCloneTable",
+            "_ITM_registerTMCloneTable",
+            "__cxa_finalize",
+            "__gmon_start__"
+          ]
+        },
+        "static_symbol_names_sample": [],
+        "jni_exports": [
+          {
+            "symbol": "Java_com_example_game_Native_1Util_do_1it__I",
+            "address": 4368,
+            "size": 8,
+            "table": "dynsym",
+            "decoded": {
+              "symbol": "Java_com_example_game_Native_1Util_do_1it__I",
+              "package": "com.example.game",
+              "class": "Native_Util",
+              "fqcn": "com.example.game.Native_Util",
+              "method": "do_it",
+              "overloaded": true,
+              "arg_signature": "I",
+              "arg_types": [
+                "I"
+              ],
+              "escapes": [
+                "_1",
+                "_1"
+              ],
+              "ambiguous": false,
+              "fqcn_verified_by_dex": "com.example.game.Native_Util"
+            },
+            "confidence": "Confirmed",
+            "evidence": [
+              "exported symbol Java_com_example_game_Native_1Util_do_1it__I in dynsym (JNI binds by name)",
+              "re-mangling DEX class com.example.game.Native_Util reproduces the symbol exactly"
+            ],
+            "dex_match": [
+              {
+                "class": "com.example.game.Native_Util",
+                "dex": "classes.dex",
+                "form": "long"
+              }
+            ]
+          },
+          {
+            "symbol": "Java_com_example_game_MenuActivity_openMenu",
+            "address": 4358,
+            "size": 10,
+            "table": "dynsym",
+            "decoded": {
+              "symbol": "Java_com_example_game_MenuActivity_openMenu",
+              "package": "com.example.game",
+              "class": "MenuActivity",
+              "fqcn": "com.example.game.MenuActivity",
+              "method": "openMenu",
+              "overloaded": false,
+              "arg_signature": null,
+              "arg_types": null,
+              "escapes": [],
+              "ambiguous": false
+            },
+            "confidence": "Confirmed",
+            "evidence": [
+              "exported symbol Java_com_example_game_MenuActivity_openMenu in dynsym (JNI binds by name)",
+              "no DEX native method re-mangles to this symbol (class may live in another APK/DEX or decode is ambiguous)"
+            ],
+            "dex_match": []
+          }
+        ],
+        "jni_onload": {
+          "present": true,
+          "address": 4376,
+          "size": 55,
+          "thumb": false,
+          "exported_dynamic": true
+        },
+        "jni_onunload_present": false,
+        "native_methods": [
+          {
+            "how": "exported Java_* symbol",
+            "class": "com.example.game.Native_Util",
+            "method": "do_it",
+            "signature": "I",
+            "address": 4368,
+            "confidence": "Confirmed",
+            "symbol": "Java_com_example_game_Native_1Util_do_1it__I"
+          },
+          {
+            "how": "exported Java_* symbol",
+            "class": "com.example.game.MenuActivity",
+            "method": "openMenu",
+            "signature": null,
+            "address": 4358,
+            "confidence": "Confirmed",
+            "symbol": "Java_com_example_game_MenuActivity_openMenu"
+          },
+          {
+            "how": "RegisterNatives table",
+            "class": null,
+            "method": "nativeInit",
+            "signature": "()V",
+            "address": 4345,
+            "confidence": "Strong Evidence",
+            "class_candidates": [
+              "com/example/game/FloatMenu"
+            ]
+          },
+          {
+            "how": "RegisterNatives table",
+            "class": null,
+            "method": "nativeAdd",
+            "signature": "(I)I",
+            "address": 4350,
+            "confidence": "Strong Evidence",
+            "class_candidates": [
+              "com/example/game/FloatMenu"
+            ]
+          }
+        ],
+        "deep": true,
+        "register_natives": {
+          "call_sites_total": 1,
+          "call_sites_in_jni_onload": 1,
+          "call_sites": [
+            {
+              "address": 4418,
+              "kind": "x86 mov/call [reg+0x6b8]",
+              "function": "JNI_OnLoad",
+              "in_jni_onload": true
+            }
+          ],
+          "note": "A RegisterNatives call site is detected by the machine instruction that loads slot 215 of the JNIEnv function table; it is an indication, not proof.",
+          "relocation_info": {
+            "rela": 13,
+            "rel": 0,
+            "relr": 0,
+            "android_packed": 0,
+            "errors": []
+          },
+          "tables": [
+            {
+              "address": 16416,
+              "entries": 2
+            }
+          ],
+          "status": "Strong Evidence"
+        },
+        "registered_methods": [
+          {
+            "native_method": "nativeInit",
+            "signature": "()V",
+            "function_address": 4345,
+            "table_address": 16416,
+            "class": null,
+            "class_candidates": [
+              "com/example/game/FloatMenu"
+            ],
+            "evidence": [
+              "JNINativeMethod-shaped entry at 0x4020: name string, valid JNI signature, function pointer into executable code",
+              "no DEX native method with this name and signature: Java class unknown",
+              "RegisterNatives is called in JNI_OnLoad; entry itself is a complete name+signature+function triple"
+            ],
+            "confidence": "Strong Evidence"
+          },
+          {
+            "native_method": "nativeAdd",
+            "signature": "(I)I",
+            "function_address": 4350,
+            "table_address": 16416,
+            "class": null,
+            "class_candidates": [
+              "com/example/game/FloatMenu"
+            ],
+            "evidence": [
+              "JNINativeMethod-shaped entry at 0x4038: name string, valid JNI signature, function pointer into executable code",
+              "no DEX native method with this name and signature: Java class unknown",
+              "RegisterNatives is called in JNI_OnLoad; entry itself is a complete name+signature+function triple"
+            ],
+            "confidence": "Strong Evidence"
+          }
+        ],
+        "class_name_strings": {
+          "count": 1,
+          "app_like": [
+            "com/example/game/FloatMenu"
+          ],
+          "framework_like": [],
+          "note": "strings shaped like JNI class names; hints only - not evidence of registration"
+        },
+        "hint_strings": [
+          "Java_com_example_game_MenuActivity_openMenu",
+          "com/example/game/FloatMenu"
+        ],
+        "entry": "lib/x86_64/hela.so",
+        "abi_dir": "x86_64",
+        "sha256": "9035a63a80ed55676c6764058cfe9ff05d36d864721c402f938ca6bc124ba6d7",
+        "tool_crosscheck": {
+          "available": true,
+          "tool": "readelf --dyn-syms",
+          "readelf_defined_symbols": 3,
+          "analyzer_defined_symbols": 3,
+          "readelf_java_symbols": 2,
+          "analyzer_java_symbols": 2,
+          "match": true
+        }
+      }
+    ],
+    "inventory": [
+      {
+        "entry": "lib/x86_64/hela.so",
+        "abi_dir": "x86_64",
+        "size": 14160,
+        "sha256": "9035a63a80ed55676c6764058cfe9ff05d36d864721c402f938ca6bc124ba6d7",
+        "abi": "x86_64",
+        "jni_exports": 2,
+        "has_jni_onload": true,
+        "stripped": true,
+        "error": null
+      }
+    ]
+  },
+  "other": {
+    "target": [
+      {
+        "name": "hela.so",
+        "size": 15552,
+        "limitations": [],
+        "supported": true,
+        "abi": "x86_64",
+        "machine": "x86-64",
+        "bits": 64,
+        "elf_type": "DYN",
+        "soname": null,
+        "needed": [],
+        "has_section_headers": true,
+        "symbols_source": "section .dynsym",
+        "static_symbols": 30,
+        "stripped": false,
+        "exports": {
+          "count": 4,
+          "functions": [
+            {
+              "name": "Java_com_example_game_Extra_added",
+              "address": 4376,
+              "size": 10,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            },
+            {
+              "name": "Java_com_example_game_Native_1Util_do_1it__I",
+              "address": 4368,
+              "size": 8,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            },
+            {
+              "name": "JNI_OnLoad",
+              "address": 4386,
+              "size": 55,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            },
+            {
+              "name": "Java_com_example_game_MenuActivity_openMenu",
+              "address": 4358,
+              "size": 10,
+              "type": "FUNC",
+              "bind": "GLOBAL"
+            }
+          ],
+          "other_count": 0
+        },
+        "imports": {
+          "count": 4,
+          "names": [
+            "_ITM_deregisterTMCloneTable",
+            "_ITM_registerTMCloneTable",
+            "__cxa_finalize",
+            "__gmon_start__"
+          ]
+        },
+        "static_symbol_names_sample": [
+          "crtstuff.c",
+          "deregister_tm_clones",
+          "register_tm_clones",
+          "__do_global_dtors_aux",
+          "completed.0",
+          "__do_global_dtors_aux_fini_array_entry",
+          "frame_dummy",
+          "__frame_dummy_init_array_entry",
+          "libhela_b.so.c",
+          "nat_init",
+          "nat_add",
+          "methods",
+          "crtstuff.c",
+          "__FRAME_END__",
+          "_DYNAMIC",
+          "__TMC_END__",
+          "__dso_handle",
+          "_init",
+          "__GNU_EH_FRAME_HDR",
+          "_fini",
+          "_GLOBAL_OFFSET_TABLE_",
+          "JNI_OnLoad",
+          "Java_com_example_game_Extra_added",
+          "Java_com_example_game_MenuActivity_openMenu",
+          "Java_com_example_game_Native_1Util_do_1it__I"
+        ],
+        "jni_exports": [
+          {
+            "symbol": "Java_com_example_game_Extra_added",
+            "address": 4376,
+            "size": 10,
+            "table": "dynsym",
+            "decoded": {
+              "symbol": "Java_com_example_game_Extra_added",
+              "package": "com.example.game",
+              "class": "Extra",
+              "fqcn": "com.example.game.Extra",
+              "method": "added",
+              "overloaded": false,
+              "arg_signature": null,
+              "arg_types": null,
+              "escapes": [],
+              "ambiguous": false
+            },
+            "confidence": "Confirmed",
+            "evidence": [
+              "exported symbol Java_com_example_game_Extra_added in dynsym (JNI binds by name)",
+              "no DEX native method re-mangles to this symbol (class may live in another APK/DEX or decode is ambiguous)"
+            ],
+            "dex_match": []
+          },
+          {
+            "symbol": "Java_com_example_game_Native_1Util_do_1it__I",
+            "address": 4368,
+            "size": 8,
+            "table": "dynsym",
+            "decoded": {
+              "symbol": "Java_com_example_game_Native_1Util_do_1it__I",
+              "package": "com.example.game",
+              "class": "Native_Util",
+              "fqcn": "com.example.game.Native_Util",
+              "method": "do_it",
+              "overloaded": true,
+              "arg_signature": "I",
+              "arg_types": [
+                "I"
+              ],
+              "escapes": [
+                "_1",
+                "_1"
+              ],
+              "ambiguous": false,
+              "fqcn_verified_by_dex": "com.example.game.Native_Util"
+            },
+            "confidence": "Confirmed",
+            "evidence": [
+              "exported symbol Java_com_example_game_Native_1Util_do_1it__I in dynsym (JNI binds by name)",
+              "re-mangling DEX class com.example.game.Native_Util reproduces the symbol exactly"
+            ],
+            "dex_match": [
+              {
+                "class": "com.example.game.Native_Util",
+                "dex": "classes.dex",
+                "form": "long"
+              }
+            ]
+          },
+          {
+            "symbol": "Java_com_example_game_MenuActivity_openMenu",
+            "address": 4358,
+            "size": 10,
+            "table": "dynsym",
+            "decoded": {
+              "symbol": "Java_com_example_game_MenuActivity_openMenu",
+              "package": "com.example.game",
+              "class": "MenuActivity",
+              "fqcn": "com.example.game.MenuActivity",
+              "method": "openMenu",
+              "overloaded": false,
+              "arg_signature": null,
+              "arg_types": null,
+              "escapes": [],
+              "ambiguous": false,
+              "fqcn_verified_by_dex": "com.example.game.MenuActivity"
+            },
+            "confidence": "Confirmed",
+            "evidence": [
+              "exported symbol Java_com_example_game_MenuActivity_openMenu in dynsym (JNI binds by name)",
+              "re-mangling DEX class com.example.game.MenuActivity reproduces the symbol exactly"
+            ],
+            "dex_match": [
+              {
+                "class": "com.example.game.MenuActivity",
+                "dex": "classes2.dex",
+                "form": "short"
+              }
+            ]
+          }
+        ],
+        "jni_onload": {
+          "present": true,
+          "address": 4386,
+          "size": 55,
+          "thumb": false,
+          "exported_dynamic": true
+        },
+        "jni_onunload_present": false,
+        "native_methods": [
+          {
+            "how": "exported Java_* symbol",
+            "class": "com.example.game.Extra",
+            "method": "added",
+            "signature": null,
+            "address": 4376,
+            "confidence": "Confirmed",
+            "symbol": "Java_com_example_game_Extra_added"
+          },
+          {
+            "how": "exported Java_* symbol",
+            "class": "com.example.game.Native_Util",
+            "method": "do_it",
+            "signature": "I",
+            "address": 4368,
+            "confidence": "Confirmed",
+            "symbol": "Java_com_example_game_Native_1Util_do_1it__I"
+          },
+          {
+            "how": "exported Java_* symbol",
+            "class": "com.example.game.MenuActivity",
+            "method": "openMenu",
+            "signature": null,
+            "address": 4358,
+            "confidence": "Confirmed",
+            "symbol": "Java_com_example_game_MenuActivity_openMenu"
+          },
+          {
+            "how": "RegisterNatives table",
+            "class": "com.example.game.FloatMenu",
+            "method": "nativeInit",
+            "signature": "()V",
+            "address": 4345,
+            "confidence": "Confirmed",
+            "class_candidates": []
+          },
+          {
+            "how": "RegisterNatives table",
+            "class": "com.example.game.FloatMenu",
+            "method": "nativeAdd",
+            "signature": "(I)I",
+            "address": 4350,
+            "confidence": "Confirmed",
+            "class_candidates": []
+          }
+        ],
+        "deep": true,
+        "register_natives": {
+          "call_sites_total": 1,
+          "call_sites_in_jni_onload": 1,
+          "call_sites": [
+            {
+              "address": 4428,
+              "kind": "x86 mov/call [reg+0x6b8]",
+              "function": "JNI_OnLoad",
+              "in_jni_onload": true
+            }
+          ],
+          "note": "A RegisterNatives call site is detected by the machine instruction that loads slot 215 of the JNIEnv function table; it is an indication, not proof.",
+          "relocation_info": {
+            "rela": 13,
+            "rel": 0,
+            "relr": 0,
+            "android_packed": 0,
+            "errors": []
+          },
+          "tables": [
+            {
+              "address": 16416,
+              "entries": 2
+            }
+          ],
+          "status": "Confirmed"
+        },
+        "registered_methods": [
+          {
+            "native_method": "nativeInit",
+            "signature": "()V",
+            "function_address": 4345,
+            "table_address": 16416,
+            "class": "com.example.game.FloatMenu",
+            "class_candidates": [],
+            "evidence": [
+              "JNINativeMethod-shaped entry at 0x4020: name string, valid JNI signature, function pointer into executable code",
+              "DEX class com.example.game.FloatMenu declares native nativeInit()V (unique match)",
+              "the code that references this table and calls RegisterNatives also references the string 'com/example/game/FloatMenu' (static cross-reference)"
+            ],
+            "function_symbol": "nat_init",
+            "class_source_dex": "classes2.dex",
+            "confidence": "Confirmed"
+          },
+          {
+            "native_method": "nativeAdd",
+            "signature": "(I)I",
+            "function_address": 4350,
+            "table_address": 16416,
+            "class": "com.example.game.FloatMenu",
+            "class_candidates": [],
+            "evidence": [
+              "JNINativeMethod-shaped entry at 0x4038: name string, valid JNI signature, function pointer into executable code",
+              "DEX class com.example.game.FloatMenu declares native nativeAdd(I)I (unique match)",
+              "the code that references this table and calls RegisterNatives also references the string 'com/example/game/FloatMenu' (static cross-reference)"
+            ],
+            "function_symbol": "nat_add",
+            "class_source_dex": "classes2.dex",
+            "confidence": "Confirmed"
+          }
+        ],
+        "class_name_strings": {
+          "count": 1,
+          "app_like": [
+            "com/example/game/FloatMenu"
+          ],
+          "framework_like": [],
+          "note": "strings shaped like JNI class names; hints only - not evidence of registration"
+        },
+        "hint_strings": [
+          "Java_com_example_game_MenuActivity_openMenu",
+          "com/example/game/FloatMenu"
+        ],
+        "entry": "lib/x86_64/hela.so",
+        "abi_dir": "x86_64",
+        "sha256": "578454fc5bd7e2a655121f071f79bbbca87339004e74b8fa531a1807a397127f",
+        "tool_crosscheck": {
+          "available": true,
+          "tool": "readelf --dyn-syms",
+          "readelf_defined_symbols": 4,
+          "analyzer_defined_symbols": 4,
+          "readelf_java_symbols": 3,
+          "analyzer_java_symbols": 3,
+          "match": true
+        }
+      }
+    ],
+    "inventory": [
+      {
+        "entry": "lib/x86_64/hela.so",
+        "abi_dir": "x86_64",
+        "size": 15552,
+        "sha256": "578454fc5bd7e2a655121f071f79bbbca87339004e74b8fa531a1807a397127f",
+        "abi": "x86_64",
+        "jni_exports": 3,
+        "has_jni_onload": true,
+        "stripped": false,
+        "error": null
+      }
+    ]
+  },
+  "diff": [
+    {
+      "abi_dir": "x86_64",
+      "status": "changed",
+      "size_a": 14160,
+      "size_b": 15552,
+      "exports_added": [
+        "Java_com_example_game_Extra_added"
+      ],
+      "exports_removed": [],
+      "jni_symbols_added": [
+        "Java_com_example_game_Extra_added"
+      ],
+      "jni_symbols_removed": [],
+      "registered_natives_added": [],
+      "registered_natives_removed": [],
+      "imports_added": [],
+      "imports_removed": [],
+      "note": "a changed library hash with no symbol/JNI difference means the machine code or data changed; that is not visible at symbol level"
+    }
+  ],
+  "confidence_levels": {
+    "Confirmed": "exported Java_* symbol, or RegisterNatives table entry proven by cross-reference + unique DEX match",
+    "Strong Evidence": "complete JNINativeMethod entry plus a RegisterNatives call in JNI_OnLoad / unique DEX match, no cross-reference proof",
+    "Candidate": "partial evidence",
+    "Unknown": "dynamic registration suspected, nothing recoverable"
+  },
+  "limitations": [
+    "static analysis only: methods registered from code that is encrypted, generated at runtime or hidden behind indirect calls cannot be resolved here",
+    "Ghidra is not part of this pipeline; ELF/JNI analysis is done by apkanalyzer (cross-checked with readelf when present)"
+  ]
+}

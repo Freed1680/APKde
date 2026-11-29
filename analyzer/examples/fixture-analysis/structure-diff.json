@@ -1,0 +1,211 @@
+{
+  "a": {
+    "path": "/tmp/apkt_gdolhf9t/base.apk",
+    "kind": "apk",
+    "entries": 6
+  },
+  "b": {
+    "path": "/tmp/apkt_gdolhf9t/other.apk",
+    "kind": "apk",
+    "entries": 8
+  },
+  "summary": {
+    "added": 2,
+    "removed": 0,
+    "changed": 5,
+    "same": 1,
+    "unreadable": 0
+  },
+  "by_category": {
+    "manifest": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "same": 0,
+      "unreadable": 0
+    },
+    "meta-inf": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "same": 0,
+      "unreadable": 0
+    },
+    "assets": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "same": 0,
+      "unreadable": 0
+    },
+    "dex": {
+      "added": 1,
+      "removed": 0,
+      "changed": 1,
+      "same": 0,
+      "unreadable": 0
+    },
+    "native": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "same": 0,
+      "unreadable": 0
+    },
+    "resources": {
+      "added": 1,
+      "removed": 0,
+      "changed": 0,
+      "same": 1,
+      "unreadable": 0
+    }
+  },
+  "added": [
+    "classes2.dex",
+    "res/layout/float_menu.xml"
+  ],
+  "removed": [],
+  "changed": [
+    "AndroidManifest.xml",
+    "META-INF/CERT.RSA",
+    "assets/cfg.json",
+    "classes.dex",
+    "lib/x86_64/hela.so"
+  ],
+  "same_count": 1,
+  "duplicate_entries": {
+    "a": {},
+    "b": {}
+  },
+  "issues": {
+    "a": [],
+    "b": []
+  },
+  "entries": [
+    {
+      "name": "AndroidManifest.xml",
+      "category": "manifest",
+      "size_a": 1676,
+      "sha256_a": "50e26934e04f20256241694786f45b0a8d0302fb19bdc837a24b42a357d6c00b",
+      "size_b": 2132,
+      "sha256_b": "7c3694495a5aff6233193fdbeac161ed487e56d830b5163bba40eff290f6d6d1",
+      "status": "changed",
+      "size_changed": true,
+      "byte_diff": {
+        "first_diff_offset": 4,
+        "common_prefix_bytes": 4,
+        "common_suffix_bytes": 51,
+        "size_a": 1676,
+        "size_b": 2132
+      }
+    },
+    {
+      "name": "META-INF/CERT.RSA",
+      "category": "meta-inf",
+      "size_a": 1,
+      "sha256_a": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd",
+      "size_b": 1,
+      "sha256_b": "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c",
+      "status": "changed",
+      "size_changed": false,
+      "note": "signing metadata: expected to differ when an APK is re-signed; not a code change by itself",
+      "byte_diff": {
+        "first_diff_offset": 0,
+        "common_prefix_bytes": 0,
+        "common_suffix_bytes": 0,
+        "size_a": 1,
+        "size_b": 1,
+        "differing_bytes": 1
+      }
+    },
+    {
+      "name": "assets/cfg.json",
+      "category": "assets",
+      "size_a": 7,
+      "sha256_a": "afbf9d0f3560b0fd7795e81c42a0a79ee6b6fc67e064f77826aee642cad28d91",
+      "size_b": 7,
+      "sha256_b": "2b5442799fccc3af2e7e790017697373913b7afcac933d72fb5876de994f659a",
+      "status": "changed",
+      "size_changed": false,
+      "note": "same size, different content (hash differs)",
+      "byte_diff": {
+        "first_diff_offset": 5,
+        "common_prefix_bytes": 5,
+        "common_suffix_bytes": 1,
+        "size_a": 7,
+        "size_b": 7,
+        "differing_bytes": 1
+      },
+      "text_diff": {
+        "lines_shown": 5,
+        "lines_total": 5,
+        "diff": [
+          "--- a/assets/cfg.json",
+          "+++ b/assets/cfg.json",
+          "@@ -1 +1 @@",
+          "-{\"v\":1}",
+          "+{\"v\":2}"
+        ]
+      }
+    },
+    {
+      "name": "classes.dex",
+      "category": "dex",
+      "size_a": 864,
+      "sha256_a": "1a909a1218a1e9391403e570856ad82946f1e13f90721cd632ae0fbfc80fb132",
+      "size_b": 816,
+      "sha256_b": "d3065b3a373a9a70886e83a4d81786d66816a91cc2d63c1ca02f05a00a0d6eed",
+      "status": "changed",
+      "size_changed": true,
+      "code_verdict": "see dex-diff.json: only classes/methods decide whether code changed",
+      "byte_diff": {
+        "first_diff_offset": 8,
+        "common_prefix_bytes": 8,
+        "common_suffix_bytes": 17,
+        "size_a": 864,
+        "size_b": 816
+      }
+    },
+    {
+      "name": "classes2.dex",
+      "category": "dex",
+      "size_b": 1244,
+      "sha256_b": "d697cd58cc361f3f35074e79e863e7d0e3d0ff2eddb2fbfedf3ab7dc31972d08",
+      "status": "added"
+    },
+    {
+      "name": "lib/x86_64/hela.so",
+      "category": "native",
+      "size_a": 14160,
+      "sha256_a": "9035a63a80ed55676c6764058cfe9ff05d36d864721c402f938ca6bc124ba6d7",
+      "size_b": 15552,
+      "sha256_b": "578454fc5bd7e2a655121f071f79bbbca87339004e74b8fa531a1807a397127f",
+      "status": "changed",
+      "size_changed": true,
+      "byte_diff": {
+        "first_diff_offset": 40,
+        "common_prefix_bytes": 40,
+        "common_suffix_bytes": 31,
+        "size_a": 14160,
+        "size_b": 15552
+      }
+    },
+    {
+      "name": "res/layout/float_menu.xml",
+      "category": "resources",
+      "size_b": 556,
+      "sha256_b": "cd4bbadf92eb5dc44a5dcd063a8227960dc1ef329cead240ac314641933fd6c5",
+      "status": "added"
+    },
+    {
+      "name": "res/raw/same.bin",
+      "category": "resources",
+      "size_a": 4,
+      "sha256_a": "0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5",
+      "size_b": 4,
+      "sha256_b": "0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5",
+      "status": "same"
+    }
+  ],
+  "entries_truncated": false
+}

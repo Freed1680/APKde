@@ -1,0 +1,108 @@
+{
+  "base": {
+    "package": "com.example.game",
+    "version_code": "1",
+    "version_name": "1.1",
+    "uses_permissions": [
+      "android.permission.INTERNET"
+    ],
+    "permissions_declared": [],
+    "components": {
+      "activities": [
+        {
+          "name": "com.example.game.MainActivity",
+          "exported": "true",
+          "enabled": null,
+          "permission": null,
+          "process": null,
+          "actions": [
+            "android.intent.action.MAIN"
+          ],
+          "categories": [
+            "android.intent.category.LAUNCHER"
+          ],
+          "launcher": true
+        }
+      ],
+      "activity_aliases": [],
+      "services": [],
+      "receivers": [],
+      "providers": []
+    },
+    "meta_data": [],
+    "min_sdk": "21",
+    "target_sdk": "33",
+    "application": {
+      "name": null,
+      "label": "Game",
+      "debuggable": "false",
+      "extract_native_libs": null,
+      "allow_backup": null,
+      "theme": null
+    }
+  },
+  "other": {
+    "package": "com.example.game",
+    "version_code": "1",
+    "version_name": "1.1",
+    "uses_permissions": [
+      "android.permission.INTERNET",
+      "android.permission.SYSTEM_ALERT_WINDOW"
+    ],
+    "permissions_declared": [],
+    "components": {
+      "activities": [
+        {
+          "name": "com.example.game.MainActivity",
+          "exported": "true",
+          "enabled": null,
+          "permission": null,
+          "process": null,
+          "actions": [
+            "android.intent.action.MAIN"
+          ],
+          "categories": [
+            "android.intent.category.LAUNCHER"
+          ],
+          "launcher": true
+        },
+        {
+          "name": "com.example.game.MenuActivity",
+          "exported": "false",
+          "enabled": null,
+          "permission": null,
+          "process": null,
+          "actions": [],
+          "categories": [],
+          "launcher": false
+        }
+      ],
+      "activity_aliases": [],
+      "services": [
+        {
+          "name": "com.example.game.FloatService",
+          "exported": "false",
+          "enabled": null,
+          "permission": null,
+          "process": null,
+          "actions": [],
+          "categories": [],
+          "launcher": false
+        }
+      ],
+      "receivers": [],
+      "providers": []
+    },
+    "meta_data": [],
+    "min_sdk": "21",
+    "target_sdk": "33",
+    "application": {
+      "name": null,
+      "label": "Game",
+      "debuggable": "false",
+      "extract_native_libs": null,
+      "allow_backup": null,
+      "theme": null
+    }
+  }
+}

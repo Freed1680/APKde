@@ -1,0 +1,9 @@
+# symbol<TAB>java class<TAB>method<TAB>signature<TAB>confidence<TAB>library [abi]
+# Class/method are only filled when supported by evidence.
+-	?	nativeAdd	(I)I	Strong Evidence	hela.so [x86_64]
+-	?	nativeInit	()V	Strong Evidence	hela.so [x86_64]
+-	com.example.game.FloatMenu	nativeAdd	(I)I	Confirmed	hela.so [x86_64]
+-	com.example.game.FloatMenu	nativeInit	()V	Confirmed	hela.so [x86_64]
+Java_com_example_game_Extra_added	com.example.game.Extra	added	?	Confirmed	hela.so [x86_64]
+Java_com_example_game_MenuActivity_openMenu	com.example.game.MenuActivity	openMenu	?	Confirmed	hela.so [x86_64]
+Java_com_example_game_Native_1Util_do_1it__I	com.example.game.Native_Util	do_it	I	Confirmed	hela.so [x86_64]

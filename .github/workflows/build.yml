@@ -71,6 +71,15 @@ jobs:
           done
           for z in rel/*.patch.zip; do unzip -q -o "$z" -d work; done   # small patches last
 
+      # --- Optional: apps built against a non-standard framework (frameworks/*.apk, see frameworks/README.md)
+      - name: Install extra frameworks (if any)
+        run: |
+          shopt -s nullglob
+          for fw in frameworks/*.apk; do
+            echo "Installing framework $fw"
+            java -jar tools/apktool.jar if "$fw"
+          done
+
       # --- Fix 4: wipe stale build/output dirs so old APKs never leak into new artifacts
       - name: Clean previous build output
         run: rm -rf build output
@@ -101,8 +110,26 @@ jobs:
           fi
           [ -n "$(ls -A build 2>/dev/null)" ] || { echo "::error::No APKs were produced"; exit 1; }
 
+      # Default: uber-apk-signer's debug key (unchanged behaviour). If the four secrets below exist, your own keystore is used.
+      # The keystore is written to RUNNER_TEMP only, never into the repository, and deleted afterwards.
       - name: Align + sign
-        run: java -jar tools/uber-apk-signer.jar -a build -o output --allowResign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Signing with the keystore from repository secrets"
+            ks="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign \
+              --ks "$ks" --ksAlias "$KEY_ALIAS" --ksPass "$KEYSTORE_PASSWORD" --ksKeyPass "$KEY_PASSWORD"
+            rm -f "$ks"
+          else
+            echo "Signing with the debug key (no keystore secrets set)"
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign
+          fi
 
       - name: Verify signed output exists
         run: |
@@ -110,6 +137,7 @@ jobs:
           apks=(output/*.apk)
           [ ${#apks[@]} -gt 0 ] || { echo "::error::No signed APK was produced"; exit 1; }
           echo "Signed APKs:"; ls -la output/*.apk
+          if [ -f scripts/verify_apk.py ]; then python3 scripts/verify_apk.py "${apks[@]}" > /dev/null || { python3 scripts/verify_apk.py "${apks[@]}"; echo "::error::APK sanity check failed"; exit 1; }; fi
 
       - uses: actions/upload-artifact@v4
         with:

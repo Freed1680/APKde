@@ -1,0 +1,163 @@
+{
+  "structural": {
+    "dex_added": [
+      "classes2.dex"
+    ],
+    "dex_removed": [],
+    "dex_changed": [
+      "classes.dex"
+    ],
+    "dex_same": [],
+    "files": [
+      {
+        "name": "classes.dex",
+        "size_a": 864,
+        "sha256_a": "1a909a1218a1e9391403e570856ad82946f1e13f90721cd632ae0fbfc80fb132",
+        "classes_a": 4,
+        "methods_a": 5,
+        "version_a": "035",
+        "integrity_ok_a": true,
+        "size_b": 816,
+        "sha256_b": "d3065b3a373a9a70886e83a4d81786d66816a91cc2d63c1ca02f05a00a0d6eed",
+        "classes_b": 3,
+        "methods_b": 5,
+        "version_b": "035",
+        "integrity_ok_b": true,
+        "status": "changed"
+      },
+      {
+        "name": "classes2.dex",
+        "size_b": 1244,
+        "sha256_b": "d697cd58cc361f3f35074e79e863e7d0e3d0ff2eddb2fbfedf3ab7dc31972d08",
+        "classes_b": 4,
+        "methods_b": 9,
+        "version_b": "035",
+        "integrity_ok_b": true,
+        "status": "added"
+      }
+    ],
+    "total_classes": {
+      "a": 4,
+      "b": 7
+    },
+    "total_methods": {
+      "a": 5,
+      "b": 11
+    },
+    "duplicate_class_definitions": {
+      "a": {},
+      "b": {}
+    }
+  },
+  "class": {
+    "added": {
+      "count": 4,
+      "items": [
+        {
+          "class": "com.example.game.FloatMenu$Item",
+          "dex": "classes2.dex"
+        },
+        {
+          "class": "com.example.game.FloatMenu",
+          "dex": "classes2.dex"
+        },
+        {
+          "class": "com.example.game.MenuActivity",
+          "dex": "classes2.dex"
+        },
+        {
+          "class": "com.example.game.menu.Theme",
+          "dex": "classes2.dex"
+        }
+      ],
+      "truncated": false
+    },
+    "removed": {
+      "count": 1,
+      "items": [
+        {
+          "class": "com.lib.Third",
+          "dex": "classes.dex"
+        }
+      ],
+      "truncated": false
+    },
+    "changed": {
+      "count": 1,
+      "items": [
+        {
+          "class": "com.example.game.MainActivity",
+          "dex_a": "classes.dex",
+          "dex_b": "classes.dex",
+          "reasons": [
+            "methods: +0 -0 ~1"
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "moved_between_dex": {
+      "count": 0,
+      "items": [],
+      "truncated": false
+    },
+    "unchanged_count": 2,
+    "packages_added": [
+      "com.example.game.menu"
+    ],
+    "packages_removed": [
+      "com.lib"
+    ],
+    "package_class_count_delta": [
+      {
+        "package": "com.example.game",
+        "classes_a": 3,
+        "classes_b": 6
+      },
+      {
+        "package": "com.lib",
+        "classes_a": 1,
+        "classes_b": 0
+      },
+      {
+        "package": "com.example.game.menu",
+        "classes_a": 0,
+        "classes_b": 1
+      }
+    ]
+  },
+  "method": {
+    "added_total": 0,
+    "removed_total": 0,
+    "changed_total": 1,
+    "by_class": {
+      "com.example.game.MainActivity": {
+        "added": [],
+        "removed": [],
+        "changed": [
+          {
+            "method": "onCreate(Landroid/os/Bundle;)V",
+            "reasons": [
+              "instructions differ"
+            ],
+            "insns_a": 2,
+            "insns_b": 3
+          }
+        ]
+      }
+    },
+    "by_class_truncated": false,
+    "note": "Methods of classes that were added or removed as a whole are not listed here; see class.added/removed."
+  },
+  "byte_level": {
+    "classes.dex": {
+      "first_diff_offset": 8,
+      "common_prefix_bytes": 8,
+      "common_suffix_bytes": 17,
+      "size_a": 864,
+      "size_b": 816
+    }
+  },
+  "raw_hash_differs_but_classes_identical": [],
+  "not_compared": "annotations, static initial values and debug info are not part of the class signature"
+}

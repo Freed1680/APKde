@@ -1,0 +1,23 @@
+# tools downloaded by workflows
+tools/
+# analyzer / pipeline scratch
+inputs/
+analysis/
+work_full/
+tmp_decode/
+slim/
+ModifiedProject/
+build/
+output/
+logs/
+__pycache__/
+*.pyc
+# results are artifacts, not source
+repo/release/output/*
+!repo/release/output/.gitkeep
+# never commit signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.b64

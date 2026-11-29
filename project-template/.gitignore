@@ -1,0 +1,11 @@
+# never commit signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.b64
+signing/*.txt
+# build output
+build/
+output/
+tools/

@@ -1,0 +1,93 @@
+{
+  "tool": "apkanalyzer",
+  "version": "1.0.0",
+  "base": "/tmp/apkt_gdolhf9t/base.apk",
+  "other": "/tmp/apkt_gdolhf9t/other.apk",
+  "lib": "hela.so",
+  "inputs": {
+    "base": {
+      "kind": "apk",
+      "entries": 6,
+      "dex": [
+        "classes.dex"
+      ],
+      "issues": [],
+      "sha256": "6c85e4af071e5f28ab5f61b640092621ad3ff3ba324a973ec63d96e40d60d478"
+    },
+    "other": {
+      "kind": "apk",
+      "entries": 8,
+      "dex": [
+        "classes.dex",
+        "classes2.dex"
+      ],
+      "issues": [],
+      "sha256": "b4560b9dd6c3b02e3e62fbe2ddb5d6aac0b8c078c3f8c67e69666e080a6da00c"
+    }
+  },
+  "structure": {
+    "added": 2,
+    "removed": 0,
+    "changed": 5,
+    "same": 1,
+    "unreadable": 0
+  },
+  "dex": {
+    "files_added": [
+      "classes2.dex"
+    ],
+    "files_removed": [],
+    "files_changed": [
+      "classes.dex"
+    ],
+    "classes_added": 4,
+    "classes_removed": 1,
+    "classes_changed": 1,
+    "methods_added": 0,
+    "methods_removed": 0,
+    "methods_changed": 1,
+    "raw_hash_differs_but_classes_identical": []
+  },
+  "native": {
+    "target_found": true,
+    "abis": [
+      "x86_64"
+    ]
+  },
+  "menu_candidates": {
+    "total": 6,
+    "high": 3,
+    "medium": 1
+  },
+  "keep": {
+    "packages": 2,
+    "classes": 5,
+    "user_entries": 1,
+    "unmatched_user_entries": 0,
+    "dependency_truncated": false
+  },
+  "smali": "skipped (no apktool-decoded trees supplied)",
+  "stage_seconds": {
+    "structure comparison": 0.0,
+    "manifest": 0.0,
+    "DEX comparison": 0.0,
+    "layouts and resources": 0.0,
+    "native libraries and JNI": 0.01,
+    "menu candidate discovery": 0.0,
+    "keep lists": 0.0,
+    "smali comparison": 0.0
+  },
+  "errors": [],
+  "files": [
+    "dex-diff.json",
+    "jni-symbols.txt",
+    "keep-classes.txt",
+    "keep-packages.txt",
+    "keep-report.json",
+    "manifest-diff.json",
+    "manifests.json",
+    "menu-candidates.json",
+    "native-report.json",
+    "structure-diff.json"
+  ]
+}

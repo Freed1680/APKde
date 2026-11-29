@@ -1,0 +1,309 @@
+name: Analyze
+
+# Compare two APKs, analyse hela.so / JNI, find menu-code candidates, build a keep list, decompile
+# (slim for reading + FULL for a buildable project), build + sign a test APK and package everything.
+# Run it from the Actions tab (works from the GitHub mobile site). Inputs are APKs in input/analyze/ or in a Release.
+# The original Decompile and Build workflows are unchanged in behaviour.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_apk:
+        description: 'Base APK file name - the project is built from THIS one (in input/analyze/ or in the Release)'
+        required: true
+        default: 'base.apk'
+      compare_apk:
+        description: 'Second APK to compare against (file name)'
+        required: true
+        default: 'compare.apk'
+      release_tag:
+        description: 'Release tag holding both APKs (large files). Empty = use input/analyze/'
+        required: false
+      native_lib:
+        description: 'Native library to analyse'
+        required: false
+        default: 'hela.so'
+      custom_keep:
+        description: 'Extra classes/packages to keep, comma separated (merged with the automatic list, never replaces it)'
+        required: false
+      mode:
+        description: 'analyze-only = stop after the reports + keep list (edit input/analyze/custom-keep.txt, then run again); full = continue'
+        type: choice
+        options: [full, analyze-only]
+        default: full
+      dep_depth:
+        description: 'Dependency depth of the keep list, 0-4'
+        required: false
+        default: '2'
+      with_jadx:
+        description: 'Also produce readable Java in the slim output (slower)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read            # nothing is pushed; results are uploaded as artifacts
+
+env:
+  APKTOOL_VERSION: '3.0.2'
+  SIGNER_VERSION: '1.3.0'
+  JADX_VERSION: '1.5.4'
+  JAVA_TOOL_OPTIONS: '-Xmx5g'   # keep the JVM inside the runner's RAM
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ inputs.base_apk }}
+      CMP: ${{ inputs.compare_apk }}
+      TAG: ${{ inputs.release_tag }}
+      LIB: ${{ inputs.native_lib }}
+      CUSTOM_KEEP: ${{ inputs.custom_keep }}
+      MODE: ${{ inputs.mode }}
+      DEP_DEPTH: ${{ inputs.dep_depth }}
+      WITH_JADX: ${{ inputs.with_jadx }}
+      PYTHONPATH: analyzer
+      OUT: repo/release/output
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Inputs reach the shell only through env vars (never interpolated into the script text).
+      - name: Validate inputs
+        run: |
+          for v in "$BASE" "$CMP" "$LIB"; do
+            case "$v" in
+              ''|*/*|*\\*|*..*) echo "::error::Bad file name '$v' (no paths, no '..')"; exit 1;;
+            esac
+          done
+          [ "$BASE" != "$CMP" ] || { echo "::error::base_apk and compare_apk must be two different files"; exit 1; }
+          case "$DEP_DEPTH" in [0-4]) ;; *) echo "::error::dep_depth must be 0-4"; exit 1;; esac
+          mkdir -p "$OUT" logs inputs
+
+      - name: Cache tools
+        id: cache-tools
+        uses: actions/cache@v4
+        with:
+          path: tools
+          key: analyze-tools-apktool${{ env.APKTOOL_VERSION }}-signer${{ env.SIGNER_VERSION }}
+
+      - name: Get tools
+        if: steps.cache-tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p tools
+          curl -fsSL -o tools/apktool.jar \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer \
+            --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+
+      - name: Get jadx (only when with_jadx is on)
+        if: env.WITH_JADX == 'true'
+        run: |
+          mkdir -p tools
+          gh release download "v${JADX_VERSION}" --repo skylot/jadx --pattern 'jadx-[0-9]*.zip' --dir tools
+          unzip -q tools/jadx-*.zip -d tools/jadx
+          chmod +x tools/jadx/bin/jadx
+
+      - name: Verify tools downloaded correctly
+        run: |
+          for f in tools/apktool.jar tools/uber-apk-signer.jar; do
+            [ -s "$f" ] || { echo "::error::$f is missing or empty (cache or download problem)"; exit 1; }
+          done
+
+      - name: Get the two APKs
+        run: |
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$BASE" --pattern "$CMP" --dir inputs --clobber
+          else
+            for f in "$BASE" "$CMP"; do
+              [ -f "input/analyze/$f" ] || { echo "::error::input/analyze/$f not found. Upload it there, or give a release_tag."; exit 1; }
+              cp "input/analyze/$f" inputs/
+            done
+          fi
+          for f in "$BASE" "$CMP"; do
+            [ -s "inputs/$f" ] || { echo "::error::inputs/$f is missing or empty"; exit 1; }
+          done
+          ls -la inputs
+
+      - name: Check inputs (ZIP structure, corrupt files, path traversal names, duplicate entries)
+        run: |
+          if python3 -m apkanalyzer validate "inputs/$BASE" "inputs/$CMP" > logs/validate.json; then
+            cat logs/validate.json
+          else
+            cat logs/validate.json
+            echo "::error::An input is not a usable APK/ZIP/DEX file (details printed above)"
+            exit 1
+          fi
+
+      # Decode with Apktool: base = FULL decode (needed for the buildable project, also used for the smali comparison),
+      # compare = smali only (-r skips resources: faster). A failure here is recorded, not fatal for the analysis.
+      - name: Decode both APKs with Apktool
+        run: |
+          mkdir -p work_full tmp_decode
+          set +e
+          timeout 50m java -jar tools/apktool.jar d "inputs/$BASE" -o work_full/base -f > logs/apktool-base.log 2>&1
+          echo "BASE_DECODE=$?" >> "$GITHUB_ENV"
+          timeout 40m java -jar tools/apktool.jar d -r "inputs/$CMP" -o tmp_decode/other -f > logs/apktool-compare.log 2>&1
+          echo "OTHER_DECODE=$?" >> "$GITHUB_ENV"
+          tail -n 3 logs/apktool-base.log logs/apktool-compare.log
+          exit 0
+
+      - name: Analyze (compare, DEX, native/JNI, menu candidates, keep list)
+        run: |
+          args=()
+          for f in input/analyze/custom-keep.txt input/analyze/keep-classes.txt input/analyze/keep-packages.txt; do
+            if [ -f "$f" ]; then args+=(--custom-keep-file "$f"); fi
+          done
+          smali=()
+          if [ "$BASE_DECODE" = 0 ] && [ "$OTHER_DECODE" = 0 ]; then
+            smali=(--smali-base work_full/base --smali-other tmp_decode/other)
+          else
+            echo "::warning::Apktool decode failed for one APK (base=$BASE_DECODE compare=$OTHER_DECODE): smali-level comparison skipped"
+          fi
+          timeout 90m python3 -m apkanalyzer analyze \
+            --base "inputs/$BASE" --other "inputs/$CMP" --out analysis --lib "$LIB" \
+            --custom-keep "$CUSTOM_KEEP" --dep-depth "$DEP_DEPTH" "${args[@]}" "${smali[@]}"
+
+      # ---------------------------------------------------------------- full mode only
+      - name: Slim decompile (for reading / searching classes only - NOT a build source)
+        if: env.MODE == 'full'
+        run: |
+          mkdir -p slim/work slim/java
+          if [ -d work_full/base ]; then cp -a work_full/base slim/work/base; fi
+          if [ -d tmp_decode/other ]; then cp -a tmp_decode/other slim/work/other; fi
+          if [ "$WITH_JADX" = true ]; then
+            tools/jadx/bin/jadx -d slim/java/base "inputs/$BASE" > logs/jadx-base.log 2>&1 || true
+            tools/jadx/bin/jadx -d slim/java/other "inputs/$CMP" > logs/jadx-compare.log 2>&1 || true
+          fi
+          for n in base other; do
+            [ -d "slim/work/$n" ] || continue
+            SLIM_WORK_DIR=slim/work SLIM_JAVA_DIR=slim/java \
+            KEEP_PACKAGES_FILE=analysis/keep-packages.txt KEEP_CLASSES_FILE=analysis/keep-classes.txt \
+              bash scripts/slim.sh "$n" || echo "::warning::slim step failed for '$n' (see log above)"
+          done
+          (cd slim && zip -qr9 "../$OUT/SlimDecompile.zip" .) || true
+
+      - name: Assemble the buildable development repository (from the FULL decode of the base APK)
+        if: env.MODE == 'full'
+        run: |
+          if [ "$BASE_DECODE" != 0 ] || [ ! -f work_full/base/apktool.yml ]; then
+            echo "::error::Full decode of the base APK failed (exit $BASE_DECODE): no ModifiedProject can be made. See logs/apktool-base.log"
+            echo "PROJECT_OK=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          name=$(printf '%s' "${BASE%.*}" | tr -c 'A-Za-z0-9._-' '_')
+          python3 scripts/assemble_project.py --decoded work_full/base --name "$name" --analysis analysis \
+            --out ModifiedProject --source-apk "inputs/$BASE" --apktool-version "$APKTOOL_VERSION"
+          echo "PROJECT_NAME=$name" >> "$GITHUB_ENV"
+          echo "PROJECT_OK=true" >> "$GITHUB_ENV"
+
+      - name: Build test APK
+        if: env.MODE == 'full' && env.PROJECT_OK == 'true'
+        run: |
+          set +e
+          mkdir -p build
+          for fw in ModifiedProject/frameworks/*.apk; do [ -f "$fw" ] && java -jar tools/apktool.jar if "$fw"; done
+          timeout 60m java -jar tools/apktool.jar b "ModifiedProject/work/$PROJECT_NAME" -o build/ModifiedProject.apk > logs/build.log 2>&1
+          code=$?
+          python3 scripts/build_report.py --log logs/build.log --exit-code "$code" --out logs --apk build/ModifiedProject.apk
+          echo "BUILD_EXIT=$code" >> "$GITHUB_ENV"
+          exit 0
+
+      - name: Sign + verify the test APK (only when the build succeeded)
+        if: env.MODE == 'full' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0'
+        run: |
+          set +e
+          java -jar tools/uber-apk-signer.jar -a build -o output --allowResign > logs/sign.log 2>&1
+          sign=$?
+          apk=$(ls output/*.apk 2>/dev/null | head -1)
+          ok=false
+          if [ "$sign" = 0 ] && [ -n "$apk" ]; then
+            java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk" >> logs/sign.log 2>&1 && \
+            python3 scripts/verify_apk.py "$apk" --json logs/verify.json > /dev/null && ok=true
+          fi
+          if [ "$ok" = true ]; then
+            cp "$apk" "$OUT/ModifiedProject.apk"
+            echo "APK_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "::error::Signing or verification failed - no ModifiedProject.apk is published (see logs/sign.log, logs/verify.json)"
+            echo "APK_OK=false" >> "$GITHUB_ENV"
+          fi
+          exit 0
+
+      # ---------------------------------------------------------------- packaging (runs even if a step above failed)
+      - name: Package results
+        if: always()
+        run: |
+          mkdir -p "$OUT" analysis/logs
+          [ -d logs ] && cp -a logs/. analysis/logs/ || true
+          [ -f logs/build-status.json ] && cp logs/build-status.json analysis/ || true
+          [ -f logs/build-error.txt ] && cp logs/build-error.txt analysis/ || true
+          if [ -d analysis ]; then rm -f "$OUT/AnalysisReport.zip"; (cd analysis && zip -qr9 "../$OUT/AnalysisReport.zip" .); fi
+          if [ "$PROJECT_OK" = true ] && [ -d ModifiedProject ]; then
+            rm -f "$OUT/ModifiedProject.zip"; (cd ModifiedProject && zip -qr9 "../$OUT/ModifiedProject.zip" .)
+          fi
+          ls -la "$OUT"
+          {
+            echo "## Result"
+            [ -f analysis/summary.md ] && head -c 20000 analysis/summary.md
+            echo
+            echo "### Outputs"
+            for f in AnalysisReport.zip ModifiedProject.zip ModifiedProject.apk SlimDecompile.zip; do
+              if [ -f "$OUT/$f" ]; then echo "- $f ($(du -h "$OUT/$f" | cut -f1))"; else echo "- $f: not produced"; fi
+            done
+            if [ -f logs/build-status.json ]; then echo; echo '```json'; cat logs/build-status.json; echo '```'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload AnalysisReport.zip
+        if: always() && hashFiles('repo/release/output/AnalysisReport.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnalysisReport
+          path: repo/release/output/AnalysisReport.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload ModifiedProject.zip
+        if: always() && hashFiles('repo/release/output/ModifiedProject.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedProject
+          path: repo/release/output/ModifiedProject.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload ModifiedProject.apk
+        if: always() && hashFiles('repo/release/output/ModifiedProject.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedProject-apk
+          path: repo/release/output/ModifiedProject.apk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload SlimDecompile.zip (reading only)
+        if: always() && hashFiles('repo/release/output/SlimDecompile.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlimDecompile
+          path: repo/release/output/SlimDecompile.zip
+          retention-days: 14
+          compression-level: 0
+
+      # Artifacts are uploaded first, so the reports/logs are available even when this step turns the run red.
+      - name: Fail the run if the full pipeline did not finish
+        if: always() && env.MODE == 'full'
+        run: |
+          if [ "$PROJECT_OK" != true ]; then echo "::error::No ModifiedProject (full decode failed). The analysis reports are still in the AnalysisReport artifact."; exit 1; fi
+          if [ "$BUILD_EXIT" != 0 ]; then echo "::error::Test build FAILED (see build-error.txt inside AnalysisReport). ModifiedProject.zip is still available for fixing."; exit 1; fi
+          if [ "$APK_OK" != true ]; then echo "::error::The APK was built but signing/verification failed; ModifiedProject.apk was NOT published."; exit 1; fi

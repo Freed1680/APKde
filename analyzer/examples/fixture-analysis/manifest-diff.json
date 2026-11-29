@@ -1,0 +1,22 @@
+{
+  "package": null,
+  "version": null,
+  "permissions_added": [
+    "android.permission.SYSTEM_ALERT_WINDOW"
+  ],
+  "permissions_removed": [],
+  "components_added": [
+    {
+      "type": "activities",
+      "name": "com.example.game.MenuActivity"
+    },
+    {
+      "type": "services",
+      "name": "com.example.game.FloatService"
+    }
+  ],
+  "components_removed": [],
+  "components_changed": [],
+  "application_changed": {},
+  "sdk_changed": {}
+}

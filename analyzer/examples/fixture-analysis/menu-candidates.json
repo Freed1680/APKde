@@ -1,0 +1,333 @@
+{
+  "schema": 1,
+  "generated_by": "apkanalyzer 1.0.0",
+  "base": "base.apk",
+  "other": "other.apk",
+  "library": "hela.so",
+  "disclaimer": "Name hints (menu, overlay, hack, ...) are search hints only. Confidence comes from the evidence listed per candidate.",
+  "resource_hints": {
+    "base": {
+      "layouts_parsed": 0,
+      "layouts_with_hint_names": [],
+      "layout_texts_with_hints": [],
+      "string_resources_with_hints": []
+    },
+    "other": {
+      "layouts_parsed": 1,
+      "layouts_with_hint_names": [
+        "res/layout/float_menu.xml"
+      ],
+      "layout_texts_with_hints": [
+        "Mod Menu"
+      ],
+      "string_resources_with_hints": []
+    }
+  },
+  "candidates": [
+    {
+      "package": "com.example.game",
+      "class": "com.example.game.MenuActivity",
+      "methods": [
+        "openMenu"
+      ],
+      "source_dex": {
+        "other": "classes2.dex"
+      },
+      "present_in": [
+        "other"
+      ],
+      "native_libraries": [
+        "hela.so [x86_64]"
+      ],
+      "score": 25,
+      "evidence": [
+        {
+          "kind": "name_hint",
+          "points": 2,
+          "detail": "name/package contains search hint(s) ['menu'] (hint only, not proof)"
+        },
+        {
+          "kind": "manifest_component",
+          "points": 3,
+          "detail": "declared in AndroidManifest as activitie"
+        },
+        {
+          "kind": "native_methods_declared",
+          "points": 3,
+          "detail": "declares native method(s): openMenu"
+        },
+        {
+          "kind": "jni_binding_confirmed",
+          "points": 6,
+          "detail": "library hela.so binds native openMenu (exported Java_* symbol, Confirmed)"
+        },
+        {
+          "kind": "loads_native_library",
+          "points": 5,
+          "detail": "calls System.loadLibrary/load with the constant 'hela'"
+        },
+        {
+          "kind": "overlay_api",
+          "points": 3,
+          "detail": "calls addView (floating UI)"
+        },
+        {
+          "kind": "ui_superclass",
+          "points": 1,
+          "detail": "extends android.app.Activity"
+        },
+        {
+          "kind": "only_in_one_apk",
+          "points": 2,
+          "detail": "class exists only in the compare APK"
+        }
+      ],
+      "confidence": "High",
+      "hint_only": false,
+      "reasons": [
+        "library hela.so binds native openMenu (exported Java_* symbol, Confirmed)",
+        "calls System.loadLibrary/load with the constant 'hela'",
+        "declared in AndroidManifest as activitie",
+        "declares native method(s): openMenu",
+        "calls addView (floating UI)",
+        "name/package contains search hint(s) ['menu'] (hint only, not proof)"
+      ]
+    },
+    {
+      "package": "com.example.game",
+      "class": "com.example.game.FloatMenu",
+      "methods": [
+        "nativeAdd",
+        "nativeInit"
+      ],
+      "source_dex": {
+        "other": "classes2.dex"
+      },
+      "present_in": [
+        "other"
+      ],
+      "native_libraries": [
+        "hela.so [x86_64]"
+      ],
+      "score": 18,
+      "evidence": [
+        {
+          "kind": "name_hint",
+          "points": 3,
+          "detail": "name/package contains search hint(s) ['float', 'menu'] (hint only, not proof)"
+        },
+        {
+          "kind": "native_methods_declared",
+          "points": 3,
+          "detail": "declares native method(s): nativeAdd, nativeInit"
+        },
+        {
+          "kind": "jni_binding_confirmed",
+          "points": 6,
+          "detail": "library hela.so binds native nativeInit (RegisterNatives table, Confirmed)"
+        },
+        {
+          "kind": "ui_superclass",
+          "points": 1,
+          "detail": "extends android.widget.FrameLayout"
+        },
+        {
+          "kind": "layout_custom_view",
+          "points": 3,
+          "detail": "used as a custom view in layout(s): res/layout/float_menu.xml"
+        },
+        {
+          "kind": "only_in_one_apk",
+          "points": 2,
+          "detail": "class exists only in the compare APK"
+        }
+      ],
+      "confidence": "High",
+      "hint_only": false,
+      "reasons": [
+        "library hela.so binds native nativeInit (RegisterNatives table, Confirmed)",
+        "name/package contains search hint(s) ['float', 'menu'] (hint only, not proof)",
+        "declares native method(s): nativeAdd, nativeInit",
+        "used as a custom view in layout(s): res/layout/float_menu.xml",
+        "class exists only in the compare APK",
+        "extends android.widget.FrameLayout"
+      ]
+    },
+    {
+      "package": "com.example.game",
+      "class": "com.example.game.Native_Util",
+      "methods": [
+        "do_it"
+      ],
+      "source_dex": {
+        "base": "classes.dex",
+        "other": "classes.dex"
+      },
+      "present_in": [
+        "base",
+        "other"
+      ],
+      "native_libraries": [
+        "hela.so [x86_64]"
+      ],
+      "score": 10,
+      "evidence": [
+        {
+          "kind": "name_hint",
+          "points": 1,
+          "detail": "name/package contains search hint(s) ['native'] (hint only, not proof)"
+        },
+        {
+          "kind": "native_methods_declared",
+          "points": 3,
+          "detail": "declares native method(s): do_it"
+        },
+        {
+          "kind": "jni_binding_confirmed",
+          "points": 6,
+          "detail": "library hela.so binds native do_it (exported Java_* symbol, Confirmed)"
+        }
+      ],
+      "confidence": "High",
+      "hint_only": false,
+      "reasons": [
+        "library hela.so binds native do_it (exported Java_* symbol, Confirmed)",
+        "declares native method(s): do_it",
+        "name/package contains search hint(s) ['native'] (hint only, not proof)"
+      ]
+    },
+    {
+      "package": "com.example.game",
+      "class": "com.example.game.MainActivity",
+      "methods": [],
+      "source_dex": {
+        "base": "classes.dex",
+        "other": "classes.dex"
+      },
+      "present_in": [
+        "base",
+        "other"
+      ],
+      "native_libraries": [],
+      "score": 6,
+      "evidence": [
+        {
+          "kind": "manifest_component",
+          "points": 1,
+          "detail": "declared in AndroidManifest as activitie (launcher)"
+        },
+        {
+          "kind": "ui_superclass",
+          "points": 1,
+          "detail": "extends android.app.Activity"
+        },
+        {
+          "kind": "calls_native_bridge",
+          "points": 2,
+          "detail": "references class(es) with native methods: com.example.game.MenuActivity"
+        },
+        {
+          "kind": "changed_vs_other",
+          "points": 2,
+          "detail": "class differs between the two APKs"
+        }
+      ],
+      "confidence": "Medium",
+      "hint_only": false,
+      "reasons": [
+        "references class(es) with native methods: com.example.game.MenuActivity",
+        "class differs between the two APKs",
+        "declared in AndroidManifest as activitie (launcher)",
+        "extends android.app.Activity"
+      ]
+    },
+    {
+      "package": "com.example.game",
+      "class": "com.example.game.FloatMenu$Item",
+      "methods": [],
+      "source_dex": {
+        "other": "classes2.dex"
+      },
+      "present_in": [
+        "other"
+      ],
+      "native_libraries": [],
+      "score": 5,
+      "evidence": [
+        {
+          "kind": "name_hint",
+          "points": 3,
+          "detail": "name/package contains search hint(s) ['float', 'menu'] (hint only, not proof)"
+        },
+        {
+          "kind": "only_in_one_apk",
+          "points": 2,
+          "detail": "class exists only in the compare APK"
+        }
+      ],
+      "confidence": "Low",
+      "hint_only": false,
+      "reasons": [
+        "name/package contains search hint(s) ['float', 'menu'] (hint only, not proof)",
+        "class exists only in the compare APK"
+      ]
+    },
+    {
+      "package": "com.example.game.menu",
+      "class": "com.example.game.menu.Theme",
+      "methods": [],
+      "source_dex": {
+        "other": "classes2.dex"
+      },
+      "present_in": [
+        "other"
+      ],
+      "native_libraries": [],
+      "score": 4,
+      "evidence": [
+        {
+          "kind": "name_hint",
+          "points": 2,
+          "detail": "name/package contains search hint(s) ['menu'] (hint only, not proof)"
+        },
+        {
+          "kind": "only_in_one_apk",
+          "points": 2,
+          "detail": "class exists only in the compare APK"
+        }
+      ],
+      "confidence": "Low",
+      "hint_only": false,
+      "reasons": [
+        "name/package contains search hint(s) ['menu'] (hint only, not proof)",
+        "class exists only in the compare APK"
+      ]
+    }
+  ],
+  "candidates_total": 6,
+  "candidates_truncated": false,
+  "unresolved_native": [
+    {
+      "apk": "base",
+      "library": "hela.so",
+      "abi": "x86_64",
+      "method": "nativeInit",
+      "signature": "()V",
+      "address": 4345,
+      "confidence": "Strong Evidence",
+      "how": "RegisterNatives table",
+      "note": "Java class could not be derived from evidence; not invented"
+    },
+    {
+      "apk": "base",
+      "library": "hela.so",
+      "abi": "x86_64",
+      "method": "nativeAdd",
+      "signature": "(I)I",
+      "address": 4350,
+      "confidence": "Strong Evidence",
+      "how": "RegisterNatives table",
+      "note": "Java class could not be derived from evidence; not invented"
+    }
+  ]
+}
