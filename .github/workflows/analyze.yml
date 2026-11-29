@@ -135,9 +135,41 @@ jobs:
           done
           ls -la inputs
 
+      # .xapk / .apks / .apkm (ZIP of several APKs): analysis uses a merged copy (base + lib/ + assets/ of the splits),
+      # apktool decodes the base APK only, and Build re-signs every split with one key. Plain APKs pass through untouched.
+      - name: Prepare split bundles (.xapk / .apks / .apkm) - plain APKs are left as they are
+        run: |
+          mkdir -p prepared
+          prep() {
+            role="$1"; file="$2"
+            set +e
+            python3 scripts/prepare_bundle.py "inputs/$file" --out-dir prepared --stem "$role" > "logs/bundle-$role.json"
+            code=$?
+            set -e
+            if [ "$code" != 0 ]; then
+              cat "logs/bundle-$role.json"
+              echo "::error::Cannot use '$file' (details above)"; exit 1
+            fi
+            kind=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["kind"])' "logs/bundle-$role.json")
+            up=$(printf '%s' "$role" | tr a-z A-Z)
+            if [ "$kind" = bundle ]; then
+              echo "${up}_AN=prepared/$role.merged.apk" >> "$GITHUB_ENV"
+              echo "${up}_APK=prepared/$role.base.apk" >> "$GITHUB_ENV"
+              echo "${up}_BUNDLE=logs/bundle-$role.json" >> "$GITHUB_ENV"
+              echo "::notice::'$file' is a split bundle: analysing base + splits, decoding the base APK"
+              cat "prepared/$role.bundle.md"
+            else
+              echo "${up}_AN=inputs/$file" >> "$GITHUB_ENV"
+              echo "${up}_APK=inputs/$file" >> "$GITHUB_ENV"
+              echo "${up}_BUNDLE=" >> "$GITHUB_ENV"
+            fi
+          }
+          prep base "$BASE"
+          prep compare "$CMP"
+
       - name: Check inputs (ZIP structure, corrupt files, path traversal names, duplicate entries)
         run: |
-          if python3 -m apkanalyzer validate "inputs/$BASE" "inputs/$CMP" > logs/validate.json; then
+          if python3 -m apkanalyzer validate "$BASE_AN" "$COMPARE_AN" > logs/validate.json; then
             cat logs/validate.json
           else
             cat logs/validate.json
@@ -151,9 +183,9 @@ jobs:
         run: |
           mkdir -p work_full tmp_decode
           set +e
-          timeout 50m java -jar tools/apktool.jar d "inputs/$BASE" -o work_full/base -f > logs/apktool-base.log 2>&1
+          timeout 50m java -jar tools/apktool.jar d "$BASE_APK" -o work_full/base -f > logs/apktool-base.log 2>&1
           echo "BASE_DECODE=$?" >> "$GITHUB_ENV"
-          timeout 40m java -jar tools/apktool.jar d -r "inputs/$CMP" -o tmp_decode/other -f > logs/apktool-compare.log 2>&1
+          timeout 40m java -jar tools/apktool.jar d -r "$COMPARE_APK" -o tmp_decode/other -f > logs/apktool-compare.log 2>&1
           echo "OTHER_DECODE=$?" >> "$GITHUB_ENV"
           tail -n 3 logs/apktool-base.log logs/apktool-compare.log
           exit 0
@@ -171,8 +203,15 @@ jobs:
             echo "::warning::Apktool decode failed for one APK (base=$BASE_DECODE compare=$OTHER_DECODE): smali-level comparison skipped"
           fi
           timeout 90m python3 -m apkanalyzer analyze \
-            --base "inputs/$BASE" --other "inputs/$CMP" --out analysis --lib "$LIB" \
+            --base "$BASE_AN" --other "$COMPARE_AN" --out analysis --lib "$LIB" \
             --custom-keep "$CUSTOM_KEEP" --dep-depth "$DEP_DEPTH" "${args[@]}" "${smali[@]}"
+          # bundle notes (which splits, which native libs were merged) go into the report
+          for role in base compare; do
+            if [ -f "prepared/$role.bundle.md" ]; then
+              cp "prepared/$role.bundle.json" "analysis/bundle-$role.json"
+              if [ -f analysis/summary.md ]; then { echo; echo "## Input: $role"; cat "prepared/$role.bundle.md"; } >> analysis/summary.md; fi
+            fi
+          done
 
       # ---------------------------------------------------------------- full mode only
       - name: Slim decompile (for reading / searching classes only - NOT a build source)
@@ -182,8 +221,8 @@ jobs:
           if [ -d work_full/base ]; then cp -a work_full/base slim/work/base; fi
           if [ -d tmp_decode/other ]; then cp -a tmp_decode/other slim/work/other; fi
           if [ "$WITH_JADX" = true ]; then
-            tools/jadx/bin/jadx -d slim/java/base "inputs/$BASE" > logs/jadx-base.log 2>&1 || true
-            tools/jadx/bin/jadx -d slim/java/other "inputs/$CMP" > logs/jadx-compare.log 2>&1 || true
+            tools/jadx/bin/jadx -d slim/java/base "$BASE_APK" > logs/jadx-base.log 2>&1 || true
+            tools/jadx/bin/jadx -d slim/java/other "$COMPARE_APK" > logs/jadx-compare.log 2>&1 || true
           fi
           for n in base other; do
             [ -d "slim/work/$n" ] || continue
@@ -203,7 +242,8 @@ jobs:
           fi
           name=$(printf '%s' "${BASE%.*}" | tr -c 'A-Za-z0-9._-' '_')
           python3 scripts/assemble_project.py --decoded work_full/base --name "$name" --analysis analysis \
-            --out ModifiedProject --source-apk "inputs/$BASE" --apktool-version "$APKTOOL_VERSION"
+            --out ModifiedProject --source-apk "$BASE_APK" --apktool-version "$APKTOOL_VERSION" \
+            ${BASE_BUNDLE:+--bundle-json "$BASE_BUNDLE"}
           echo "PROJECT_NAME=$name" >> "$GITHUB_ENV"
           echo "PROJECT_OK=true" >> "$GITHUB_ENV"
 
@@ -220,7 +260,7 @@ jobs:
           exit 0
 
       - name: Sign + verify the test APK (only when the build succeeded)
-        if: env.MODE == 'full' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0'
+        if: env.MODE == 'full' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0' && env.BASE_BUNDLE == ''
         run: |
           set +e
           java -jar tools/uber-apk-signer.jar -a build -o output --allowResign > logs/sign.log 2>&1
@@ -236,6 +276,29 @@ jobs:
             echo "APK_OK=true" >> "$GITHUB_ENV"
           else
             echo "::error::Signing or verification failed - no ModifiedProject.apk is published (see logs/sign.log, logs/verify.json)"
+            echo "APK_OK=false" >> "$GITHUB_ENV"
+          fi
+          exit 0
+
+      # Split bundle: the rebuilt base gets a new key, so EVERY APK of the set is signed with that same key (Android rejects
+      # a split set signed by different keys), then the set is packed again with all other entries unchanged.
+      - name: Sign every APK of the bundle with one key, verify, re-pack as ModifiedProject.xapk
+        if: env.MODE == 'full' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0' && env.BASE_BUNDLE != ''
+        run: |
+          set +e
+          ok=false
+          python3 scripts/pack_bundle.py stage --bundle-json prepared/base.bundle.json --splits-dir prepared/base.splits \
+            --built-base build/ModifiedProject.apk --out build_set > logs/pack.log 2>&1 && \
+          java -jar tools/uber-apk-signer.jar -a build_set -o output_set --allowResign > logs/sign.log 2>&1 && \
+          java -jar tools/uber-apk-signer.jar --onlyVerify -a output_set >> logs/sign.log 2>&1 && \
+          python3 scripts/pack_bundle.py pack --bundle-json prepared/base.bundle.json --original "inputs/$BASE" \
+            --signed-dir output_set --out "$OUT/ModifiedProject.xapk" >> logs/pack.log 2>&1 && ok=true
+          cat logs/pack.log; tail -n 5 logs/sign.log
+          if [ "$ok" = true ]; then
+            echo "APK_OK=true" >> "$GITHUB_ENV"
+          else
+            rm -f "$OUT/ModifiedProject.xapk"
+            echo "::error::Signing / packing the split bundle failed - no ModifiedProject.xapk is published (see logs/pack.log, logs/sign.log)"
             echo "APK_OK=false" >> "$GITHUB_ENV"
           fi
           exit 0
@@ -258,7 +321,7 @@ jobs:
             [ -f analysis/summary.md ] && head -c 20000 analysis/summary.md
             echo
             echo "### Outputs"
-            for f in AnalysisReport.zip ModifiedProject.zip ModifiedProject.apk SlimDecompile.zip; do
+            for f in AnalysisReport.zip ModifiedProject.zip ModifiedProject.apk ModifiedProject.xapk SlimDecompile.zip; do
               if [ -f "$OUT/$f" ]; then echo "- $f ($(du -h "$OUT/$f" | cut -f1))"; else echo "- $f: not produced"; fi
             done
             if [ -f logs/build-status.json ]; then echo; echo '```json'; cat logs/build-status.json; echo '```'; fi
@@ -288,6 +351,15 @@ jobs:
         with:
           name: ModifiedProject-apk
           path: repo/release/output/ModifiedProject.apk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload ModifiedProject.xapk (split bundle)
+        if: always() && hashFiles('repo/release/output/ModifiedProject.xapk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedProject-xapk
+          path: repo/release/output/ModifiedProject.xapk
           retention-days: 14
           compression-level: 0
 

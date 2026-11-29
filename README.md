@@ -18,7 +18,8 @@
 |---|---|---|
 | `AnalysisReport.zip` | รายงานทั้งหมด + Keep list + log (+ สาเหตุถ้า Build ล้ม) | ทุกครั้ง |
 | `ModifiedProject.zip` | Repository ที่ **Full Decompile** จาก Base APK แก้แล้ว Build ต่อได้ | เมื่อ Decompile เต็มสำเร็จ |
-| `ModifiedProject.apk` | APK ทดสอบที่ Build + ลงชื่อ + ตรวจแล้ว | **เฉพาะเมื่อ Build สำเร็จจริง** (ไม่มีไฟล์ปลอม/ไฟล์ว่าง) |
+| `ModifiedProject.apk` | APK ทดสอบที่ Build + ลงชื่อ + ตรวจแล้ว | **เฉพาะเมื่อ Build สำเร็จจริง** (ไม่มีไฟล์ปลอม/ไฟล์ว่าง) · ถ้า Base เป็นชุดแยกส่วนจะได้ `ModifiedProject.xapk` แทน |
+| `ModifiedProject.xapk` | **เฉพาะ Base ที่มาจาก `.xapk`/`.apks`/`.apkm`**: ชุด APK ทั้งหมดที่ลงชื่อด้วยคีย์เดียวกันแล้วแพ็กกลับ (ดูหัวข้อ XAPK) | เมื่อ Build + ลงชื่อ + ตรวจสำเร็จ |
 | `SlimDecompile.zip` | Decompile แบบย่อ (ไว้อ่าน/ค้น class เท่านั้น **ห้ามใช้ Build**) | โหมด full |
 
 ที่เก็บในเครื่องรัน: `repo/release/output/` · ใน GitHub ดาวน์โหลดจาก **Artifacts** ท้ายหน้า Run
@@ -29,6 +30,19 @@
 
 ตั้งชื่อไฟล์ง่าย ๆ เช่น `base.apk` (**Base** = ไฟล์ที่ใช้สร้างโปรเจกต์) และ `compare.apk` (ไฟล์ที่เอามาเทียบ เช่น Classic กับ PG) ชื่ออื่นก็ได้ แต่ต้องพิมพ์ให้ตรงตอนสั่งงาน
 รองรับ: APK ปกติ, APK หลาย DEX, APK ที่มี native library, และ **ไฟล์ ZIP ที่บรรจุ `classes*.dex` ซึ่งแยกไว้แล้ว** (เทียบ DEX ได้ แต่สร้างโปรเจกต์ Build ไม่ได้เพราะไม่ใช่ APK)
+
+### รองรับ `.xapk` / `.apks` / `.apkm` (ชุด APK แยกส่วน)
+ใส่ไฟล์เหล่านี้เป็น `base_apk` หรือ `compare_apk` ได้เลย (ชื่อไฟล์ต้องตรงตอนสั่งงาน) ผสมกับ `.apk` ธรรมดาได้ เช่น `xapk` เทียบกับ `apk` หรือ `xapk` เทียบกับ `xapk` ระบบดูจาก **เนื้อใน** ZIP ไม่ได้ดูนามสกุล
+
+| ขั้นตอน | สิ่งที่ระบบทำกับชุดแยกส่วน |
+|---|---|
+| ตรวจ/แตก | หา **APK หลัก** (ตัวที่ Manifest ไม่มี `split=`) และ split อื่น ๆ (ABI, ความละเอียดจอ, ภาษา, feature) ไม่แตกไฟล์ตามชื่อใน ZIP (ชื่ออันตราย `../` ถูกข้ามและแจ้งเตือน) |
+| วิเคราะห์ (DEX/Manifest/native/JNI/Menu/Keep) | ใช้สำเนา "รวม" = APK หลัก + `lib/` และ `assets/` จาก split ทุกตัว เพื่อให้เห็น `hela.so` ที่มักอยู่ใน `config.arm64_v8a.apk` (สำเนานี้ใช้วิเคราะห์เท่านั้น ติดตั้งไม่ได้) ถ้า `lib/` ชนกัน ใช้ของ APK หลักและแจ้งเตือน |
+| Decompile / ModifiedProject.zip | ถอด **APK หลักตัวเดียว** (ตัว split ไม่เข้าโปรเจกต์) มีไฟล์ `bundle-info.json` บอกว่ามาจากชุดไหน |
+| Build + ลงชื่อ | Build APK หลักที่แก้แล้ว → ลงชื่อ **ทุกไฟล์ในชุดด้วยคีย์เดียวกัน** (Android ไม่ยอมติดตั้ง split ที่ลงชื่อคนละคีย์) → แพ็กกลับเป็น `ModifiedProject.xapk` ไฟล์อื่นในชุด (`manifest.json`, ไอคอน, OBB) ถูกคัดลอกตามเดิม |
+
+ติดตั้ง `ModifiedProject.xapk` ด้วยแอปติดตั้ง split (เช่น SAI) ถ้าต้นฉบับเป็น `.apks`/`.apkm` ลองเปลี่ยนนามสกุลไฟล์ผลลัพธ์ให้ตรงถ้าแอปติดตั้งไม่รับ **ต้องถอนแอปเดิมก่อน** (คีย์ต่างจากของจริง)
+ข้อจำกัด: ถ้าต้องแก้ `hela.so` ที่อยู่ใน split ABI ต้องแก้ในไฟล์ split นั้นเอง (ระบบแก้เฉพาะ APK หลัก) · code ใน feature split (ที่มี `classes*.dex`) ไม่ถูกรวมเข้าการวิเคราะห์ และแจ้งเตือนไว้ · ไฟล์ OBB ใหญ่จะถูกคัดลอกกลับเข้าชุดทำให้ผลลัพธ์ใหญ่ · ไฟล์ `.xapk` ที่ใช้เทียบ (compare) ถูกถอดเฉพาะ APK หลักด้วย
 
 **วิธี ก — ไฟล์เล็ก (เบราว์เซอร์อัปโหลดได้ไม่เกิน ~25 MB ต่อไฟล์)**
 1. เปิด Repository บน github.com (เบราว์เซอร์มือถือ โหมด "เว็บสำหรับคอม" ถ้าปุ่มไม่ขึ้น)
@@ -171,6 +185,7 @@ Workflow **Decompile** เดิมมี hook เสริม: ถ้ามี 
 - วิเคราะห์แบบ static: ไม่ได้รันแอป; native ที่เข้ารหัส/แพ็ก/ลงทะเบียนตอนรัน จะได้ผล Unknown/Candidate
 - Ghidra **ไม่ได้รวมอยู่ใน pipeline** (ELF/JNI ใช้ตัววิเคราะห์ในโปรเจกต์นี้ ตรวจเทียบกับ `readelf` เมื่อมี)
 - เปรียบเทียบ DEX ระดับ method ใช้ตัวอ่าน DEX ในโปรเจกต์ (Python) ไม่ใช่ baksmali; ส่วน smali ใช้ผลจาก Apktool — ไม่เทียบ annotation / static initial value / debug info
+- ชุดแยกส่วน (`.xapk`/`.apks`/`.apkm`): เขียนตามรูปแบบที่ระบบอ่านจากโค้ด ทดสอบด้วยไฟล์สังเคราะห์และตัวลงชื่อจำลอง **ยังไม่เคยลองกับ `.xapk` จริง, `apktool` จริง หรือการติดตั้งบนเครื่อง**
 - ARMv7 และ x86 (32 บิต): ยังไม่มี cross-reference จึงได้สูงสุดระดับ Strong Evidence
 - APK ที่ Build ได้ไม่ได้ถูกรันทดสอบบนอุปกรณ์ · ลงชื่อด้วย debug key ถ้าไม่ตั้ง Secrets
 
@@ -179,6 +194,8 @@ Workflow **Decompile** เดิมมี hook เสริม: ถ้ามี 
 |---|---|
 | `input/analyze/xxx.apk not found` | ชื่อไฟล์ไม่ตรง หรือไม่ได้อัปโหลดไว้ในโฟลเดอร์ `input/analyze/` |
 | `An input is not a usable APK/ZIP/DEX file` | ไฟล์เสีย/โหลดไม่ครบ อัปโหลดใหม่ |
+| `Cannot use 'xxx.xapk'` | ZIP เสีย, ไม่มี APK หลัก (ทุกตัวมี `split=`), หรือชื่อ entry ซ้ำ — ข้อความบอกสาเหตุอยู่เหนือบรรทัดนี้ |
+| `Signing / packing the split bundle failed` | ดู `logs/pack.log` และ `logs/sign.log` ใน AnalysisReport (ไม่มี `ModifiedProject.xapk` ปลอม) |
 | `Full decode of the base APK failed` | Apktool ถอดไม่ได้ (ดู `logs/apktool-base.log` ใน AnalysisReport) — รายงานวิเคราะห์ยังใช้ได้ |
 | Test build FAILED | ดู `build-error.txt` (บอกกลุ่มสาเหตุ: framework / resource / arsc / smali / หน่วยความจำ) — `ModifiedProject.zip` ยังได้ไว้แก้ |
 | ไม่มี `ModifiedProject.apk` | Build หรือลงชื่อ/ตรวจ ไม่ผ่าน — ระบบไม่สร้างไฟล์ปลอม |
@@ -187,7 +204,7 @@ Workflow **Decompile** เดิมมี hook เสริม: ถ้ามี 
 ## สำหรับผู้พัฒนา
 - โค้ดวิเคราะห์: `analyzer/apkanalyzer/` (Python stdlib ล้วน) · รันเอง: `cd analyzer && python3 -m apkanalyzer analyze --base a.apk --other b.apk --out analysis`
 - ทดสอบ: Actions → **Tests** หรือ `cd analyzer && python3 -m unittest discover -s tests -p 'test_*.py'`
-- สคริปต์: `scripts/assemble_project.py` (ประกอบ ModifiedProject), `scripts/verify_apk.py` (ตรวจ APK), `scripts/build_report.py` (จัดกลุ่มสาเหตุ Build ล้ม)
+- สคริปต์: `scripts/prepare_bundle.py` (แตก/รวม xapk สำหรับวิเคราะห์), `scripts/pack_bundle.py` (เตรียมชุด + แพ็ก xapk กลับหลังลงชื่อ), `scripts/assemble_project.py` (ประกอบ ModifiedProject), `scripts/verify_apk.py` (ตรวจ APK), `scripts/build_report.py` (จัดกลุ่มสาเหตุ Build ล้ม)
 
 ---
 

@@ -12,7 +12,10 @@
 
 The decoded tree is copied unchanged: smali/, smali_classes2/, ... keep their numbering, lib/ keeps every ABI.
 Nothing here ever creates or copies a keystore.
-usage: assemble_project.py --decoded DIR --name NAME --analysis DIR --out DIR [--source-apk FILE] [--repo-root DIR]"""
+usage: assemble_project.py --decoded DIR --name NAME --analysis DIR --out DIR [--source-apk FILE] [--bundle-json FILE] [--repo-root DIR]
+
+--bundle-json: description of a split bundle (.xapk/.apks/.apkm) the base APK came from (written by prepare_bundle.py); it is
+copied to bundle-info.json and noted in project.json.  The project itself is still only the base APK."""
 import argparse
 import datetime
 import hashlib
@@ -49,7 +52,7 @@ def sha256_file(p):
     return h.hexdigest()
 
 
-def assemble(decoded, name, analysis, out, source_apk=None, repo_root=ROOT, apktool_version=None):
+def assemble(decoded, name, analysis, out, source_apk=None, repo_root=ROOT, apktool_version=None, bundle_json=None):
     problems = []
     decoded = os.path.abspath(decoded)
     if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
@@ -91,13 +94,22 @@ def assemble(decoded, name, analysis, out, source_apk=None, repo_root=ROOT, apkt
             p = os.path.join(analysis, fn)
             if os.path.isfile(p):
                 shutil.copy2(p, os.path.join(out, "analysis", fn))
+    bundle = None
+    if bundle_json and os.path.isfile(bundle_json):
+        with open(bundle_json, encoding="utf-8") as f:
+            b = json.load(f)
+        shutil.copy2(bundle_json, os.path.join(out, "bundle-info.json"))
+        bundle = {"input": b.get("input"), "base_entry": b.get("base_entry"), "apks": len(b.get("apks", [])),
+                  "split_entries": [a["entry"] for a in b.get("apks", []) if a.get("role") != "base"]}
+        problems.append("the base APK came from a split bundle (%d APKs): this project holds the BASE APK only. The splits are not part of it; "
+                        "the Analyze workflow builds the re-signed set as ModifiedProject.xapk." % bundle["apks"])
     abis = sorted(os.listdir(os.path.join(proj, "lib"))) if os.path.isdir(os.path.join(proj, "lib")) else []
     libs = sorted(os.path.relpath(os.path.join(dp, f), proj).replace(os.sep, "/")
                   for dp, _d, fs in os.walk(os.path.join(proj, "lib")) for f in fs) if abis else []
     meta = {"name": name, "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "source_apk_sha256": sha256_file(source_apk) if source_apk and os.path.isfile(source_apk) else None,
             "apktool_version": apktool_version, "smali_dirs": sd, "native_abis": abis, "native_libs": libs,
-            "framework_ids_needing_files": fw, "keep_files": kept, "problems": problems,
+            "framework_ids_needing_files": fw, "keep_files": kept, "problems": problems, "bundle": bundle,
             "note": "work/%s is a FULL apktool decode of the base APK (buildable). Slim output is never used here." % name}
     with open(os.path.join(out, "project.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
@@ -123,8 +135,9 @@ def main():
     ap.add_argument("--source-apk")
     ap.add_argument("--repo-root", default=ROOT)
     ap.add_argument("--apktool-version")
+    ap.add_argument("--bundle-json")
     a = ap.parse_args()
-    print(json.dumps(assemble(a.decoded, a.name, a.analysis, a.out, a.source_apk, a.repo_root, a.apktool_version), indent=2))
+    print(json.dumps(assemble(a.decoded, a.name, a.analysis, a.out, a.source_apk, a.repo_root, a.apktool_version, a.bundle_json), indent=2))
 
 
 if __name__ == "__main__":
