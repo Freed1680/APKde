@@ -8,6 +8,8 @@
 | **Build** | Build `work/*` → ลงชื่อ → `signed-apk` (ระบบเดิม) | เดิม + เพิ่มทางเลือกใช้ keystore ของตัวเอง/framework พิเศษ (ถ้าไม่ตั้งค่า = ทำงานเหมือนเดิม) |
 | **Analyze** | เทียบ APK 2 ไฟล์ · วิเคราะห์ `hela.so`/JNI · หา Menu candidate · สร้าง Keep list · Decompile · สร้าง Repository ที่ Build ต่อได้ · Build + ลงชื่อ | **ใหม่** |
 | **Tests** | รัน unit test ของตัววิเคราะห์ (ไม่ต้องมี APK) | ใหม่ |
+| **Fix Splits** | หา/ลบ split ซ้ำใน `.xapk` (ถ้าไม่พบ = ต้นเหตุไม่ได้อยู่ในไฟล์) | ใหม่ |
+| **Merge Splits** | รวมทุก split ของ `.xapk` เป็น **APK เดียว** + (เลือก) ลด minSdk + ลงชื่อ → `MergedSingle.apk` แก้ `Split ... was defined multiple times` · ติดตั้งด้วยตัวติดตั้ง APK ปกติได้ | ใหม่ |
 
 > **ใช้ Repository แบบ Private เสมอ** (APK ของคุณจะไม่ถูกเปิดเผย) · ไม่มีการส่ง APK ไปเว็บภายนอก ทุกอย่างรันใน GitHub Actions
 > ใช้กับแอปของคุณเอง หรือที่ได้รับอนุญาตให้ปรับแก้เท่านั้น
