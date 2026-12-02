@@ -19,6 +19,7 @@
 | `frameworks/` | (มีเฉพาะเมื่อแอปต้องใช้ framework พิเศษ) วางไฟล์ framework `.apk` ที่นี่ |
 | `signing/README.md` | วิธีลงชื่อด้วย key ของตัวเอง (ห้ามใส่ keystore ใน repo) |
 | `scripts/verify_apk.py` | ตรวจว่า APK ที่ได้เป็น APK จริง |
+| `trainer-menu/` | template เมนูเทรนเนอร์ **ว่าง** (smali: ปุ่มลอย + แผงว่าง) อยู่นอก `work/` จึงไม่แก้เกมจนกว่าคุณจะนำไปใส่เอง — อ่าน `trainer-menu/README-TH.md` |
 
 ## วิธี Build (ทำบนมือถือได้ทั้งหมด)
 

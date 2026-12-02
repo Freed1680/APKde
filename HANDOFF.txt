@@ -5,8 +5,8 @@
 งานใหม่ (ทำทีละขั้น): ทำ Analyze ให้ส่งออก Repo ใหม่สำหรับ build APK + เมนูเทรนเนอร์
 - ได้เพิ่ม reference/rea/ (ตัวอย่างจาก rea, MIT) อ่านอย่างเดียว ไม่ได้ build ใน APKde อ่าน reference/rea/README-TH.md ก่อน
 - rea ไม่มีเมนูเทรนเนอร์/ไม่แก้ไฟล์เกม ส่วนเมนูต้องสร้างเองใน APKde
-- ขั้นถัดไปข้อ 1: เพิ่มใน workflow Analyze โหลด jadx-headless-mcp 0.7.1 (ตรวจ SHA-256) ส่งรายการ class/method ไว้จัดอันดับ menu-candidates
-- ข้อ 2 (ทำหลังข้อ 1): template เมนูเทรนเนอร์ว่างใน repo ที่ส่งออก
+- ข้อ 1 เสร็จแล้ว: ทำเป็น workflow แยกชื่อ JADX Index (jadx-headless-mcp 0.7.1 ตรวจ SHA-256, scripts/jadx_index.py) ไม่ได้อยู่ใน Analyze; รัน #5 สำเร็จ. reference/rea/ ไม่มีใน repo นี้
+- ข้อ 2 ทำแล้ว (ยังไม่ทดสอบ Build/บนเครื่อง): project-template/trainer-menu/ (smali overlay: ปุ่ม MENU + แผงว่าง, จุดต่อเติม TrainerItems.register) assemble_project.py คัดลอกไปไว้ที่ trainer-menu/ ของ repo ที่ส่งออก (นอก work/) อ่าน trainer-menu/README-TH.md
 
 HANDOFF — SimCity BuildIt xapk (release v2)
 

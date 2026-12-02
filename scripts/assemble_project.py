@@ -9,6 +9,7 @@
     analysis/               the full analysis report
     frameworks/             (only if the app needs a non-standard framework) drop framework APKs here
     signing/README.md, .gitignore, README.md, project.json
+    trainer-menu/           blank trainer-menu smali template (floating button + empty panel). Outside work/: nothing in the game is changed
 
 The decoded tree is copied unchanged: smali/, smali_classes2/, ... keep their numbering, lib/ keeps every ABI.
 Nothing here ever creates or copies a keystore.
@@ -75,6 +76,9 @@ def assemble(decoded, name, analysis, out, source_apk=None, repo_root=ROOT, apkt
     tpl = os.path.join(repo_root, "project-template")
     shutil.copy2(os.path.join(tpl, ".gitignore"), os.path.join(out, ".gitignore"))
     shutil.copy2(os.path.join(tpl, "signing", "README.md"), os.path.join(out, "signing", "README.md"))
+    tm = os.path.join(tpl, "trainer-menu")
+    if os.path.isdir(tm):
+        shutil.copytree(tm, os.path.join(out, "trainer-menu"))
     fw = [i for i in framework_ids(os.path.join(proj, "apktool.yml")) if i != 1]
     if fw:
         os.makedirs(os.path.join(out, "frameworks"), exist_ok=True)
