@@ -1,0 +1,237 @@
+name: Fix Merged APK
+
+# แก้อาการ: ติดตั้ง MergedSingle.apk ได้ แต่เปิดเกมแล้วเด้ง
+#   FirebaseApp: Default FirebaseApp failed to initialize because no default options were found
+#   IllegalStateException: Default FirebaseApp is not initialized ... at FirebaseCrashlytics.getInstance
+#
+# ต้นเหตุที่ตรวจได้จากไฟล์ (ไม่ใช่ที่ manifest/Firebase string ซึ่ง Diagnose Merge ยืนยันแล้วว่าเหมือนต้นฉบับ):
+#   base APK เดิมสร้างด้วย minSdk 32 -> ตาราง resources.arsc ใช้รูปแบบย่อ (sparse / offset16 / compact entry)
+#   ที่ Android 12L (API 32) ขึ้นไปเท่านั้นที่อ่านได้. Merge Splits ลด minSdk เป็น 21 เพื่อให้ "ติดตั้งได้" แต่ไม่ได้แปลงตาราง
+#   Android รุ่นเก่ากว่าอ่านตารางไม่ออก -> หา string/google_app_id จากชื่อไม่เจอ -> Firebase ไม่ถูกสร้าง -> เกมเด้ง
+#   (และถ้า pool ชื่อ resource มีธง SORTED แต่เรียงไม่จริง การค้นด้วยชื่อก็พังแบบเดียวกัน)
+#
+# สิ่งที่ workflow ทำกับ APK ที่รวมแล้ว (scripts/fix_merged_arsc.py) - แก้เฉพาะ resources.arsc ที่เดียว:
+#   1) เขียน type chunk แบบ sparse/offset16/compact กลับเป็นแบบคลาสสิก (resource id/ชื่อ/ค่า เหมือนเดิมทุกตัว)
+#   2) ล้างธง SORTED ของ pool ชื่อ type/key (แพลตฟอร์มจะค้นทีละตัว ซึ่งถูกเสมอ)
+#   ไฟล์อื่นใน APK (dex, lib, assets, manifest) ไม่ถูกแตะ
+#
+# ด่านตรวจก่อนสร้างไฟล์ผลลัพธ์ (ไม่ผ่านข้อใด = ไม่มีไฟล์ผลลัพธ์ ไม่มีไฟล์ปลอม):
+#   - จำลองการค้นชื่อ resource แบบ Android < 12L กับทุก resource: ต้องหาเจอครบ
+#   - ตารางก่อน/หลังต้องมี id+ชื่อ+ค่าเท่ากันทุกตัว (เทียบเองในสคริปต์ + เทียบ `aapt2 dump resources` ทั้งไฟล์ต้องเหมือนกันทุกบรรทัด)
+#   - เซ็นชื่อใหม่ + apksigner/zipalign verify + ตรวจ resources.arsc ในไฟล์ที่เซ็นแล้วซ้ำอีกครั้ง
+#
+# ผลลัพธ์: MergedSingle-fixed.apk (artifact + แนบใน Release เดียวกันถ้าใส่ release_tag)
+# ⚠ ลงชื่อด้วยคีย์เดียวกับ Merge Splits (Secrets KEYSTORE_* ถ้ามี ไม่งั้น debug key) ถ้าคีย์ตรงกันจะติดตั้งทับได้
+#   ถ้าติดตั้งทับไม่ได้ให้ถอนแอปเดิมก่อน · workflow นี้ตรวจจากไฟล์เท่านั้น ยังไม่ได้ทดลองรันบนเครื่องจริง
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_file:
+        description: 'ชื่อ APK ที่รวมแล้วใน Release หรือ input/analyze/ (ชื่อตามที่ GitHub เก็บ)'
+        required: true
+        default: 'MergedSingle.apk'
+      release_tag:
+        description: 'Release tag ที่แนบไฟล์ไว้. ว่าง = ใช้ไฟล์ใน input/analyze/'
+        required: false
+        default: 'v2'
+      out_name:
+        description: 'ชื่อไฟล์ผลลัพธ์ (.apk)'
+        required: true
+        default: 'MergedSingle-fixed.apk'
+
+permissions:
+  contents: write   # gh release upload ในขั้น "Attach result to the Release" ต้องใช้สิทธิ์เขียน
+
+env:
+  SIGNER_VERSION: '1.3.0'
+
+jobs:
+  fix-merged-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILE: ${{ inputs.apk_file }}
+      TAG: ${{ inputs.release_tag }}
+      OUT_NAME: ${{ inputs.out_name }}
+      OUT: repo/release/output
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Inputs ไปถึง shell ผ่าน env var เท่านั้น (ไม่แทรกข้อความ input ลงสคริปต์ตรง ๆ)
+      - name: Validate inputs
+        run: |
+          for v in "$FILE" "$OUT_NAME"; do
+            case "$v" in
+              ''|*/*|*\\*|*..*|*[!A-Za-z0-9._+-]*) echo "::error::ชื่อไฟล์ไม่ถูกต้อง '$v' (ห้ามมี path, '..' หรืออักขระแปลก)"; exit 1;;
+            esac
+          done
+          case "$OUT_NAME" in
+            *.apk) ;;
+            *) echo "::error::out_name ต้องลงท้ายด้วย .apk (ได้ '$OUT_NAME')"; exit 1;;
+          esac
+          [ "$OUT_NAME" != "$FILE" ] || { echo "::error::out_name ต้องไม่ซ้ำกับ apk_file (จะทับไฟล์ต้นฉบับ)"; exit 1; }
+          mkdir -p "$OUT" logs inputs work build output
+
+      - name: Get uber-apk-signer
+        run: |
+          mkdir -p tools
+          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer \
+            --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          [ -s tools/uber-apk-signer.jar ] || { echo "::error::uber-apk-signer.jar หายไปหรือว่างเปล่า"; exit 1; }
+
+      - name: Get the input file
+        run: |
+          if [ -n "$TAG" ]; then
+            if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir inputs --clobber; then
+              echo "::error::ไม่พบไฟล์ '$FILE' ใน release '$TAG' ไฟล์ที่มีอยู่:"
+              gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+              exit 1
+            fi
+          else
+            [ -f "input/analyze/$FILE" ] || { echo "::error::input/analyze/$FILE not found. อัปโหลดไว้ที่นั่น หรือระบุ release_tag"; exit 1; }
+            cp "input/analyze/$FILE" inputs/
+          fi
+          [ -s "inputs/$FILE" ] || { echo "::error::inputs/$FILE หายไปหรือว่างเปล่า"; exit 1; }
+          ls -la inputs
+
+      - name: Find aapt2 (Android SDK on the runner)
+        run: |
+          AAPT2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -n 1)
+          [ -n "$AAPT2" ] || { echo "::error::ไม่พบ aapt2 บน runner"; exit 1; }
+          echo "AAPT2=$AAPT2" >> "$GITHUB_ENV"
+          echo "aapt2: $AAPT2" | tee logs/aapt2-path.txt
+
+      # ตรวจ + สร้าง resources.arsc ที่แก้แล้ว. exit 0 = แก้และตรวจผ่าน, 3 = ไม่มีอะไรให้แก้ (ต้นเหตุอยู่ที่อื่น)
+      - name: Repair resources.arsc (with self-verification)
+        run: |
+          "$AAPT2" dump resources "inputs/$FILE" > logs/res-before.txt 2> logs/res-before.err || true
+          wc -l logs/res-before.txt
+          set +e
+          python3 scripts/fix_merged_arsc.py "inputs/$FILE" --out-arsc work/resources.arsc --json logs/arsc-report.json > logs/arsc-fix.txt 2>&1
+          code=$?
+          set -e
+          cat logs/arsc-fix.txt
+          case "$code" in
+            0) ;;
+            3) echo "::error::ตาราง resources.arsc ไม่มีปัญหาแบบที่ workflow นี้แก้ (ไม่มี sparse/compact และไม่มีธง SORTED ผิดปกติ) - ต้นเหตุเป็นอย่างอื่น ไม่สร้างไฟล์ใหม่ ดู logs/arsc-fix.txt"; exit 1;;
+            *) echo "::error::ซ่อม/ตรวจ resources.arsc ไม่สำเร็จ (exit $code) - ไม่มีไฟล์ผลลัพธ์"; exit 1;;
+          esac
+          [ -s work/resources.arsc ] || { echo "::error::work/resources.arsc ว่างเปล่า"; exit 1; }
+
+      # เปลี่ยนเฉพาะ resources.arsc (เก็บแบบ STORED ไม่บีบอัด) ลบลายเซ็นเก่า ส่วนอื่นของ zip ไม่ถูกบีบอัดซ้ำ
+      - name: Build the unsigned APK (only resources.arsc replaced)
+        run: |
+          cp "inputs/$FILE" build/fixed.apk
+          zip -q -d build/fixed.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
+          (cd work && zip -q -0 ../build/fixed.apk resources.arsc)
+          unzip -tq build/fixed.apk
+          ls -la build
+
+      # ด่านตรวจ 1: aapt2 อ่านตารางที่แก้แล้ว และทั้งตารางต้องเหมือนต้นฉบับทุกบรรทัด
+      - name: Check - aapt2 dump identical before/after
+        run: |
+          "$AAPT2" dump resources build/fixed.apk > logs/res-after.txt 2> logs/res-after.err || { cat logs/res-after.err; echo "::error::aapt2 อ่านไฟล์ที่แก้แล้วไม่ได้"; exit 1; }
+          wc -l logs/res-before.txt logs/res-after.txt
+          if ! diff logs/res-before.txt logs/res-after.txt > logs/res-diff.txt; then
+            head -n 40 logs/res-diff.txt
+            echo "::error::ตาราง resource หลังแก้ต่างจากก่อนแก้ ($(wc -l < logs/res-diff.txt) บรรทัด) - ไม่มีไฟล์ผลลัพธ์"; exit 1
+          fi
+          echo "aapt2 dump resources: identical ($(wc -l < logs/res-after.txt) lines)"
+
+      # ด่านตรวจ 2: ตารางในไฟล์ที่จะเซ็นอ่านได้แบบ Android < 12L และค้นชื่อเจอทุกตัว
+      - name: Check - table readable by Android < 12L
+        run: python3 scripts/fix_merged_arsc.py build/fixed.apk --check --json logs/arsc-check-unsigned.json | tee logs/arsc-check-unsigned.txt
+
+      - name: Sign + verify
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set +e
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            ks="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign \
+              --ks "$ks" --ksAlias "$KEY_ALIAS" --ksPass "$KEYSTORE_PASSWORD" --ksKeyPass "$KEY_PASSWORD" > logs/sign.log 2>&1
+            rm -f "$ks"
+          else
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign > logs/sign.log 2>&1
+          fi
+          sign=$?
+          apk=$(ls output/*.apk 2>/dev/null | head -1)
+          ok=false
+          if [ "$sign" = 0 ] && [ -n "$apk" ]; then
+            java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk" >> logs/sign.log 2>&1 && \
+            python3 scripts/verify_apk.py "$apk" --json logs/verify.json > /dev/null && \
+            python3 scripts/fix_merged_arsc.py "$apk" --check --json logs/arsc-check-signed.json > logs/arsc-check-signed.txt 2>&1 && ok=true
+          fi
+          tail -n 10 logs/sign.log
+          cat logs/arsc-check-signed.txt 2>/dev/null || true
+          if [ "$ok" = true ]; then
+            cp "$apk" "$OUT/$OUT_NAME"
+            echo "RESULT_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "::error::เซ็นชื่อหรือตรวจสอบล้มเหลว (ดู logs/sign.log, logs/verify.json, logs/arsc-check-signed.txt) - ไม่มี $OUT_NAME"
+            echo "RESULT_OK=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Fix Merged APK"
+            echo "- input: \`$FILE\`  ->  output: \`$OUT_NAME\`"
+            for f in logs/arsc-fix.txt logs/arsc-check-signed.txt; do
+              if [ -f "$f" ]; then echo; echo "### $(basename "$f")"; echo '```'; head -c 6000 "$f"; echo '```'; fi
+            done
+            if [ -f logs/res-after.txt ] && [ -f logs/res-diff.txt ] && [ ! -s logs/res-diff.txt ]; then
+              echo; echo "- aapt2 dump resources ก่อน/หลัง: เหมือนกันทุกบรรทัด ($(wc -l < logs/res-after.txt) บรรทัด)"
+            fi
+            echo
+            echo "### Outputs"
+            if [ -f "$OUT/$OUT_NAME" ]; then echo "- $OUT_NAME ($(du -h "$OUT/$OUT_NAME" | cut -f1))"; else echo "- $OUT_NAME: not produced"; fi
+            echo
+            echo "ตรวจจากไฟล์เท่านั้น ยังไม่ได้ทดลองรันบนเครื่องจริง · ลงชื่อด้วยคีย์เดียวกับ Merge Splits (ติดตั้งทับได้ถ้าคีย์ตรงกัน)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs (always, for troubleshooting)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FixMergedApk-logs
+          path: logs
+          retention-days: 14
+
+      - name: Upload fixed APK
+        if: always() && hashFiles('repo/release/output/*.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: MergedSingle-fixed-apk
+          path: repo/release/output/*.apk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Attach result to the Release
+        if: always() && env.TAG != '' && env.RESULT_OK == 'true'
+        run: gh release upload "$TAG" "$OUT/$OUT_NAME" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Fail the run if no result was produced
+        if: always()
+        run: |
+          if [ "$RESULT_OK" != true ]; then
+            echo "::error::ไม่มีไฟล์ผลลัพธ์ (ดู log ด้านบนและ artifact FixMergedApk-logs)"; exit 1
+          fi
