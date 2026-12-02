@@ -94,7 +94,7 @@ def _names(res):
             if isinstance(x, str):
                 out.append(x)
             elif isinstance(x, dict):
-                n = x.get("full_name") or x.get("class_name") or x.get("name")
+                n = x.get("fqn") or x.get("full_name") or x.get("class_name") or x.get("name")
                 if isinstance(n, str):
                     out.append(n)
     return out
