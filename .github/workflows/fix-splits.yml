@@ -1,0 +1,120 @@
+name: Fix Splits
+
+# แก้ปัญหาติดตั้ง .xapk ไม่ได้ด้วย error
+#   INSTALL_FAILED_INVALID_APK: Split config.arm64_v8a was defined multiple times
+# แยกจาก Patch MinSdk (ไม่แก้ SDK ไม่แตะ APK) สคริปต์: scripts/fix_splits.py
+#
+# ทำอะไร: อ่านชื่อ split ของทุก APK ในไฟล์ และรายการใน manifest.json หาอันที่ซ้ำ
+#   - มี APK ที่ประกาศชื่อ split เดียวกันสองไฟล์ -> เก็บไว้ไฟล์เดียว
+#   - manifest.json ลิสต์ไฟล์/id ซ้ำ -> ล้างรายการซ้ำ
+# ไฟล์ APK เดิมไม่ถูกแก้ ลายเซ็นจึงยังใช้ได้ (ไม่เซ็นใหม่)
+# ถ้าไม่พบอะไรซ้ำเลย จะไม่สร้างไฟล์ใหม่ และบอกในสรุปว่าต้นเหตุไม่ได้อยู่ในไฟล์
+# รายงานเต็ม (รวมเนื้อหา manifest.json เดิม) อยู่ใน artifact FixSplits-logs/fix-splits.json
+# ผลลัพธ์: FixedSplits.xapk (artifact + แนบใน Release เดียวกันถ้าใส่ release_tag)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_file:
+        description: 'ชื่อไฟล์ชุดแยกส่วน (.xapk / .apks / .apkm) ใน Release หรือ input/analyze/ (ใส่ชื่อตามที่ GitHub เก็บ: ช่องว่างจะกลายเป็น .)'
+        required: true
+        default: 'SimCity+BuildIt_1.85.1.16842808_APKPure.1.xapk'
+      release_tag:
+        description: 'Release tag ที่แนบไฟล์ไว้. ว่าง = ใช้ไฟล์ใน input/analyze/'
+        required: false
+        default: 'v2'
+
+permissions:
+  contents: write   # gh release upload ในขั้น "Attach result to the Release" ต้องใช้สิทธิ์เขียน
+
+jobs:
+  fix-splits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILE: ${{ inputs.apk_file }}
+      TAG: ${{ inputs.release_tag }}
+      PYTHONPATH: analyzer
+      OUT: repo/release/output
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Inputs ไปถึง shell ผ่าน env var เท่านั้น (ไม่แทรกข้อความ input ลงสคริปต์ตรง ๆ)
+      - name: Validate inputs
+        run: |
+          case "$FILE" in
+            ''|*/*|*\\*|*..*) echo "::error::ชื่อไฟล์ไม่ถูกต้อง '$FILE' (ห้ามมี path, ห้ามมี '..')"; exit 1;;
+          esac
+          mkdir -p "$OUT" logs inputs
+
+      - name: Get the input file
+        run: |
+          if [ -n "$TAG" ]; then
+            if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir inputs --clobber; then
+              echo "::error::ไม่พบไฟล์ '$FILE' ใน release '$TAG' ไฟล์ที่มีอยู่ (GitHub เปลี่ยนช่องว่าง/วงเล็บในชื่อไฟล์ตอนอัปโหลด) ดูบรรทัดถัดไป"
+              gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+              exit 1
+            fi
+          else
+            [ -f "input/analyze/$FILE" ] || { echo "::error::input/analyze/$FILE not found. อัปโหลดไว้ที่นั่น หรือระบุ release_tag"; exit 1; }
+            cp "input/analyze/$FILE" inputs/
+          fi
+          [ -s "inputs/$FILE" ] || { echo "::error::inputs/$FILE หายไปหรือว่างเปล่า"; exit 1; }
+          ls -la inputs
+
+      - name: Find and remove duplicate splits
+        run: |
+          python3 scripts/fix_splits.py "inputs/$FILE" --out "$OUT/FixedSplits.xapk" --report logs/fix-splits.json
+          changed=$(python3 -c 'import json; print(json.load(open("logs/fix-splits.json"))["changed"])')
+          echo "CHANGED=$changed" >> "$GITHUB_ENV"
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = "logs/fix-splits.json"
+          L = ["## Fix Splits", "", "- input: `%s`" % os.environ["FILE"]]
+          if not os.path.exists(p):
+              L.append("- ไม่มีรายงาน (สคริปต์ล้มเหลว ดู log ด้านบน)")
+          else:
+              r = json.load(open(p))
+              if r["changed"]:
+                  L.append("- ผล: **แก้แล้ว** -> `FixedSplits.xapk`")
+              else:
+                  L.append("- ผล: **ไม่พบ split ซ้ำในไฟล์นี้** (ไม่สร้างไฟล์ใหม่) แปลว่าต้นเหตุไม่ได้อยู่ในไฟล์")
+              for k, v in r["duplicates"].items():
+                  L.append("- split ซ้ำ `%s`: %s" % (k, ", ".join("`%s`" % x for x in v)))
+              for n in r["manifest_json"]["notes"] + r["warnings"]:
+                  L.append("- %s" % n)
+              L += ["", "| ไฟล์ | split | package | versionCode | ขนาด (ไบต์) | ผล |", "|---|---|---|---|---|---|"]
+              for a in r["apks"]:
+                  L.append("| `%s` | %s | %s | %s | %s | %s |" % (a["entry"], a["split"] or "(base)", a["package"], a["version_code"], a["size"], a["action"]))
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write("\n".join(L) + "\n")
+          PY
+
+      - name: Upload report (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FixSplits-logs
+          path: logs
+          retention-days: 14
+
+      - name: Upload FixedSplits.xapk
+        if: always() && hashFiles('repo/release/output/FixedSplits.xapk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: FixedSplits-xapk
+          path: repo/release/output/FixedSplits.xapk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Attach result to the Release
+        if: env.TAG != '' && env.CHANGED == 'True'
+        run: gh release upload "$TAG" "$OUT/FixedSplits.xapk" --clobber --repo "$GITHUB_REPOSITORY"
