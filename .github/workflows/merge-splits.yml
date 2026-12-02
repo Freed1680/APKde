@@ -1,0 +1,303 @@
+name: Merge Splits
+
+# แก้ปัญหาติดตั้งชุดแยกส่วน (.xapk/.apks/.apkm) ไม่ได้ เช่น
+#   INSTALL_FAILED_INVALID_APK: Split config.arm64_v8a was defined multiple times
+# เมื่อ Fix Splits ตรวจแล้วไม่พบ split ซ้ำในไฟล์ (ต้นเหตุอยู่ที่ตัวติดตั้ง/ตอนติดตั้ง ไม่ใช่ในไฟล์)
+# วิธีแก้: รวมทุก split เป็น APK ตัวเดียว (ไม่มี split จึงเกิด error ชุดนี้ไม่ได้) -> (ถ้าตั้งไว้) ลด minSdk -> ลงชื่อ
+#
+# เครื่องมือรวม: APKEditor (REAndroid) คำสั่ง `m` รวม resources/manifest/lib/assets ของทุก split ให้จริง
+# (ต่างจาก merged.apk ของระบบ Analyze ที่ใช้วิเคราะห์เท่านั้น ติดตั้งไม่ได้)
+# สคริปต์ที่ใช้ซ้ำจากระบบเดิม: scripts/patch_minsdk_binary.py, scripts/verify_apk.py
+#
+# ก่อนลงชื่อ มีด่านตรวจ: ไฟล์ทุกไฟล์ใน lib/ และ assets/ ของทุก split ต้องอยู่ในไฟล์ที่รวมแล้ว,
+# manifest ต้องไม่มี split=, ไม่มี isSplitRequired=true, ทุก <meta-data> ต้องมี value/resource
+# ถ้าไม่ผ่านจะไม่สร้างไฟล์ผลลัพธ์ (ไม่มีไฟล์ปลอม)
+# ผลลัพธ์: MergedSingle.apk (artifact + แนบใน Release เดียวกันถ้าใส่ release_tag)
+#
+# ⚠ ลงชื่อด้วย debug key (หรือ Secrets KEYSTORE_*) -> ลายเซ็นต่างจากของจริง ต้องถอนแอปเดิมก่อนติดตั้ง
+# ⚠ การลด minSdk ทำให้ "ติดตั้งได้" เท่านั้น ไม่รับประกันว่าแอปทำงานบน Android รุ่นเก่าจริง
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_file:
+        description: 'ชื่อไฟล์ชุดแยกส่วน (.xapk / .apks / .apkm) ใน Release หรือ input/analyze/ (ชื่อตามที่ GitHub เก็บ: ช่องว่างกลายเป็น .)'
+        required: true
+        default: 'SimCity+BuildIt_1.85.1.16842808_APKPure.1.xapk'
+      release_tag:
+        description: 'Release tag ที่แนบไฟล์ไว้. ว่าง = ใช้ไฟล์ใน input/analyze/'
+        required: false
+        default: 'v2'
+      min_sdk:
+        description: 'minSdkVersion ใหม่ (API level เช่น 21 = Android 5.0). ว่าง = ไม่แก้'
+        required: false
+        default: '21'
+      target_sdk:
+        description: 'targetSdkVersion ใหม่ (ไม่บังคับ, ว่าง = ไม่แก้ค่าเดิม)'
+        required: false
+
+permissions:
+  contents: write   # gh release upload ในขั้น "Attach result to the Release" ต้องใช้สิทธิ์เขียน
+
+env:
+  SIGNER_VERSION: '1.3.0'
+  JAVA_TOOL_OPTIONS: '-Xmx5g'
+
+jobs:
+  merge-splits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILE: ${{ inputs.apk_file }}
+      TAG: ${{ inputs.release_tag }}
+      MIN_SDK: ${{ inputs.min_sdk }}
+      TARGET_SDK: ${{ inputs.target_sdk }}
+      PYTHONPATH: analyzer
+      OUT: repo/release/output
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Inputs ไปถึง shell ผ่าน env var เท่านั้น (ไม่แทรกข้อความ input ลงสคริปต์ตรง ๆ)
+      - name: Validate inputs
+        run: |
+          case "$FILE" in
+            ''|*/*|*\\*|*..*) echo "::error::ชื่อไฟล์ไม่ถูกต้อง '$FILE' (ห้ามมี path, ห้ามมี '..')"; exit 1;;
+          esac
+          if [ -n "$MIN_SDK" ]; then
+            case "$MIN_SDK" in
+              *[!0-9]*) echo "::error::min_sdk ต้องเป็นตัวเลขเท่านั้น (ได้ '$MIN_SDK')"; exit 1;;
+            esac
+            if [ "$MIN_SDK" -lt 1 ] || [ "$MIN_SDK" -gt 34 ]; then
+              echo "::error::min_sdk ควรอยู่ในช่วง 1-34 (ได้ '$MIN_SDK')"; exit 1
+            fi
+          fi
+          if [ -n "$TARGET_SDK" ]; then
+            [ -n "$MIN_SDK" ] || { echo "::error::ใส่ target_sdk ต้องใส่ min_sdk ด้วย"; exit 1; }
+            case "$TARGET_SDK" in
+              *[!0-9]*) echo "::error::target_sdk ต้องเป็นตัวเลขเท่านั้น (ได้ '$TARGET_SDK')"; exit 1;;
+            esac
+            if [ "$TARGET_SDK" -lt "$MIN_SDK" ]; then
+              echo "::error::target_sdk ($TARGET_SDK) ต้องไม่น้อยกว่า min_sdk ($MIN_SDK)"; exit 1
+            fi
+          fi
+          mkdir -p "$OUT" logs inputs merged build
+
+      - name: Get tools (APKEditor, uber-apk-signer)
+        run: |
+          mkdir -p tools
+          gh release download --repo REAndroid/APKEditor --pattern 'APKEditor-*.jar' --dir tools
+          mv tools/APKEditor-*.jar tools/APKEditor.jar
+          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer \
+            --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          for f in tools/APKEditor.jar tools/uber-apk-signer.jar; do
+            [ -s "$f" ] || { echo "::error::$f หายไปหรือว่างเปล่า (ดาวน์โหลดไม่สำเร็จ)"; exit 1; }
+          done
+          java -jar tools/APKEditor.jar -v 2>&1 | head -n 3 | tee logs/apkeditor-version.txt || true
+
+      - name: Get the input file
+        run: |
+          if [ -n "$TAG" ]; then
+            if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir inputs --clobber; then
+              echo "::error::ไม่พบไฟล์ '$FILE' ใน release '$TAG' ไฟล์ที่มีอยู่ (GitHub เปลี่ยนช่องว่าง/วงเล็บในชื่อไฟล์ตอนอัปโหลด) ดูบรรทัดถัดไป"
+              gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+              exit 1
+            fi
+          else
+            [ -f "input/analyze/$FILE" ] || { echo "::error::input/analyze/$FILE not found. อัปโหลดไว้ที่นั่น หรือระบุ release_tag"; exit 1; }
+            cp "input/analyze/$FILE" inputs/
+          fi
+          [ -s "inputs/$FILE" ] || { echo "::error::inputs/$FILE หายไปหรือว่างเปล่า"; exit 1; }
+          ls -la inputs
+
+      - name: Merge all splits into one APK (APKEditor)
+        run: |
+          set +e
+          java -jar tools/APKEditor.jar m -i "inputs/$FILE" -o merged/merged.apk > logs/merge.log 2>&1
+          code=$?
+          set -e
+          tail -n 40 logs/merge.log
+          if [ "$code" != 0 ] || [ ! -s merged/merged.apk ]; then
+            echo "::error::รวม split ไม่สำเร็จ (exit $code) ดู logs/merge.log - ไม่มีไฟล์ผลลัพธ์"; exit 1
+          fi
+          ls -la merged
+
+      # ด่านตรวจ 1: ไม่มีไฟล์ใน lib/ หรือ assets/ ของ split ใดหล่นหายระหว่างรวม
+      - name: Check nothing was lost in the merge
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil, sys, tempfile, zipfile
+          merged = zipfile.ZipFile("merged/merged.apk")
+          mnames = set(merged.namelist())
+          rep = {"merged_entries": len(mnames), "per_apk": [], "missing_sample": [], "missing_total": 0}
+          tmp = tempfile.mkdtemp()
+          with zipfile.ZipFile(os.path.join("inputs", os.environ["FILE"])) as src:
+              for i in src.infolist():
+                  if i.is_dir() or not i.filename.lower().endswith(".apk"):
+                      continue
+                  p = src.extract(i, tmp)
+                  with zipfile.ZipFile(p) as a:
+                      names = [n for n in a.namelist() if n.startswith(("lib/", "assets/")) and not n.endswith("/")]
+                  miss = [n for n in names if n not in mnames]
+                  rep["per_apk"].append({"entry": i.filename, "lib_assets_files": len(names), "missing": len(miss)})
+                  rep["missing_total"] += len(miss)
+                  rep["missing_sample"] += miss[: max(0, 30 - len(rep["missing_sample"]))]
+                  os.remove(p)
+          shutil.rmtree(tmp, ignore_errors=True)
+          rep["arm64_libs_in_merged"] = sum(1 for n in mnames if n.startswith("lib/arm64-v8a/") and n.endswith(".so"))
+          json.dump(rep, open("logs/merge-check.json", "w"), indent=2)
+          print(json.dumps(rep, indent=2))
+          errors = []
+          if rep["missing_total"]:
+              errors.append("%d file(s) from lib/ or assets/ of the splits are missing in the merged APK" % rep["missing_total"])
+          if rep["arm64_libs_in_merged"] == 0:
+              errors.append("no lib/arm64-v8a/*.so in the merged APK")
+          if not any(a["lib_assets_files"] for a in rep["per_apk"]):
+              errors.append("found no lib/ or assets/ files in the input (nothing to compare)")
+          if errors:
+              print("::error::merge check failed: " + "; ".join(errors))
+              sys.exit(1)
+          PY
+
+      # ถ้าตั้ง min_sdk: แก้เลขตรงในไบนารี AndroidManifest.xml (scripts/patch_minsdk_binary.py ตัวเดิม)
+      - name: Patch minSdk/targetSdk (optional)
+        run: |
+          if [ -n "$MIN_SDK" ]; then
+            args=(--min-sdk "$MIN_SDK")
+            if [ -n "$TARGET_SDK" ]; then args+=(--target-sdk "$TARGET_SDK"); fi
+            set +e
+            python3 scripts/patch_minsdk_binary.py merged/merged.apk build/patched.apk "${args[@]}" --json logs/patch-minsdk.json
+            code=$?
+            set -e
+            if [ "$code" != 0 ]; then
+              echo "::error::แก้ manifest ไม่สำเร็จ (ดูข้อความด้านบน) - ไม่มีไฟล์ผลลัพธ์"; exit 1
+            fi
+          else
+            cp merged/merged.apk build/patched.apk
+          fi
+
+      # ด่านตรวจ 2: manifest ของไฟล์ที่จะเซ็น
+      - name: Check the manifest of the single APK
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, zipfile
+          from apkanalyzer import axml
+          root = axml.parse_xml(zipfile.ZipFile("build/patched.apk").read("AndroidManifest.xml"))
+          sdk = next(root.find_all("uses-sdk"), None)
+          metas = [e for e in root.walk() if e.tag == "meta-data"]
+          bad = [e.attrs.get("name") for e in metas if "value" not in e.attrs and "resource" not in e.attrs]
+          app = next(root.find_all("application"), None)
+          split_req = app.attrs.get("isSplitRequired") if app else None
+          res = {"package": root.attrs.get("package"),
+                 "split_attr": root.attrs.get("split"),
+                 "isSplitRequired": split_req,
+                 "uses_split_elements": sum(1 for e in root.walk() if e.tag == "uses-split"),
+                 "min_sdk": sdk.attrs.get("minSdkVersion") if sdk else None,
+                 "target_sdk": sdk.attrs.get("targetSdkVersion") if sdk else None,
+                 "meta_data_total": len(metas), "meta_data_without_value": bad}
+          json.dump(res, open("logs/manifest-check.json", "w"), indent=2)
+          print(json.dumps(res, indent=2))
+          errors = []
+          if res["split_attr"]:
+              errors.append("manifest still declares split=%r (not a standalone APK)" % res["split_attr"])
+          if str(split_req).lower() in ("true", "1", "-1", "0xffffffff"):
+              errors.append("application has isSplitRequired=true")
+          if os.environ.get("MIN_SDK") and res["min_sdk"] != os.environ["MIN_SDK"]:
+              errors.append("minSdkVersion is %s, expected %s" % (res["min_sdk"], os.environ["MIN_SDK"]))
+          if os.environ.get("TARGET_SDK") and res["target_sdk"] != os.environ["TARGET_SDK"]:
+              errors.append("targetSdkVersion is %s, expected %s" % (res["target_sdk"], os.environ["TARGET_SDK"]))
+          if bad:
+              errors.append("<meta-data> without android:value/android:resource: %s" % bad)
+          if errors:
+              print("::error::manifest check failed: " + "; ".join(errors))
+              sys.exit(1)
+          PY
+
+      - name: Sign + verify
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set +e
+          mkdir -p output
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            ks="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign \
+              --ks "$ks" --ksAlias "$KEY_ALIAS" --ksPass "$KEYSTORE_PASSWORD" --ksKeyPass "$KEY_PASSWORD" > logs/sign.log 2>&1
+            rm -f "$ks"
+          else
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign > logs/sign.log 2>&1
+          fi
+          sign=$?
+          apk=$(ls output/*.apk 2>/dev/null | head -1)
+          ok=false
+          if [ "$sign" = 0 ] && [ -n "$apk" ]; then
+            java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk" >> logs/sign.log 2>&1 && \
+            python3 scripts/verify_apk.py "$apk" --json logs/verify.json > /dev/null && ok=true
+          fi
+          tail -n 10 logs/sign.log
+          if [ "$ok" = true ]; then
+            cp "$apk" "$OUT/MergedSingle.apk"
+            echo "RESULT_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "::error::เซ็นชื่อหรือตรวจสอบล้มเหลว (ดู logs/sign.log, logs/verify.json) - ไม่มี MergedSingle.apk"
+            echo "RESULT_OK=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Merge Splits"
+            echo "- input: \`$FILE\`"
+            echo "- min_sdk: \`${MIN_SDK:-ไม่แก้}\`$( [ -n \"$TARGET_SDK\" ] && echo \" · target_sdk: \`$TARGET_SDK\`\" )"
+            for f in logs/apkeditor-version.txt logs/merge-check.json logs/manifest-check.json; do
+              if [ -f "$f" ]; then echo; echo "### $(basename "$f")"; echo '```'; cat "$f"; echo '```'; fi
+            done
+            echo
+            echo "### Outputs"
+            if [ -f "$OUT/MergedSingle.apk" ]; then echo "- MergedSingle.apk ($(du -h "$OUT/MergedSingle.apk" | cut -f1))"; else echo "- MergedSingle.apk: not produced"; fi
+            echo
+            echo "ลงชื่อด้วยคีย์ต่างจากของจริง: ถอนแอปเดิมก่อนติดตั้ง · การลด minSdk ทำให้ติดตั้งได้ แต่ไม่รับประกันว่ารันได้บนรุ่นเก่า"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs (always, for troubleshooting)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MergeSplits-logs
+          path: logs
+          retention-days: 14
+
+      - name: Upload MergedSingle.apk
+        if: always() && hashFiles('repo/release/output/MergedSingle.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: MergedSingle-apk
+          path: repo/release/output/MergedSingle.apk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Attach result to the Release
+        if: always() && env.TAG != '' && env.RESULT_OK == 'true'
+        run: gh release upload "$TAG" "$OUT/MergedSingle.apk" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Fail the run if no result was produced
+        if: always()
+        run: |
+          if [ "$RESULT_OK" != true ]; then
+            echo "::error::ไม่มีไฟล์ผลลัพธ์ (ดู log ด้านบนและ artifact MergeSplits-logs)"; exit 1
+          fi
