@@ -1,0 +1,99 @@
+name: Ghidra libsimcity
+
+# วิเคราะห์ libsimcity.so (arm64-v8a) จาก APK ใน Release ด้วย Ghidra headless — อ่านอย่างเดียว ไม่แก้ APK
+# แนวคิด/สคริปต์จาก tanakorn1680/SCRE (ghidra.yml + ExportInfo.java) ปรับให้ดึง .so จาก Release แทนการใส่ zip
+# ผลลัพธ์: artifact ghidra-out (functions.tsv, symbols.tsv, strings.tsv, decompiled.c, callers.tsv, summary.txt)
+# คำค้น/offset ใน ghidra/keywords.txt (บรรทัด @0x... = offset ของเวอร์ชันนี้เท่านั้น)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_file:
+        description: 'ชื่อ APK ใน Release'
+        required: true
+        default: 'MergedSingle.apk'
+      release_tag:
+        description: 'Release tag ที่แนบไฟล์ไว้'
+        required: true
+        default: 'v2'
+      reanalyze:
+        description: 'วิเคราะห์ใหม่ทั้งหมด (ไม่ใช้ cache)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILE: ${{ inputs.apk_file }}
+      TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate inputs
+        run: |
+          case "$FILE" in ''|*/*|*\\*|*..*|*[!A-Za-z0-9._+-]*) echo "::error::bad file name '$FILE'"; exit 1;; esac
+          case "$TAG" in ''|*[!A-Za-z0-9._-]*) echo "::error::bad tag '$TAG'"; exit 1;; esac
+          mkdir -p inputs work out gproj
+
+      - name: Get libsimcity.so from the APK
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir inputs --clobber
+          [ -s "inputs/$FILE" ] || { echo "::error::inputs/$FILE missing or empty"; exit 1; }
+          unzip -o -j "inputs/$FILE" 'lib/arm64-v8a/libsimcity.so' -d work
+          ls -la work
+          sha256sum work/libsimcity.so
+          rm -f "inputs/$FILE"
+
+      - name: Download Ghidra (latest release)
+        run: |
+          mkdir -p /tmp/g
+          gh release download --repo NationalSecurityAgency/ghidra --pattern 'ghidra_*_PUBLIC_*.zip' --dir /tmp/g
+          unzip -q /tmp/g/*.zip -d /opt
+          echo "GHIDRA=$(ls -d /opt/ghidra_*_PUBLIC)" >> "$GITHUB_ENV"
+
+      - name: Restore Ghidra project cache
+        id: cache
+        if: ${{ !inputs.reanalyze }}
+        uses: actions/cache@v4
+        with:
+          path: gproj
+          key: gproj-${{ hashFiles('work/libsimcity.so') }}
+
+      - name: Run Ghidra headless
+        env:
+          MAXMEM: 5G
+          KEYWORDS_FILE: ${{ github.workspace }}/ghidra/keywords.txt
+          MAX_DECOMP: '100'
+          OUT_DIR: ${{ github.workspace }}/out/libsimcity
+        run: |
+          mkdir -p "$OUT_DIR"
+          if [ "${{ steps.cache.outputs.cache-hit }}" = "true" ]; then
+            echo ">> using cached Ghidra project (no re-analysis)"
+            "$GHIDRA/support/analyzeHeadless" gproj p -process libsimcity.so -noanalysis \
+              -scriptPath "$PWD/scripts" -postScript ExportInfo.java < /dev/null
+          else
+            echo ">> import + analyze (slow, first run)"
+            "$GHIDRA/support/analyzeHeadless" gproj p -import work/libsimcity.so -overwrite \
+              -analysisTimeoutPerFile 17000 \
+              -scriptPath "$PWD/scripts" -postScript ExportInfo.java < /dev/null
+          fi
+          cat "$OUT_DIR/summary.txt" || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghidra-out
+          path: out/
+          retention-days: 14

@@ -1,0 +1,9 @@
+# keywords.txt (APKde, libsimcity.so 1.85.1)
+#  - บรรทัดปกติ = คำค้นในสตริง (ไม่สนตัวพิมพ์ จับแบบมีคำนี้อยู่ในสตริง) -> ถอดโค้ดฟังก์ชันที่อ้างสตริงนั้น
+#  - บรรทัด @0x... = ถอดโค้ดฟังก์ชันที่ offset นั้นตรงๆ (offset = address - imageBase ใน tsv)
+#
+# จุดยึดจากสตริงที่ SCRE เจอในเกม 1.83.3 (ยังไม่ยืนยันว่ามีใน 1.85.1 ดู strings.tsv) — offset เก่าใช้ไม่ได้ จงใช้ชื่อสตริงแทน
+ItemQtyMin
+ItemQtyMax
+BTN_INVENTORY_INCREASE_QUANTITY
+BTN_INVENTORY_DECREASE_QUANTITY
