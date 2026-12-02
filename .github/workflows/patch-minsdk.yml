@@ -1,0 +1,310 @@
+name: Patch MinSdk
+
+# แก้ android:minSdkVersion (และ targetSdkVersion ถ้าต้องการ) ของ APK ให้ "ติดตั้งได้" บน Android รุ่นเก่ากว่าเดิม
+# รับ input เป็น .apk ปกติ หรือชุดแยกส่วน .xapk/.apks/.apkm (ใช้ scripts/prepare_bundle.py ตัวเดิมของระบบ Analyze)
+# ผลลัพธ์: .apk ถ้า input เป็น APK เดี่ยว, .xapk ถ้า input เป็นชุดแยกส่วน (เลือกอัตโนมัติ)
+#
+# ⚠ ข้อจำกัดสำคัญ: การลด minSdkVersion ทำให้ "ตัวติดตั้ง" ยอมติดตั้งบนรุ่นเก่าเท่านั้น ไม่ได้ทำให้โค้ดที่เรียกใช้ API
+# ของ Android รุ่นใหม่ทำงานถูกต้องบนรุ่นเก่าจริง ๆ ถ้าแอปเรียก class/method ที่ไม่มีในรุ่นนั้น แอปจะ "ค้าง/ปิดตัว
+# ตอนรัน" ไม่ใช่ตอนติดตั้ง ระบบนี้แก้ได้แค่เงื่อนไขตอนติดตั้งเท่านั้น
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_file:
+        description: 'ชื่อไฟล์ (.apk / .xapk / .apks / .apkm) ใน input/analyze/ หรือใน Release'
+        required: true
+        default: 'base.apk'
+      release_tag:
+        description: 'Release tag ที่แนบไฟล์ไว้ (ไฟล์ใหญ่). ว่าง = ใช้ไฟล์ใน input/analyze/'
+        required: false
+      min_sdk:
+        description: 'minSdkVersion ใหม่ที่ต้องการ (ตัวเลข API level เช่น 21 = Android 5.0)'
+        required: true
+        default: '21'
+      target_sdk:
+        description: 'targetSdkVersion ใหม่ (ไม่บังคับ, ว่าง = ไม่แก้ค่าเดิม)'
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  APKTOOL_VERSION: '3.0.2'
+  SIGNER_VERSION: '1.3.0'
+  JAVA_TOOL_OPTIONS: '-Xmx5g'
+
+jobs:
+  patch-minsdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILE: ${{ inputs.apk_file }}
+      TAG: ${{ inputs.release_tag }}
+      MIN_SDK: ${{ inputs.min_sdk }}
+      TARGET_SDK: ${{ inputs.target_sdk }}
+      PYTHONPATH: analyzer
+      OUT: repo/release/output
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Inputs ไปถึง shell ผ่าน env var เท่านั้น (ไม่แทรกข้อความ input ลงสคริปต์ตรง ๆ)
+      - name: Validate inputs
+        run: |
+          case "$FILE" in
+            ''|*/*|*\\*|*..*) echo "::error::ชื่อไฟล์ไม่ถูกต้อง '$FILE' (ห้ามมี path, ห้ามมี '..')"; exit 1;;
+          esac
+          case "$MIN_SDK" in
+            ''|*[!0-9]*) echo "::error::min_sdk ต้องเป็นตัวเลขเท่านั้น (ได้ '$MIN_SDK')"; exit 1;;
+          esac
+          if [ "$MIN_SDK" -lt 1 ] || [ "$MIN_SDK" -gt 34 ]; then
+            echo "::error::min_sdk ควรอยู่ในช่วง 1-34 (ได้ '$MIN_SDK')"; exit 1
+          fi
+          if [ -n "$TARGET_SDK" ]; then
+            case "$TARGET_SDK" in
+              *[!0-9]*) echo "::error::target_sdk ต้องเป็นตัวเลขเท่านั้น (ได้ '$TARGET_SDK')"; exit 1;;
+            esac
+            if [ "$TARGET_SDK" -lt "$MIN_SDK" ]; then
+              echo "::error::target_sdk ($TARGET_SDK) ต้องไม่น้อยกว่า min_sdk ($MIN_SDK)"; exit 1
+            fi
+          fi
+          mkdir -p "$OUT" logs inputs
+
+      - name: Cache tools
+        id: cache-tools
+        uses: actions/cache@v4
+        with:
+          path: tools
+          key: patchminsdk-tools-apktool${{ env.APKTOOL_VERSION }}-signer${{ env.SIGNER_VERSION }}
+
+      - name: Get tools
+        if: steps.cache-tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p tools
+          curl -fsSL -o tools/apktool.jar \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer \
+            --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+
+      - name: Verify tools downloaded correctly
+        run: |
+          for f in tools/apktool.jar tools/uber-apk-signer.jar; do
+            [ -s "$f" ] || { echo "::error::$f หายไปหรือว่างเปล่า (ปัญหา cache หรือดาวน์โหลด)"; exit 1; }
+          done
+
+      - name: Get the input file
+        run: |
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir inputs --clobber
+          else
+            [ -f "input/analyze/$FILE" ] || { echo "::error::input/analyze/$FILE not found. อัปโหลดไว้ที่นั่น หรือระบุ release_tag"; exit 1; }
+            cp "input/analyze/$FILE" inputs/
+          fi
+          [ -s "inputs/$FILE" ] || { echo "::error::inputs/$FILE หายไปหรือว่างเปล่า"; exit 1; }
+          ls -la inputs
+
+      # ไฟล์ปกติ (.apk) จะถูกข้าม (kind=apk) ส่วน .xapk/.apks/.apkm จะถูกแตกเป็น base.apk + splits
+      # (ใช้ scripts/prepare_bundle.py ตัวเดิมของระบบ Analyze ทุกบรรทัด ไม่มีการเขียนใหม่)
+      - name: Prepare input (detect plain APK vs split bundle)
+        run: |
+          mkdir -p prepared
+          set +e
+          python3 scripts/prepare_bundle.py "inputs/$FILE" --out-dir prepared --stem target > logs/bundle.json
+          code=$?
+          set -e
+          if [ "$code" != 0 ]; then
+            cat logs/bundle.json
+            echo "::error::ใช้ไฟล์ '$FILE' ไม่ได้ (ดูรายละเอียดด้านบน)"; exit 1
+          fi
+          kind=$(python3 -c 'import json; print(json.load(open("logs/bundle.json"))["kind"])')
+          echo "KIND=$kind" >> "$GITHUB_ENV"
+          if [ "$kind" = bundle ]; then
+            echo "TARGET_APK=prepared/target.base.apk" >> "$GITHUB_ENV"
+            echo "BUNDLE_JSON=prepared/target.bundle.json" >> "$GITHUB_ENV"
+            echo "::notice::'$FILE' เป็นชุดแยกส่วน (.xapk/.apks/.apkm): จะแก้ APK หลัก แล้วแพ็กกลับเป็น .xapk"
+            cat prepared/target.bundle.md
+          else
+            echo "TARGET_APK=inputs/$FILE" >> "$GITHUB_ENV"
+            echo "BUNDLE_JSON=" >> "$GITHUB_ENV"
+            echo "::notice::'$FILE' เป็น APK เดี่ยว: ผลลัพธ์จะเป็น .apk"
+          fi
+
+      - name: Decode with Apktool (full, so it can be rebuilt)
+        run: |
+          mkdir -p work_full
+          set +e
+          timeout 50m java -jar tools/apktool.jar d "$TARGET_APK" -o work_full/target -f > logs/apktool-decode.log 2>&1
+          code=$?
+          set -e
+          tail -n 20 logs/apktool-decode.log
+          if [ "$code" != 0 ] || [ ! -f work_full/target/AndroidManifest.xml ]; then
+            echo "::error::Apktool ถอดไฟล์ไม่สำเร็จ (ดู logs/apktool-decode.log) - ไม่สามารถแก้ minSdk ได้"; exit 1
+          fi
+
+      - name: Patch android:minSdkVersion in AndroidManifest.xml
+        run: |
+          args=(--min-sdk "$MIN_SDK")
+          if [ -n "$TARGET_SDK" ]; then args+=(--target-sdk "$TARGET_SDK"); fi
+          python3 scripts/patch_minsdk.py work_full/target/AndroidManifest.xml "${args[@]}" --json logs/patch-minsdk.json
+          cat logs/patch-minsdk.json
+
+      - name: Build the patched project
+        run: |
+          set +e
+          mkdir -p build
+          for fw in work_full/target/frameworks/*.apk; do [ -f "$fw" ] && java -jar tools/apktool.jar if "$fw"; done
+          timeout 60m java -jar tools/apktool.jar b work_full/target -o build/patched.apk > logs/build.log 2>&1
+          code=$?
+          set -e
+          tail -n 30 logs/build.log
+          echo "BUILD_EXIT=$code" >> "$GITHUB_ENV"
+          if [ "$code" != 0 ]; then
+            echo "::error::Build ล้มเหลว (ดู logs/build.log) - ไม่มีไฟล์ผลลัพธ์"; exit 1
+          fi
+
+      # ไฟล์เดี่ยว: เซ็นชื่อ + ตรวจ + คัดลอกเป็น ModifiedMinSdk.apk
+      - name: Sign + verify (plain APK)
+        if: env.KIND != 'bundle'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set +e
+          mkdir -p output
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            ks="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign \
+              --ks "$ks" --ksAlias "$KEY_ALIAS" --ksPass "$KEYSTORE_PASSWORD" --ksKeyPass "$KEY_PASSWORD" > logs/sign.log 2>&1
+            rm -f "$ks"
+          else
+            java -jar tools/uber-apk-signer.jar -a build -o output --allowResign > logs/sign.log 2>&1
+          fi
+          sign=$?
+          apk=$(ls output/*.apk 2>/dev/null | head -1)
+          ok=false
+          if [ "$sign" = 0 ] && [ -n "$apk" ]; then
+            java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk" >> logs/sign.log 2>&1 && \
+            python3 scripts/verify_apk.py "$apk" --json logs/verify.json > /dev/null && ok=true
+          fi
+          tail -n 10 logs/sign.log
+          if [ "$ok" = true ]; then
+            cp "$apk" "$OUT/ModifiedMinSdk.apk"
+            echo "RESULT_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "::error::เซ็นชื่อหรือตรวจสอบล้มเหลว (ดู logs/sign.log, logs/verify.json) - ไม่มี ModifiedMinSdk.apk"
+            echo "RESULT_OK=false" >> "$GITHUB_ENV"
+          fi
+
+      # ชุดแยกส่วน: เซ็นชื่อทุก APK ในชุดด้วยคีย์เดียวกัน (Android ไม่ยอมติดตั้ง split ที่ลงชื่อคนละคีย์)
+      # แล้วแพ็กกลับเป็น .xapk ด้วย scripts/pack_bundle.py ตัวเดิมของระบบ Analyze
+      - name: Sign every APK of the bundle with one key, re-pack as .xapk
+        if: env.KIND == 'bundle'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set +e
+          ok=false
+          python3 scripts/pack_bundle.py stage --bundle-json "$BUNDLE_JSON" --splits-dir prepared/target.splits \
+            --built-base build/patched.apk --out build_set > logs/pack.log 2>&1
+          staged=$?
+          if [ "$staged" = 0 ]; then
+            if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+              ks="$RUNNER_TEMP/release.jks"
+              printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+              java -jar tools/uber-apk-signer.jar -a build_set -o output_set --allowResign \
+                --ks "$ks" --ksAlias "$KEY_ALIAS" --ksPass "$KEYSTORE_PASSWORD" --ksKeyPass "$KEY_PASSWORD" > logs/sign.log 2>&1
+              sign=$?
+              rm -f "$ks"
+            else
+              java -jar tools/uber-apk-signer.jar -a build_set -o output_set --allowResign > logs/sign.log 2>&1
+              sign=$?
+            fi
+            if [ "$sign" = 0 ]; then
+              java -jar tools/uber-apk-signer.jar --onlyVerify -a output_set >> logs/sign.log 2>&1 && \
+              python3 scripts/pack_bundle.py pack --bundle-json "$BUNDLE_JSON" --original "inputs/$FILE" \
+                --signed-dir output_set --out "$OUT/ModifiedMinSdk.xapk" >> logs/pack.log 2>&1 && ok=true
+            fi
+          fi
+          cat logs/pack.log; tail -n 10 logs/sign.log
+          if [ "$ok" = true ]; then
+            echo "RESULT_OK=true" >> "$GITHUB_ENV"
+          else
+            rm -f "$OUT/ModifiedMinSdk.xapk"
+            echo "::error::เซ็นชื่อหรือแพ็กชุดแยกส่วนล้มเหลว (ดู logs/pack.log, logs/sign.log) - ไม่มี ModifiedMinSdk.xapk"
+            echo "RESULT_OK=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Patch MinSdk"
+            echo "- input: \`$FILE\` ($KIND)"
+            echo "- min_sdk ใหม่: \`$MIN_SDK\`$( [ -n "$TARGET_SDK" ] && echo " · target_sdk ใหม่: \`$TARGET_SDK\`" )"
+            if [ -f logs/patch-minsdk.json ]; then echo; echo '```json'; cat logs/patch-minsdk.json; echo '```'; fi
+            echo
+            echo "### Outputs"
+            for f in ModifiedMinSdk.apk ModifiedMinSdk.xapk; do
+              if [ -f "$OUT/$f" ]; then echo "- $f ($(du -h "$OUT/$f" | cut -f1))"; else echo "- $f: not produced"; fi
+            done
+            echo
+            echo "⚠ **ข้อจำกัด**: การลด minSdkVersion ทำให้ติดตั้งบนรุ่นเก่าได้ แต่ไม่ได้ทำให้โค้ดที่เรียกใช้ API ใหม่"
+            echo "ทำงานถูกต้องบนรุ่นเก่าจริง ๆ ถ้าแอปเรียก class/method ที่ไม่มีในรุ่นนั้น แอปจะ crash ตอนรัน ไม่ใช่ตอนติดตั้ง"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs (always, for troubleshooting)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PatchMinSdk-logs
+          path: logs
+          retention-days: 14
+
+      - name: Upload ModifiedMinSdk.apk
+        if: always() && hashFiles('repo/release/output/ModifiedMinSdk.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedMinSdk-apk
+          path: repo/release/output/ModifiedMinSdk.apk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload ModifiedMinSdk.xapk
+        if: always() && hashFiles('repo/release/output/ModifiedMinSdk.xapk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedMinSdk-xapk
+          path: repo/release/output/ModifiedMinSdk.xapk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Attach result to the Release
+        if: always() && env.TAG != '' && env.RESULT_OK == 'true'
+        run: |
+          shopt -s nullglob
+          files=("$OUT"/ModifiedMinSdk.*)
+          [ ${#files[@]} -gt 0 ] && gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Fail the run if no result was produced
+        if: always()
+        run: |
+          if [ "$RESULT_OK" != true ]; then
+            echo "::error::ไม่มีไฟล์ผลลัพธ์ (ดู log ด้านบนและ artifact PatchMinSdk-logs)"; exit 1
+          fi
