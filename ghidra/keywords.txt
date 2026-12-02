@@ -6,4 +6,18 @@
 ItemQtyMin
 ItemQtyMax
 BTN_INVENTORY_INCREASE_QUANTITY
+#
+# กราฟิก (จาก strings-hits.tsv ของ 1.85.1): offset = ฟังก์ชันที่อ้างสตริงนั้น
+# 0x138cfe0 = ShadowCasters/ShadowMin/MaxRadius/ShadowDepthScale/MaxParticles ; 0x1325aec = QualityRules/LodShader
+# 0x1ba81f8 = FpsCapMargin ; 0x8bc514 = UseShadow ; 0x8f62b0 = CloudShadowsEnabled ; 0xff88c8 = particleEffectAmount
+# 0x58997c,0x58947c = "Graphics" ; 0x7cacac = fps_bucket
+@0x138cfe0
+@0x1325aec
+@0x1ba81f8
+@0x8bc514
+@0x8f62b0
+@0xff88c8
+@0x58997c
+@0x58947c
+@0x7cacac
 BTN_INVENTORY_DECREASE_QUANTITY
