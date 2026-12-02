@@ -27,7 +27,7 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write   # gh release upload ใน step "Attach result to the Release" ต้องใช้สิทธิ์เขียน
 
 env:
   APKTOOL_VERSION: '3.0.2'
