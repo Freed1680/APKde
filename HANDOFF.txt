@@ -1,3 +1,7 @@
+*** สถานะล่าสุด: ผู้ใช้ทดสอบ MergedSingle-fixed.apk แล้ว ใช้ได้ เกมเปิดได้ งานจบ ***
+สาเหตุที่แก้ได้จริง: resources.arsc แบบ sparse ที่ APKEditor เขียนตอนรวม มือถืออ่านไม่ถูก -> Firebase หา google_app_id ไม่เจอ
+แก้ด้วยแปลงเป็นแบบปกติ (workflow Fix Merged APK). ข้อความที่ว่า "ยังไม่ทดสอบ" ด้านล่างล้าสมัยแล้ว
+
 HANDOFF — SimCity BuildIt xapk (release v2)
 
 เป้าหมาย: ให้เกมเปิดได้บนมือถือ (cloud phone, Android 12 น่าจะ API 31)
