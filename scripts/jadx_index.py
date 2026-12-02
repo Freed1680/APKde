@@ -81,6 +81,25 @@ class Mcp:
             self.p.kill()
 
 
+def _names(res):
+    """Class names out of whatever shape the search tool answers with (list or dict-with-list, str or dict items)."""
+    if isinstance(res, dict):
+        for k in ("items", "classes", "results", "matches"):
+            if isinstance(res.get(k), list):
+                res = res[k]
+                break
+    out = []
+    if isinstance(res, list):
+        for x in res:
+            if isinstance(x, str):
+                out.append(x)
+            elif isinstance(x, dict):
+                n = x.get("full_name") or x.get("class_name") or x.get("name")
+                if isinstance(n, str):
+                    out.append(n)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jar", required=True)
@@ -89,6 +108,7 @@ def main():
     ap.add_argument("--words", default="menu,overlay,hack,cheat,mod,trainer,float,window,imgui,native")
     ap.add_argument("--max-classes", type=int, default=150)
     ap.add_argument("--heap-mb", type=int, default=5000)
+    ap.add_argument("--skip-prefix", default="android.,androidx.,java.,javax.,kotlin.,kotlinx.,com.google.,dalvik.,sun.")
     a = ap.parse_args()
 
     report = {"schema": 1, "apk": a.apk, "words": [], "tools": [], "app": None, "class_count": None,
@@ -107,7 +127,7 @@ def main():
         cli.notify("notifications/initialized")
         tools = cli.request("tools/list", {}, 60).get("tools", [])
         report["tools"] = sorted(t.get("name", "") for t in tools)
-        need = {"load_apk", "list_classes", "get_class_summary"}
+        need = {"load_apk", "search_classes_by_keyword", "get_class_summary"}
         if not need <= set(report["tools"]):
             raise RuntimeError("server lacks tools: %s" % sorted(need - set(report["tools"])))
         loaded = cli.call("load_apk", {"path": a.apk, "threads": 1, "resources": "full"}, timeout=1800)
@@ -116,18 +136,25 @@ def main():
         report["class_count"] = total
         if "get_app_info" in report["tools"]:
             report["app"] = cli.call("get_app_info", {})
+        schemas = {t.get("name"): (t.get("inputSchema") or {}).get("properties", {}) for t in tools}
+        report["tool_schemas"] = {n: sorted(schemas.get(n, {})) for n in ("list_classes", "search_classes_by_keyword", "get_class_summary")}
+        skip = tuple(p.strip() for p in a.skip_prefix.split(",") if p.strip())
+        kw_props = schemas.get("search_classes_by_keyword", {})
+        kw_arg = next((k for k in ("keyword", "query", "keywords", "text", "name") if k in kw_props), None)
+        if not kw_arg:
+            raise RuntimeError("search_classes_by_keyword has no usable text argument: %s" % sorted(kw_props))
         seen = []
         for w in words:
-            found, offset = [], 0
-            while True:
-                page = cli.call("list_classes", {"query": w, "offset": offset, "limit": 4096}, timeout=300)
-                if not isinstance(page, dict):
-                    raise RuntimeError("list_classes returned %r" % (page,))
-                found += page.get("items", [])
-                nxt, tot = page.get("next_offset", 0), page.get("total_classes", 0)
-                if nxt <= offset or nxt >= tot:
-                    break
-                offset = nxt
+            args = {kw_arg: w}
+            for lim in ("limit", "max_results"):
+                if lim in kw_props:
+                    args[lim] = 2000
+            res = cli.call("search_classes_by_keyword", args, timeout=300)
+            raw = json.dumps(res)
+            report.setdefault("keyword_reply_sample", {})[w] = raw[:400]
+            found = _names(res)
+            if skip:
+                found = [c for c in found if not c.startswith(skip)]
             report["matches"][w] = sorted(set(found))
             for c in report["matches"][w]:
                 if c not in seen:
