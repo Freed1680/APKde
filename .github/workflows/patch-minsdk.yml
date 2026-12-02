@@ -157,6 +157,34 @@ jobs:
             echo "::error::แก้ manifest ไม่สำเร็จ (ดูข้อความด้านบน) - ไม่มีไฟล์ผลลัพธ์"; exit 1
           fi
 
+      # ตรวจ manifest ของไฟล์จริงก่อนเซ็น: ค่า SDK ตรงที่ขอ และทุก <meta-data> มี android:value หรือ android:resource
+      # (อาการ INSTALL_PARSE_FAILED_MANIFEST_MALFORMED ที่เคยเจอ) ถ้าไม่ผ่านจะหยุดทันที
+      - name: Check the patched manifest
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, zipfile
+          from apkanalyzer import axml
+          root = axml.parse_xml(zipfile.ZipFile("build/patched.apk").read("AndroidManifest.xml"))
+          sdk = next(root.find_all("uses-sdk"), None)
+          metas = [e for e in root.walk() if e.tag == "meta-data"]
+          bad = [e.attrs.get("name") for e in metas if "value" not in e.attrs and "resource" not in e.attrs]
+          res = {"package": root.attrs.get("package"),
+                 "min_sdk": sdk.attrs.get("minSdkVersion") if sdk else None,
+                 "target_sdk": sdk.attrs.get("targetSdkVersion") if sdk else None,
+                 "meta_data_total": len(metas), "meta_data_without_value": bad}
+          json.dump(res, open("logs/manifest-check.json", "w"), indent=2)
+          print(json.dumps(res, indent=2))
+          errors = []
+          if res["min_sdk"] != os.environ["MIN_SDK"]:
+              errors.append("minSdkVersion is %s, expected %s" % (res["min_sdk"], os.environ["MIN_SDK"]))
+          if os.environ.get("TARGET_SDK") and res["target_sdk"] != os.environ["TARGET_SDK"]:
+              errors.append("targetSdkVersion is %s, expected %s" % (res["target_sdk"], os.environ["TARGET_SDK"]))
+          if bad:
+              errors.append("<meta-data> without android:value/android:resource: %s" % bad)
+          if errors:
+              print("::error::manifest check failed: " + "; ".join(errors))
+              sys.exit(1)
+          PY
       # ไฟล์เดี่ยว: เซ็นชื่อ + ตรวจ + คัดลอกเป็น ModifiedMinSdk.apk
       - name: Sign + verify (plain APK)
         if: env.KIND != 'bundle'
