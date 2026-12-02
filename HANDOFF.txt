@@ -1,0 +1,22 @@
+HANDOFF — SimCity BuildIt xapk (release v2)
+
+เป้าหมาย: ให้เกมเปิดได้บนมือถือ (cloud phone, Android 12 น่าจะ API 31)
+ไฟล์ต้นทาง: SimCity+BuildIt_1.85.1.16842808_APKPure.1.xapk (minSdk เดิม 32)
+
+ทำไปแล้ว:
+1) Merge Splits -> MergedSingle.apk (ติดตั้งได้ แต่เปิดเกมแล้วเด้ง)
+   อาการ: FirebaseApp: Default FirebaseApp failed to initialize (no default options)
+          IllegalStateException ... FirebaseCrashlytics.getInstance (Main)
+2) Diagnose Merge: strings google_app_id ฯลฯ ใน merged = ต้นฉบับ, manifest/provider เท่ากัน
+3) Fix Merged APK -> MergedSingle-fixed.apk (แปลง resources.arsc sparse -> dense)
+   *** ยังไม่เคยทดสอบบนเครื่อง (release ดาวน์โหลด 0 ครั้ง) ***
+
+ข้อสังเกต (ตรวจแล้ว):
+- ทฤษฎี "sparse อ่านไม่ได้ก่อน Android 12L" ไม่ชัวร์/น่าจะผิด: sparse รองรับตั้งแต่ Android 8.
+  ใน merged ไม่มี offset16 และไม่มี compact entry. ต้นเหตุจริงยังไม่ยืนยัน.
+- log ที่เด้ง (เวลา 15:49 เครื่อง) น่าจะมาจาก MergedSingle.apk ตัวเก่า ไม่ใช่ fixed.
+
+ขั้นถัดไป (ทำทีละขั้น):
+1) ให้ผู้ใช้ลง MergedSingle-fixed.apk แล้วส่ง logcat ใหม่ + ผลของ `getprop ro.build.version.sdk`
+2) ถ้ายังเด้งเหมือนเดิม: ลองสร้าง APK ที่ใช้ resources.arsc ของ base เดิมทั้งก้อน (ไม่ผ่านการเขียนใหม่ของ APKEditor)
+   แล้วเติม lib/ และ assets/ จาก split; ห้ามเดา ถ้าไม่แน่ใจให้ถามผู้ใช้ 1 คำถาม
