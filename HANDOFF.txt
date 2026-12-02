@@ -2,6 +2,12 @@
 สาเหตุที่แก้ได้จริง: resources.arsc แบบ sparse ที่ APKEditor เขียนตอนรวม มือถืออ่านไม่ถูก -> Firebase หา google_app_id ไม่เจอ
 แก้ด้วยแปลงเป็นแบบปกติ (workflow Fix Merged APK). ข้อความที่ว่า "ยังไม่ทดสอบ" ด้านล่างล้าสมัยแล้ว
 
+งานใหม่ (ทำทีละขั้น): ทำ Analyze ให้ส่งออก Repo ใหม่สำหรับ build APK + เมนูเทรนเนอร์
+- ได้เพิ่ม reference/rea/ (ตัวอย่างจาก rea, MIT) อ่านอย่างเดียว ไม่ได้ build ใน APKde อ่าน reference/rea/README-TH.md ก่อน
+- rea ไม่มีเมนูเทรนเนอร์/ไม่แก้ไฟล์เกม ส่วนเมนูต้องสร้างเองใน APKde
+- ขั้นถัดไปข้อ 1: เพิ่มใน workflow Analyze โหลด jadx-headless-mcp 0.7.1 (ตรวจ SHA-256) ส่งรายการ class/method ไว้จัดอันดับ menu-candidates
+- ข้อ 2 (ทำหลังข้อ 1): template เมนูเทรนเนอร์ว่างใน repo ที่ส่งออก
+
 HANDOFF — SimCity BuildIt xapk (release v2)
 
 เป้าหมาย: ให้เกมเปิดได้บนมือถือ (cloud phone, Android 12 น่าจะ API 31)
