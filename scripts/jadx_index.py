@@ -140,13 +140,14 @@ def main():
         report["tool_schemas"] = {n: sorted(schemas.get(n, {})) for n in ("list_classes", "search_classes_by_keyword", "get_class_summary")}
         skip = tuple(p.strip() for p in a.skip_prefix.split(",") if p.strip())
         kw_props = schemas.get("search_classes_by_keyword", {})
-        kw_arg = next((k for k in ("keyword", "query", "keywords", "text", "name") if k in kw_props), None)
+        report["keyword_tool"] = next((t for t in tools if t.get("name") == "search_classes_by_keyword"), None)
+        kw_arg = next((k for k in ("search_term", "keyword", "query", "keywords", "text", "name") if k in kw_props), None)
         if not kw_arg:
             raise RuntimeError("search_classes_by_keyword has no usable text argument: %s" % sorted(kw_props))
         seen = []
         for w in words:
             args = {kw_arg: w}
-            for lim in ("limit", "max_results"):
+            for lim in ("count", "limit", "max_results"):
                 if lim in kw_props:
                     args[lim] = 2000
             res = cli.call("search_classes_by_keyword", args, timeout=300)
