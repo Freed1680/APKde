@@ -1,0 +1,78 @@
+name: Diagnose Merge
+
+# อ่านอย่างเดียว: เทียบ APK หลักของ .xapk เดิม กับ APK ที่รวมแล้ว (MergedSingle.apk) ใน Release
+# ใช้หาสาเหตุที่แอปติดตั้งได้แต่เปิดไม่ได้ (ไม่แก้/ไม่สร้าง APK) สคริปต์: scripts/diagnose_merge.py
+# ผล: artifact DiagnoseMerge-logs/merge-diagnose.json และสรุปในหน้า Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      xapk_file:
+        description: 'ชื่อไฟล์ .xapk เดิมใน Release (ชื่อตามที่ GitHub เก็บ)'
+        required: true
+        default: 'SimCity+BuildIt_1.85.1.16842808_APKPure.1.xapk'
+      merged_file:
+        description: 'ชื่อ APK ที่รวมแล้วใน Release เดียวกัน'
+        required: true
+        default: 'MergedSingle.apk'
+      release_tag:
+        description: 'Release tag'
+        required: true
+        default: 'v2'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      XAPK: ${{ inputs.xapk_file }}
+      MERGED: ${{ inputs.merged_file }}
+      TAG: ${{ inputs.release_tag }}
+      PYTHONPATH: analyzer
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate inputs
+        run: |
+          for v in "$XAPK" "$MERGED"; do
+            case "$v" in
+              ''|*/*|*\\*|*..*) echo "::error::ชื่อไฟล์ไม่ถูกต้อง '$v'"; exit 1;;
+            esac
+          done
+          mkdir -p logs inputs
+
+      - name: Download both files from the Release
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$XAPK" --pattern "$MERGED" --dir inputs --clobber
+          for f in "$XAPK" "$MERGED"; do
+            [ -s "inputs/$f" ] || { echo "::error::inputs/$f หายไปหรือว่างเปล่า"; exit 1; }
+          done
+          ls -la inputs
+
+      - name: Compare original base APK with the merged APK
+        run: |
+          python3 scripts/diagnose_merge.py "inputs/$XAPK" "inputs/$MERGED" --out logs/merge-diagnose.json | tee logs/merge-diagnose.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Diagnose Merge"
+            if [ -f logs/merge-diagnose.txt ]; then echo '```'; cat logs/merge-diagnose.txt; echo '```'; else echo "- no report (see the log above)"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiagnoseMerge-logs
+          path: logs
+          retention-days: 14
