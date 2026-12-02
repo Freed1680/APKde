@@ -18,7 +18,11 @@ on:
       words:
         description: 'คำค้นชื่อ class (คั่นด้วย ,)'
         required: false
-        default: 'menu,overlay,hack,cheat,mod,trainer,float,window,imgui,native'
+        default: 'menu,overlay,hack,cheat,trainer,float,window,imgui,native'
+      package:
+        description: 'ค้นเฉพาะ package นี้ (เว้นว่าง = ทั้งหมด)'
+        required: false
+        default: 'com.ea'
       max_classes:
         description: 'จำนวน class สูงสุดที่เก็บรายละเอียด method'
         required: false
@@ -40,6 +44,7 @@ jobs:
       FILE: ${{ inputs.apk_file }}
       TAG: ${{ inputs.release_tag }}
       WORDS: ${{ inputs.words }}
+      PKG: ${{ inputs.package }}
       MAXC: ${{ inputs.max_classes }}
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +64,7 @@ jobs:
           case "$TAG" in ''|*[!A-Za-z0-9._-]*) echo "::error::tag ไม่ถูกต้อง '$TAG'"; exit 1;; esac
           case "$MAXC" in ''|*[!0-9]*) echo "::error::max_classes ต้องเป็นตัวเลข"; exit 1;; esac
           case "$WORDS" in *[!A-Za-z0-9_,.-]*) echo "::error::words มีอักขระแปลก"; exit 1;; esac
+          case "$PKG" in *[!A-Za-z0-9_.]*) echo "::error::package มีอักขระแปลก"; exit 1;; esac
           mkdir -p tools inputs logs
 
       - name: Get JADX server jar (SHA-256 checked)
@@ -75,7 +81,7 @@ jobs:
       - name: Index with JADX
         run: |
           python3 scripts/jadx_index.py --jar tools/jadx.jar --apk "$PWD/inputs/$FILE" \
-            --out logs/jadx-index.json --words "$WORDS" --max-classes "$MAXC"
+            --out logs/jadx-index.json --words "$WORDS" --max-classes "$MAXC" --package "$PKG"
 
       - name: Summary
         if: always()

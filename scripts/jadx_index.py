@@ -107,6 +107,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--words", default="menu,overlay,hack,cheat,mod,trainer,float,window,imgui,native")
     ap.add_argument("--max-classes", type=int, default=150)
+    ap.add_argument("--package", default="", help="only search classes under this FQN prefix (e.g. com.ea); empty = all")
     ap.add_argument("--heap-mb", type=int, default=5000)
     ap.add_argument("--skip-prefix", default="android.,androidx.,java.,javax.,kotlin.,kotlinx.,com.google.,dalvik.,sun.")
     a = ap.parse_args()
@@ -147,6 +148,8 @@ def main():
         seen = []
         for w in words:
             args = {kw_arg: w}
+            if a.package and "package" in kw_props:
+                args["package"] = a.package
             for lim in ("count", "limit", "max_results"):
                 if lim in kw_props:
                     args[lim] = 2000
