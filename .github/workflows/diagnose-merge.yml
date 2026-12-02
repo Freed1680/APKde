@@ -61,12 +61,40 @@ jobs:
         run: |
           python3 scripts/diagnose_merge.py "inputs/$XAPK" "inputs/$MERGED" --out logs/merge-diagnose.json | tee logs/merge-diagnose.txt
 
+      # เทียบตาราง resource จริง (ค่าของ string เช่น google_app_id) ด้วย aapt2 ของ Android SDK ที่มากับ runner (อ่านอย่างเดียว)
+      - name: Compare resource tables with aapt2
+        continue-on-error: true
+        run: |
+          AAPT2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -n 1)
+          [ -n "$AAPT2" ] || { echo "::error::ไม่พบ aapt2 บน runner"; ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}" || true; exit 1; }
+          echo "aapt2: $AAPT2" | tee logs/aapt2-path.txt
+          base=$(python3 -c 'import json; print(json.load(open("logs/merge-diagnose.json"))["base_entry"])')
+          mkdir -p base
+          unzip -o -j "inputs/$XAPK" "$base" -d base
+          "$AAPT2" dump resources "base/$base" > logs/res-original.txt 2> logs/res-original.err || true
+          "$AAPT2" dump resources "inputs/$MERGED" > logs/res-merged.txt 2> logs/res-merged.err || true
+          wc -l logs/res-original.txt logs/res-merged.txt
+          head -n 5 logs/res-original.err logs/res-merged.err || true
+          for n in google_app_id gcm_defaultSenderId google_api_key google_storage_bucket firebase_database_url project_id common_google_play_services_unknown_issue; do
+            echo "=== string/$n"
+            echo "-- original"; grep -A3 -E "resource 0x[0-9a-f]+ string/$n\$" logs/res-original.txt | head -n 6
+            echo "-- merged";   grep -A3 -E "resource 0x[0-9a-f]+ string/$n\$" logs/res-merged.txt | head -n 6
+          done | tee logs/res-firebase.txt
+          # ids of every resource (type + name -> id): must be identical in both
+          grep -E '^ *resource 0x' logs/res-original.txt | sed 's/^ *//' | sort > logs/ids-original.txt
+          grep -E '^ *resource 0x' logs/res-merged.txt   | sed 's/^ *//' | sort > logs/ids-merged.txt
+          wc -l logs/ids-original.txt logs/ids-merged.txt
+          diff logs/ids-original.txt logs/ids-merged.txt > logs/ids-diff.txt || true
+          echo "ids only in one of the two (first 40 lines):"; head -n 40 logs/ids-diff.txt
+
       - name: Summary
         if: always()
         run: |
           {
             echo "## Diagnose Merge"
             if [ -f logs/merge-diagnose.txt ]; then echo '```'; cat logs/merge-diagnose.txt; echo '```'; else echo "- no report (see the log above)"; fi
+            if [ -f logs/res-firebase.txt ]; then echo; echo '### string resources (aapt2)'; echo '```'; head -c 6000 logs/res-firebase.txt; echo '```'; fi
+            if [ -f logs/ids-diff.txt ]; then echo; echo "### resource ids differing: $(wc -l < logs/ids-diff.txt) lines"; echo '```'; head -n 40 logs/ids-diff.txt; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload report
