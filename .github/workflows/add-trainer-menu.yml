@@ -94,7 +94,7 @@ jobs:
 
       - name: Install the blank menu + hook the Activity
         run: |
-          python3 scripts/inject_trainer_menu.py --project work/base --activity "$ACT" --template project-template/trainer-menu 2>&1 | tee logs/inject.log
+          python3 scripts/inject_trainer_menu.py --project work/base --activity "$ACT" --apk "inputs/$FILE" --template project-template/trainer-menu 2>&1 | tee logs/inject.log
           test "${PIPESTATUS[0]}" = 0
 
       - name: Build
