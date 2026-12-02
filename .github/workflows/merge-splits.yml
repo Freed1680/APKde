@@ -263,7 +263,8 @@ jobs:
           {
             echo "## Merge Splits"
             echo "- input: \`$FILE\`"
-            echo "- min_sdk: \`${MIN_SDK:-ไม่แก้}\`$( [ -n \"$TARGET_SDK\" ] && echo \" · target_sdk: \`$TARGET_SDK\`\" )"
+            echo "- min_sdk: \`${MIN_SDK:-ไม่แก้}\`"
+            echo "- target_sdk: \`${TARGET_SDK:-ไม่แก้}\`"
             for f in logs/apkeditor-version.txt logs/merge-check.json logs/manifest-check.json; do
               if [ -f "$f" ]; then echo; echo "### $(basename "$f")"; echo '```'; cat "$f"; echo '```'; fi
             done
