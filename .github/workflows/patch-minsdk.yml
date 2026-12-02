@@ -3,6 +3,7 @@ name: Patch MinSdk
 # แก้ android:minSdkVersion (และ targetSdkVersion ถ้าต้องการ) ของ APK ให้ "ติดตั้งได้" บน Android รุ่นเก่ากว่าเดิม
 # รับ input เป็น .apk ปกติ หรือชุดแยกส่วน .xapk/.apks/.apkm (ใช้ scripts/prepare_bundle.py ตัวเดิมของระบบ Analyze)
 # ผลลัพธ์: .apk ถ้า input เป็น APK เดี่ยว, .xapk ถ้า input เป็นชุดแยกส่วน (เลือกอัตโนมัติ)
+# วิธีทำ: แก้เลข minSdk/targetSdk ตรงในไบนารี AndroidManifest.xml (scripts/patch_minsdk_binary.py) ไม่ถอดแล้วประกอบใหม่ด้วย Apktool
 #
 # ⚠ ข้อจำกัดสำคัญ: การลด minSdkVersion ทำให้ "ตัวติดตั้ง" ยอมติดตั้งบนรุ่นเก่าเท่านั้น ไม่ได้ทำให้โค้ดที่เรียกใช้ API
 # ของ Android รุ่นใหม่ทำงานถูกต้องบนรุ่นเก่าจริง ๆ ถ้าแอปเรียก class/method ที่ไม่มีในรุ่นนั้น แอปจะ "ค้าง/ปิดตัว
@@ -140,37 +141,20 @@ jobs:
             echo "::notice::'$FILE' เป็น APK เดี่ยว: ผลลัพธ์จะเป็น .apk"
           fi
 
-      - name: Decode with Apktool (full, so it can be rebuilt)
+      # แก้เลข minSdk/targetSdk "ตรงในไบนารี" AndroidManifest.xml ของ APK เดิม ไม่ถอด/ประกอบใหม่ด้วย Apktool
+      # (Apktool ทำ resource/manifest ของบางแอปหาย เช่น <meta-data> ไม่มี android:value ทำให้ติดตั้งไม่ได้)
+      # ไฟล์อื่นใน APK คัดลอกเหมือนเดิมทุกไบต์ ผลลัพธ์ยังไม่เซ็นชื่อ (ขั้นถัดไปเซ็นให้)
+      - name: Patch minSdk/targetSdk in the binary AndroidManifest.xml
         run: |
-          mkdir -p work_full
-          set +e
-          timeout 50m java -jar tools/apktool.jar d "$TARGET_APK" -o work_full/target -f > logs/apktool-decode.log 2>&1
-          code=$?
-          set -e
-          tail -n 20 logs/apktool-decode.log
-          if [ "$code" != 0 ] || [ ! -f work_full/target/AndroidManifest.xml ]; then
-            echo "::error::Apktool ถอดไฟล์ไม่สำเร็จ (ดู logs/apktool-decode.log) - ไม่สามารถแก้ minSdk ได้"; exit 1
-          fi
-
-      - name: Patch android:minSdkVersion in AndroidManifest.xml
-        run: |
+          mkdir -p build
           args=(--min-sdk "$MIN_SDK")
           if [ -n "$TARGET_SDK" ]; then args+=(--target-sdk "$TARGET_SDK"); fi
-          python3 scripts/patch_minsdk.py work_full/target/AndroidManifest.xml "${args[@]}" --json logs/patch-minsdk.json
-          cat logs/patch-minsdk.json
-
-      - name: Build the patched project
-        run: |
           set +e
-          mkdir -p build
-          for fw in work_full/target/frameworks/*.apk; do [ -f "$fw" ] && java -jar tools/apktool.jar if "$fw"; done
-          timeout 60m java -jar tools/apktool.jar b work_full/target -o build/patched.apk > logs/build.log 2>&1
+          python3 scripts/patch_minsdk_binary.py "$TARGET_APK" build/patched.apk "${args[@]}" --json logs/patch-minsdk.json
           code=$?
           set -e
-          tail -n 30 logs/build.log
-          echo "BUILD_EXIT=$code" >> "$GITHUB_ENV"
           if [ "$code" != 0 ]; then
-            echo "::error::Build ล้มเหลว (ดู logs/build.log) - ไม่มีไฟล์ผลลัพธ์"; exit 1
+            echo "::error::แก้ manifest ไม่สำเร็จ (ดูข้อความด้านบน) - ไม่มีไฟล์ผลลัพธ์"; exit 1
           fi
 
       # ไฟล์เดี่ยว: เซ็นชื่อ + ตรวจ + คัดลอกเป็น ModifiedMinSdk.apk
