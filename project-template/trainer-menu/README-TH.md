@@ -23,7 +23,7 @@
    ```
    ถ้า class ไม่มี `onResume` ให้เพิ่ม (แทน `<Super>` ด้วยชื่อ superclass จากบรรทัด `.super` ของไฟล์นั้น):
    ```smali
-   .method protected onResume()V
+   .method public onResume()V
        .locals 0
        invoke-super {p0}, L<Super>;->onResume()V
        invoke-static {p0}, Lcom/apkde/trainer/TrainerMenu;->attach(Landroid/app/Activity;)V
