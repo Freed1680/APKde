@@ -479,14 +479,6 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publish Clean Source archive to input release
-        if: always() && env.PROJECT_OK == 'true' && env.TAG != '' && hashFiles('repo/release/output/CleanSourceProject.zip') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
-          gh release upload "$TAG" "$OUT/CleanSourceProject.zip" --clobber --repo "$GITHUB_REPOSITORY"
-          echo "- Clean source archive published to release $TAG for private repository import." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish independent private repository
         if: always() && env.PUBLISH_REPO == 'true' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0'
