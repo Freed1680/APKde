@@ -337,7 +337,10 @@ jobs:
           tag='Ghidra_12.2_build'
           digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
           case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official GitHub release SHA-256 digest is unavailable for $asset"; exit 1;; esac
-          mkdir -p tools analysis/ghidra logs/ghidra "$RUNNER_TEMP/ghidra-projects"
+          ghidra_project_root="$GITHUB_WORKSPACE/.ghidra-projects"
+          mkdir -p tools analysis/ghidra logs/ghidra "$ghidra_project_root"
+          test -d "$ghidra_project_root" && test -w "$ghidra_project_root"
+          ls -ld "$ghidra_project_root"
           gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
           echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
           unzip -q "tools/$asset" -d tools/ghidra
@@ -353,7 +356,7 @@ jobs:
             log="$GITHUB_WORKSPACE/logs/ghidra/$key.log"
             echo "Analyzing $rel"
             set +e
-            timeout 15m "$ghidra_home/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-projects" "$project" \
+            timeout 15m "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
               -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
               -postScript ExportNativeReport.java "$out" -deleteProject > "$log" 2>&1
             code=$?
