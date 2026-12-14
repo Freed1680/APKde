@@ -28,7 +28,7 @@ def copy_native_reconstruction(project: Path, output: Path):
             with index.open(encoding="utf-8", errors="replace", newline="") as stream:
                 rows = list(csv.DictReader(stream, delimiter="\t"))
             has_file_backed_code = any(
-                int(row.get("body_bytes") or 0) > 1 for row in rows
+                int(row.get("body_addresses") or row.get("body_bytes") or 0) > 1 for row in rows
             )
             pseudocode = index.with_name("functions-and-pseudocode.c")
             if pseudocode.is_file() and has_file_backed_code:
@@ -63,6 +63,9 @@ def copy_native_reconstruction(project: Path, output: Path):
     native_report = project / "analysis" / "native" / "NATIVE-ELF-ANALYSIS.md"
     if native_report.is_file():
         shutil.copy2(native_report, destination / native_report.name)
+    payload_report = source / "engine-payload-build-ids.tsv"
+    if payload_report.is_file():
+        shutil.copy2(payload_report, destination / payload_report.name)
 
     lines = [
         "# Native reconstruction (Ghidra pseudocode)",
