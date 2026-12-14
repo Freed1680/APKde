@@ -6,7 +6,8 @@
 |---|---|---|
 | **Decompile** | ถอด APK → `work/` (ระบบเดิม) | เดิม ไม่เปลี่ยนพฤติกรรม |
 | **Build** | Build `work/*` → ลงชื่อ → `signed-apk` (ระบบเดิม) | เดิม + เพิ่มทางเลือกใช้ keystore ของตัวเอง/framework พิเศษ (ถ้าไม่ตั้งค่า = ทำงานเหมือนเดิม) |
-| **Analyze** | เทียบ APK 2 ไฟล์ · วิเคราะห์ `hela.so`/JNI · หา Menu candidate · สร้าง Keep list · Decompile · สร้าง Repository ที่ Build ต่อได้ · Build + ลงชื่อ | **ใหม่** |
+| **Analyze** | เทียบ APK 2 ไฟล์ · วิเคราะห์ `hela.so`/JNI · หา Menu candidate · สร้าง Keep list · Decompile · สร้าง Repository ที่ Build ต่อได้ · Build + ลงชื่อ | เดิม |
+| **Analyze Single APK (REA)** | รับ APK เดียว · วิเคราะห์ DEX/JNI/Menu · REA JADX/Apktool Evidence · Java source · Full Apktool project · Build/Sign/Verify · ส่งออก Private Repository | ใหม่ |
 | **Tests** | รัน unit test ของตัววิเคราะห์ (ไม่ต้องมี APK) | ใหม่ |
 | **Fix Splits** | หา/ลบ split ซ้ำใน `.xapk` (ถ้าไม่พบ = ต้นเหตุไม่ได้อยู่ในไฟล์) | ใหม่ |
 | **Merge Splits** | รวมทุก split ของ `.xapk` เป็น **APK เดียว** + (เลือก) ลด minSdk + ลงชื่อ → `MergedSingle.apk` แก้ `Split ... was defined multiple times` · ติดตั้งด้วยตัวติดตั้ง APK ปกติได้ | ใหม่ |
@@ -25,6 +26,23 @@
 | `SlimDecompile.zip` | Decompile แบบย่อ (ไว้อ่าน/ค้น class เท่านั้น **ห้ามใช้ Build**) | โหมด full |
 
 ที่เก็บในเครื่องรัน: `repo/release/output/` · ใน GitHub ดาวน์โหลดจาก **Artifacts** ท้ายหน้า Run
+
+---
+
+## Analyze Single APK (REA) — ใช้ APK ไฟล์เดียว
+
+1. วาง APK ใน `input/analyze/` หรือแนบไว้ใน GitHub Release
+2. เปิด **Actions → Analyze Single APK (REA) → Run workflow**
+3. ใส่ชื่อไฟล์และ Release tag (ถ้าใช้ Release) แล้วเริ่มทำงาน
+4. ดาวน์โหลด `AnalysisReport`, `ModifiedProject`, `JADX-Java-Source` และ APK ที่ Build/Verify ผ่านจาก Artifacts
+
+Workflow นี้ใช้ REA สำหรับ Android static analysis, APKde สำหรับ DEX/JNI/Menu/Keep, Apktool สำหรับโปรเจกต์แก้ไขได้ และ JADX CLI สำหรับ Java source แบบ derived output โดยแยก Java source ออกจาก Apktool project
+
+หากต้องการสร้าง Repository ส่วนตัวอัตโนมัติ ให้ตั้งค่า Actions secret `EXPORT_GITHUB_TOKEN` ที่มีสิทธิ์สร้าง Private Repository และ Push contents ในบัญชีเดียวกัน หากไม่ตั้งค่า ระบบยังสร้าง ZIP artifacts ให้ แต่จะข้ามการ Publish Repository
+
+ข้อจำกัด: Source จาก JADX ไม่ใช่ Source Code ต้นฉบับที่รับประกันความครบถ้วน; โปรเจกต์ Build มาจาก Full Apktool decode ของ Base APK; split bundle จะยังคงมีข้อจำกัดของการแยก base/split ตามรายงาน
+
+รายละเอียด: [Analyze Single APK (REA)](docs/ANALYZE-SINGLE-REA.md)
 
 ---
 
