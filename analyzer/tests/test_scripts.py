@@ -287,7 +287,7 @@ class WorkflowFileTests(unittest.TestCase):
         batch = get(os.path.join(REPO, "scripts", "rea_android_batch.mjs"), "r")
         self.assertIn('inspect_android_jni_bindings', batch)
         self.assertIn("permissions:", raw)
-        self.assertIn("contents: write", raw)
+        self.assertIn("contents: read", raw)
 
     def test_no_keystore_committed(self):
         bad = [f for f in files(REPO) if f.endswith((".jks", ".keystore", ".p12", ".pfx"))]
