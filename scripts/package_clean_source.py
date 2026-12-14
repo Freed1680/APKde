@@ -125,7 +125,7 @@ def package(project: Path, output: Path, require_native: bool = False):
             if not index.is_file() or not source.is_file() or source.stat().st_size < 1000:
                 raise SystemExit(f"Required Ghidra pseudocode missing for {payload}")
             with index.open(encoding="utf-8", errors="replace", newline="") as stream:
-                rows = list(csv.DictReader(stream, delimiter="\\t"))
+                rows = list(csv.DictReader(stream, delimiter="\t"))
             meaningful = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
             if meaningful < 100:
                 raise SystemExit(f"Insufficient code-bearing functions for {payload}: {meaningful}")
