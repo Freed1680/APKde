@@ -138,6 +138,7 @@ def package(project: Path, output: Path):
     readme = output / "README.md"
     if readme.exists():
         content = readme.read_text(encoding="utf-8", errors="replace")
+        content = content.replace("# ModifiedProject: launcher", "# launcher-source-reconstruction")
         content = content.replace(
             "โปรเจกต์นี้สร้างอัตโนมัติจากการ **Full Decompile** ของ APK ฐาน (`launcher`) ด้วย Apktool — แก้ไขแล้ว Build ต่อได้เลย",
             "โปรเจกต์นี้เป็น **reconstructed source workspace** จาก APK: ใช้ Full Apktool decode เป็นฐานที่แก้ไขและ Build ต่อได้ พร้อม Java/JNI/native pseudocode ที่สร้างกลับเพื่ออ่านประกอบ ไม่ใช่ source ต้นฉบับ"
