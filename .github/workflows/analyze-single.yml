@@ -476,7 +476,7 @@ jobs:
           compression-level: 0
 
       - name: Upload Clean Source Project
-        if: always() && hashFiles("repo/release/output/CleanSourceProject.zip") != ""
+        if: always() && hashFiles('repo/release/output/CleanSourceProject.zip') != ''
         uses: actions/upload-artifact@v4
         with:
           name: CleanSourceProject
