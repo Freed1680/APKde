@@ -41,7 +41,8 @@ def copy_native_reconstruction(project: Path, output: Path):
         if log_dir.is_dir():
             pattern = re.compile(
                 r"GHIDRA_EXPORT program=(\S+) functions_seen=(\d+) "
-                r"decompiled=(\d+) failed=(\d+) pseudocode_bytes=(\d+)"
+                r"decompiled=(\d+) failed=(\d+) no_instruction_body=(\d+) "
+                r"deferred=(\d+) pseudocode_bytes=(\d+)"
             )
             for log in sorted(log_dir.glob("*.log")):
                 content = log.read_text(encoding="utf-8", errors="replace")
@@ -53,7 +54,9 @@ def copy_native_reconstruction(project: Path, output: Path):
                             "functions_seen": int(match.group(2)),
                             "decompiled": int(match.group(3)),
                             "failed": int(match.group(4)),
-                            "pseudocode_bytes": int(match.group(5)),
+                            "no_instruction_body": int(match.group(5)),
+                            "deferred": int(match.group(6)),
+                            "pseudocode_bytes": int(match.group(7)),
                         })
 
     if copied_indexes == 0:
@@ -84,13 +87,14 @@ def copy_native_reconstruction(project: Path, output: Path):
         "",
         "## Export summary",
         "",
-        "| ELF | Seen | Decompiled | Failed | Pseudocode bytes |",
-        "|---|---:|---:|---:|---:|",
+        "| ELF | Seen | Decompiled | Failed | No-body | Deferred | Pseudocode bytes |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for item in sorted(summaries, key=lambda x: x["program"]):
         lines.append(
             f"| {item['program']} | {item['functions_seen']} | {item['decompiled']} | "
-            f"{item['failed']} | {item['pseudocode_bytes']:,} |"
+            f"{item['failed']} | {item['no_instruction_body']} | {item['deferred']} | "
+            f"{item['pseudocode_bytes']:,} |"
         )
     if symbol_only:
         lines.extend([
