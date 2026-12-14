@@ -36,11 +36,11 @@ def package(project: Path, output: Path):
     if readme.exists():
         content = readme.read_text(encoding="utf-8", errors="replace")
         content = content.replace(
-            "โปรเจกต์นี้สร้างอัตโนมัติจากการ **Full Decompile** ของ APK ฐาน",
+            "โปรเจกต์นี้สร้างอัตโนมัติจากการ **Full Decompile** ของ APK ฐาน (`launcher`) ด้วย Apktool — แก้ไขแล้ว Build ต่อได้เลย",
             "โปรเจกต์นี้เป็น **reconstructed source workspace** จาก APK: ใช้ Full Apktool decode เป็นฐานที่แก้ไขและ Build ต่อได้ พร้อม Java ที่ JADX สร้างเพื่ออ่านประกอบ ไม่ใช่ source ต้นฉบับ"
         )
         content = content.replace(
-            "| `analysis/` | รายงานวิเคราะห์ทั้งหมด",
+            "| `analysis/` | ดัชนี Java source และข้อจำกัดการกู้คืนเท่านั้น; รายงานดิบอยู่ใน artifact แยก",
             "| `analysis/` | ดัชนี Java source และข้อจำกัดการกู้คืนเท่านั้น; รายงานดิบอยู่ใน artifact แยก"
         )
         readme.write_text(content, encoding="utf-8")
