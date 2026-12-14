@@ -106,7 +106,7 @@ def copy_native_reconstruction(project: Path, output: Path):
     return copied_c, copied_indexes, symbol_only, summaries
 
 
-def package(project: Path, output: Path):
+def package(project: Path, output: Path, require_native: bool = False):
     project, output = project.resolve(), output.resolve()
     if not (project / "work").is_dir() or not (project / ".github/workflows/build.yml").is_file():
         raise SystemExit("ModifiedProject is incomplete: work/ or build workflow missing")
@@ -115,6 +115,20 @@ def package(project: Path, output: Path):
     shutil.copytree(project, output)
 
     native_c, native_indexes, symbol_only, native_summaries = copy_native_reconstruction(project, output)
+    if require_native:
+        for payload in ("e161.bin", "e173.bin"):
+            root = project / "analysis" / "ghidra" / "launcher" / "assets" / "engine" / payload
+            if not (root / "ghidra.exit").is_file() or (root / "ghidra.exit").read_text().strip() != "0":
+                raise SystemExit(f"Required Ghidra run failed for {payload}")
+            index = root / "function-index.tsv"
+            source = root / "functions-and-pseudocode.c"
+            if not index.is_file() or not source.is_file() or source.stat().st_size < 1000:
+                raise SystemExit(f"Required Ghidra pseudocode missing for {payload}")
+            with index.open(encoding="utf-8", errors="replace", newline="") as stream:
+                rows = list(csv.DictReader(stream, delimiter="\\t"))
+            meaningful = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
+            if meaningful < 100:
+                raise SystemExit(f"Insufficient code-bearing functions for {payload}: {meaningful}")
 
     # Keep only source navigation and explicit recovery limitations in analysis/.
     analysis = output / "analysis"
@@ -177,5 +191,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--require-native", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(package(Path(args.project), Path(args.out)), indent=2))
+    print(json.dumps(package(Path(args.project), Path(args.out), args.require_native), indent=2))
