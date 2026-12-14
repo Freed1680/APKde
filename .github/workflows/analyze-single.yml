@@ -54,7 +54,7 @@ env:
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     env:
       GH_TOKEN: ${{ github.token }}
       APK_FILE: ${{ inputs.apk_file }}
@@ -372,7 +372,10 @@ jobs:
             log="$GITHUB_WORKSPACE/logs/ghidra/$key.log"
             echo "Analyzing $rel"
             set +e
-            timeout 30m "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+            file_timeout=30m
+            if [[ "$rel" == assets/engine/e161.bin || "$rel" == assets/engine/e173.bin ]]; then file_timeout=120m; fi
+            timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+              -analysisTimeoutPerFile 6900 \
               -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
               -postScript ExportNativeReport.java "$out" -deleteProject > "$log" 2>&1
             code=$?
