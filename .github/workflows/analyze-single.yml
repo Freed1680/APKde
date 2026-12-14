@@ -230,7 +230,7 @@ jobs:
         if: env.WITH_JADX == 'true'
         run: |
           set +e
-          timeout 60m tools/jadx/bin/jadx --deobf -d jadx-source "$BASE_APK" > logs/jadx-source.log 2>&1
+          timeout 60m tools/jadx/bin/jadx --deobf -d jadx-source "$ANALYSIS_APK" > logs/jadx-source.log 2>&1
           code=$?
           echo "$code" > logs/jadx-source.exit
           echo "JADX_EXIT=$code" >> "$GITHUB_ENV"
@@ -253,9 +253,9 @@ jobs:
             mkdir -p ModifiedProject/java-source
             cp -a jadx-source/. ModifiedProject/java-source/
           fi
-          python3 - "inputs/$APK_FILE" "$BASE_APK" "$APKTOOL_VERSION" "$JADX_CLI_VERSION" "$JADX_MCP_VERSION" <<'PY'
+          python3 - "inputs/$APK_FILE" "$BASE_APK" "$ANALYSIS_APK" "$APKTOOL_VERSION" "$JADX_CLI_VERSION" "$JADX_MCP_VERSION" <<'PY'
           import hashlib, json, os, sys
-          source_path, base_path, apktool, jadx_cli, jadx_mcp = sys.argv[1:]
+          source_path, base_path, analysis_path, apktool, jadx_cli, jadx_mcp = sys.argv[1:]
           with open("rea-main/package.json", encoding="utf-8") as handle:
               rea_version = json.load(handle)["version"]
           def digest(path):
@@ -271,6 +271,9 @@ jobs:
               "decoded_base_apk": os.path.basename(base_path),
               "base_apk_sha256": digest(base_path),
               "base_apk_bytes": os.path.getsize(base_path),
+              "analysis_apk": os.path.basename(analysis_path),
+              "analysis_apk_sha256": digest(analysis_path),
+              "analysis_apk_bytes": os.path.getsize(analysis_path),
               "toolchain": {"apktool": apktool, "jadx_cli": jadx_cli if os.environ.get("WITH_JADX") == "true" else None,
                              "jadx_headless_mcp": jadx_mcp, "rea": rea_version},
               "source_reconstruction_note": "Apktool output is the editable project; JADX Java is a derived reading aid, not a byte-identical recovery of original source.",
@@ -284,8 +287,8 @@ jobs:
           Capability/provider inventories, build status and provider exit codes are retained in analysis/rea/.
           Static analysis does not execute the APK, verify its signing identity, prove runtime behavior,
           or recover original source exactly. For split bundles, REA JADX/Apktool inspect the original
-          base APK; APKde's native-library inventory uses the prepared merged analysis view. The editable
-          project is decoded from the original base APK, not reconstructed from every split.
+          base APK; APKde's native-library inventory and optional JADX CLI source use the prepared merged
+          analysis view. The editable project is decoded from the original base APK, not reconstructed from every split.
           Device/ADB operations, runtime instrumentation and interactive native disassemblers are not
           run in this hosted workflow because they require an explicitly supplied device/session/provider.
           EOF
