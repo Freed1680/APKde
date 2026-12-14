@@ -41,7 +41,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   APKTOOL_VERSION: '3.0.2'
