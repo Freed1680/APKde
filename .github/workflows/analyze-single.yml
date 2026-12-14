@@ -259,6 +259,7 @@ jobs:
           if [ -d jadx-source ]; then
             mkdir -p ModifiedProject/java-source
             cp -a jadx-source/. ModifiedProject/java-source/
+            python3 scripts/index_reconstructed_source.py --source ModifiedProject/java-source --out ModifiedProject/analysis/source-index
           fi
           python3 - "inputs/$APK_FILE" "$BASE_APK" "$ANALYSIS_APK" "$APKTOOL_VERSION" "$JADX_CLI_VERSION" "$JADX_MCP_VERSION" <<'PY'
           import hashlib, json, os, sys
