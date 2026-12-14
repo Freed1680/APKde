@@ -361,7 +361,7 @@ jobs:
             match=false; [ "$payload_id" = "$companion_id" ] && match=true
             printf "%s\t%s\t%s\t%s\t%s\n" "$1" "$2" "$payload_id" "$companion_id" "$match" >> analysis/ghidra/engine-payload-build-ids.tsv
           done
-          find "$project_dir/work" -type f \\( -name '*.so' -o -path '*/assets/engine/*.bin' \\) -print0 | while IFS= read -r -d '' so;
+          find "$project_dir/work" -type f \( -name '*.so' -o -path '*/assets/engine/*.bin' \) -print0 | while IFS= read -r -d '' so; do
             readelf -h "$so" >/dev/null 2>&1 || continue
             rel=${so#"$project_dir/work/"}
             key=$(printf '%s' "$rel" | tr '/.' '__' | tr -c 'A-Za-z0-9_-' '_')
@@ -371,7 +371,7 @@ jobs:
             log="$GITHUB_WORKSPACE/logs/ghidra/$key.log"
             echo "Analyzing $rel"
             set +e
-            timeout 15m "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+            timeout 30m "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
               -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
               -postScript ExportNativeReport.java "$out" -deleteProject > "$log" 2>&1
             code=$?
