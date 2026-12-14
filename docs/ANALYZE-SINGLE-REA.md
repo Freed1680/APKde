@@ -5,10 +5,11 @@ Use **Actions → Analyze Single APK (REA) → Run workflow**. Upload one `.apk`
 
 This adds a true single-input path while leaving the existing two-input **Analyze**
 workflow unchanged. It combines APKde's DEX/JNI/menu/keep analysis with REA's
-static Android package inspection, full class-name inventory and Apktool resource
-evidence. The editable project is a full Apktool decode; optional JADX Java is a
-separate reading aid. The existing trainer-menu template and build scripts are
-included.
+capability/provider inventory, static Android package inspection, full class-name
+inventory and Apktool resource evidence. REA build or provider failures are recorded
+and do not block APKde's own decode/build path. The editable project is a full
+Apktool decode; optional JADX Java is a separate reading aid. The existing
+trainer-menu template and build scripts are included.
 
 For split bundles, analysis uses the prepared merged view where appropriate,
 while the editable project is decoded from the original base APK. The exported
