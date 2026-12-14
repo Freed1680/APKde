@@ -106,6 +106,7 @@ try {
   // These three requests share one REA server and one retained JADX provider.
   await call("inspect_android_package", { path: target }, "android-package", definitions);
   await call("search_android_classes", { path: target, query: "" }, "android-classes", definitions);
+  await call("inspect_android_jni_bindings", { path: target }, "android-jni", definitions);
   await call("decode_android_resources", { path: target }, "android-resources", definitions);
 } catch (cause) {
   failures += 1;
