@@ -337,7 +337,7 @@ jobs:
           tag='Ghidra_12.2_build'
           digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
           case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official GitHub release SHA-256 digest is unavailable for $asset"; exit 1;; esac
-          ghidra_project_root="$GITHUB_WORKSPACE/.ghidra-projects"
+          ghidra_project_root="$GITHUB_WORKSPACE/ghidra-projects"
           mkdir -p tools analysis/ghidra logs/ghidra "$ghidra_project_root"
           test -d "$ghidra_project_root" && test -w "$ghidra_project_root"
           ls -ld "$ghidra_project_root"
@@ -380,6 +380,26 @@ jobs:
             printf '%s\n' "$code" > "$out/ghidra.exit"
             if [ "$code" -ne 0 ]; then echo "Ghidra failed for $rel (exit $code); see $log"; fi
           done
+          python3 - <<'PY'
+          import csv
+          from pathlib import Path
+          base = Path("analysis/ghidra/launcher/assets/engine")
+          for payload in ("e161.bin", "e173.bin"):
+              root = base / payload
+              exit_file = root / "ghidra.exit"
+              index = root / "function-index.tsv"
+              source = root / "functions-and-pseudocode.c"
+              if not exit_file.is_file() or exit_file.read_text().strip() != "0":
+                  raise SystemExit(f"Ghidra did not complete for {payload}")
+              if not index.is_file() or not source.is_file() or source.stat().st_size < 1000:
+                  raise SystemExit(f"Missing meaningful Ghidra output for {payload}")
+              with index.open(encoding="utf-8", newline="") as stream:
+                  rows = list(csv.DictReader(stream, delimiter="\t"))
+              meaningful = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
+              if meaningful < 100:
+                  raise SystemExit(f"Only {meaningful} functions have instruction bodies in {payload}")
+              print(f"Validated {payload}: {meaningful} functions with instruction bodies")
+          PY
           mkdir -p ModifiedProject/analysis/ghidra
           cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/
           cp -a logs/ghidra ModifiedProject/analysis/ghidra/logs
