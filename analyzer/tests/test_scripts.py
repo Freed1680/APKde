@@ -253,6 +253,28 @@ class WorkflowFileTests(unittest.TestCase):
         run_blocks = [l for l in a.splitlines() if "${{ inputs." in l]
         self.assertTrue(all(l.strip().startswith(("BASE:", "CMP:", "TAG:", "LIB:", "CUSTOM_KEEP:", "MODE:", "DEP_DEPTH:", "WITH_JADX:")) for l in run_blocks), run_blocks)
 
+    def test_single_apk_rea_workflow_contract(self):
+        import yaml
+        p = os.path.join(REPO, ".github", "workflows", "analyze-single.yml")
+        raw = get(p, "r")
+        self.assertIsInstance(yaml.safe_load(raw), dict)
+        for must in (
+            "workflow_dispatch:", "name: Analyze Single APK (REA)", "input/analyze/$APK_FILE",
+            "python3 -m apkanalyzer analyze-single", "node scripts/rea_android_batch.mjs",
+            "REA_BUILD_OK", "REA_CONFIG_OK", "ModifiedProject.zip", "AnalysisReport.zip",
+            "secrets.EXPORT_GITHUB_TOKEN", "gh repo create", "actions/upload-artifact@v4",
+            "if: always()", "Enforce build result after preserving diagnostics",
+        ):
+            self.assertIn(must, raw)
+        # Workflow inputs are first copied to job-level env variables; they are never interpolated into shell source.
+        input_refs = [line for line in raw.splitlines() if "${{ inputs." in line]
+        allowed = ("APK_FILE:", "TAG:", "LIB:", "CUSTOM_KEEP:", "DEP_DEPTH:", "WITH_JADX:",
+                   "PUBLISH_REPO:", "REQUESTED_REPO_NAME:")
+        self.assertTrue(input_refs, "expected explicit input-to-env bindings")
+        self.assertTrue(all(line.strip().startswith(allowed) for line in input_refs), input_refs)
+        self.assertIn("persist-credentials: false", raw)
+        self.assertIn("permissions:\\n  contents: read", raw)
+
     def test_no_keystore_committed(self):
         bad = [f for f in files(REPO) if f.endswith((".jks", ".keystore", ".p12", ".pfx"))]
         self.assertEqual(bad, [])
