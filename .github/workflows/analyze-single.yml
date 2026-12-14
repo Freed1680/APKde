@@ -144,7 +144,14 @@ jobs:
           node --check scripts/rea_android_batch.mjs
 
 
-      - name: Install and compile REA (vendored source, pinned lockfile)
+      - name: Restore complete pinned REA source tree
+        run: |
+          rm -rf rea-main
+          git clone --depth 1 --branch v6.9.0 https://github.com/morluto/rea.git rea-main
+          test -f rea-main/src/javascript/analysis/JavaScriptAnalysisTransfer.ts
+          test -f rea-main/src/javascript/analysis/JavaScriptAnalysisWorker.ts
+
+      - name: Install and compile REA (pinned upstream release)
         working-directory: rea-main
         env:
           HUSKY: '0'
