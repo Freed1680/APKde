@@ -266,11 +266,10 @@ jobs:
           cat > ModifiedProject/analysis/REA-LIMITATIONS.md <<'EOF'
           # REA analysis scope
           REA's static Android JADX and Apktool providers were used where their prerequisites succeeded.
-          The complete JSON Evidence and per-provider exit status are retained beside this file.
+          Static analysis does not execute the APK, verify its signing identity, prove runtime behavior,
           or recover original source exactly. For split bundles, REA JADX/Apktool inspect the original
           base APK; APKde's native-library inventory uses the prepared merged analysis view. The editable
           project is decoded from the original base APK, not reconstructed from every split.
-          APK where applicable; the editable Apktool project is decoded from the original base APK.
           Device/ADB operations, runtime instrumentation and interactive native disassemblers are not
           run in this hosted workflow because they require an explicitly supplied device/session/provider.
           EOF
