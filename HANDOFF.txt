@@ -11,22 +11,19 @@
 - ขนาด clean project ไม่จำเป็นต้องเล็กกว่า APK; เป้าหมายคือไม่มีไฟล์ซ้ำ/ไม่เกี่ยวข้องและยัง Build/Run ได้
 - สร้าง repo ใหม่แบบ private เป็นค่าเริ่มต้นเมื่อมีสิทธิ์; ทดสอบจาก clean checkout ก่อนส่งมอบ
 
-งานปัจจุบัน: Single APK → Source Project (อัปเดต 2026-12-14)
-- งานรวม REA กับ APKde อยู่บน `main` แล้ว; head ก่อนอัปเดตเอกสารคือ `808dae5` (ไม่ใช่ feature branch)
-- `rea-main/` เป็น REA source ที่ vendored อยู่ใน repo นี้ (MIT); Android static providers ใช้ JADX headless + caller-supplied Apktool launcher
-- `apkanalyzer analyze-single` วิเคราะห์ APK เดียว: DEX inventory, JNI/native, menu candidates, keep lists และ error evidence
-- `.github/workflows/analyze-single.yml` ทำ REA evidence, full Apktool decode, optional JADX Java source, native ELF inventory, optional Ghidra headless, Build/Sign/Verify และ artifact export
-- `scripts/rea_android_batch.mjs` เรียก REA ผ่าน MCP server เดียว เก็บ tool catalog + capability/provider status และ reuse retained JADX session; จำกัด child environment ไม่ส่ง GH token เข้า REA
-- REA build/prerequisite/provider errors ถูกบันทึกแยกและไม่ควรขวาง APKde decode/build pipeline
-- Tests ล่าสุดบน `main`: Run #89 id `49315242859` ผ่านที่ commit `808dae5`; failure #88/#87 เป็น commit ก่อนหน้าที่แก้แล้ว อย่านำมารายงานเป็นสถานะล่าสุด
-- Analyze Single APK Run #8 id `49315323581` ที่ `808dae5` จบ `failure`: Ghidra step ล้มจาก GNU `tr` character-set range ที่เขียนผิด (`A-Za-z0-9_- `); Build test ถูก skip เพราะ implicit `success()` ของ GitHub Actions หลัง step ก่อนหน้าล้ม; artifacts ยังถูกอัปโหลดครบ 3 ชุด
-- หลัง Run #8 จบ ให้ตรวจ artifacts `AnalysisReport`, `ModifiedProject`, `JADX-Java-Source` และ APK/XAPK; อ่าน `summary.md` → `analysis.json` → `build-status.json` → `logs/*.exit` และ `rea/*.exit`
-- `ModifiedProject/work/<name>` เป็น FULL Apktool decode ที่แก้ไข/Build ได้; `java-source/` เป็น JADX output ที่สร้างกลับมาเพื่ออ่าน ไม่ใช่ original source และอาจ partial
-- Native ELF inventory เป็น metadata/symbols/strings ไม่ใช่ C/C++; เปิด `with_ghidra=true` หากต้องการ pseudo-C เพิ่ม (ใช้เวลามากขึ้น ไม่ใช่ original source)
-- ถ้า input เป็น XAPK/APKS/APKM โปรเจกต์ editable ปัจจุบันมีเฉพาะ BASE APK; ตรวจ `bundle-info.json` และ `ModifiedProject.xapk` แยกต่างหาก อย่าอ้างว่าทุก split อยู่ใน `work/`
-- `EXPORT_GITHUB_TOKEN` ต้องมีสิทธิ์สร้าง private repo และ push contents; ถ้าไม่มี จะได้ ZIP artifact แทน
-- REA ADB/device, Frida/runtime instrumentation และ interactive Ghidra/Hopper/IDA ไม่ถูกรันใน cloud workflow เพราะต้องมี device/session/provider
-- เมนูเทรนเนอร์ยังเป็น template ใน `project-template/trainer-menu/` (นอก `work/`); ไม่ได้อ้างว่า REA สร้างเมนูให้เอง
+งานปัจจุบัน: Single APK → Clean Source Reconstruction (อัปเดต 2026-12-14)
+- Source input: launcher.apk; SHA-256 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80; package com.thegwchr.fuzzy; arm64-v8a; 5 DEX.
+- Run #9 id 49316923807 ที่ commit a7d5df4 จบ success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน; rebuilt APK ผ่าน ZIP CRC, manifest, DEX 5 ชุด และ signature v1/v2+.
+- Run #9 artifacts: ModifiedProject id 16768082437 (127.8 MB), ModifiedProject-apk id 16768282466 (66.6 MB), JADX-Java-Source id 16768247495 (61.5 MB), AnalysisReport id 16768242281 (1.04 MB); หมดอายุ 2026-12-28.
+- ตรวจ ModifiedProject.zip จริง: 1,823 ไฟล์, 411.2 MB unpacked. work/ 202.4 MB; java-source/ 194.8 MB; analysis/ 13.8 MB. พบเนื้อหาซ้ำข้าม work/ กับ java-source/ 192.7 MB; JADX มี Java 136 ไฟล์ (~1.8 MB) ส่วน java-source/resources/ เป็นสำเนา manifest/assets/libs/resources จึงไม่ควรอยู่ใน clean repo.
+- เพิ่ม scripts/package_clean_source.py และ workflow สร้าง artifact CleanSourceProject.zip; ทดสอบกับ Run #9 tree ได้ 136 Java files, clean tree 204.95 MB และ ZIP ทดสอบ 66.3 MB. Raw reports คงอยู่ใน AnalysisReport/ModifiedProject แยก ไม่ลบ forensic artifact.
+- Run #9 Ghidra step ไม่ได้กู้ pseudocode จริง: ตรวจ log พบ Directory not found: .../ghidra-projects; inventory ไม่พบ functions-and-pseudocode.c. อย่ารายงานว่า Native C/C++ recovery สำเร็จ.
+- แก้ Ghidra workspace path ใน commit 052acabb ให้ใช้ $GITHUB_WORKSPACE/.ghidra-projects พร้อมตรวจ directory/write permission; Tests Run #99 id 49319699395 ผ่าน.
+- Run #14 id 49319285780 เริ่มจาก commit e5777e5 ก่อน Ghidra path fix และก่อน repo update guard; ตรวจผล Build, Ghidra, CleanSource artifact และ publish outcome เมื่อจบ.
+- Commit 44fd6de เพิ่มการ update repo เดิมแทนการชนชื่อเมื่อ workflow export รอบใหม่; ถ้า Run #14 สร้าง repo ได้ ให้รอบถัดไปอัปเดต repo เดิม.
+- EXPORT_GITHUB_TOKEN ต้องมีสิทธิ์สร้าง private repo และ push contents; ถ้าไม่มีจะได้ ZIP artifact แต่ไม่มี repo.
+- REA ADB/device, Frida/runtime instrumentation และ interactive Ghidra/Hopper/IDA ยังไม่ทำ เพราะต้องมี device/session/provider.
+- เมนูเทรนเนอร์ยังเป็น template ใน project-template/trainer-menu/ (นอก work/); ไม่ได้อ้างว่า REA สร้างเมนูให้เอง.
 
 HANDOFF — SimCity BuildIt xapk (release v2)
 
