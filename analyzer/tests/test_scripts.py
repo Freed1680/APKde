@@ -266,7 +266,7 @@ class WorkflowFileTests(unittest.TestCase):
             "if: always()", "Enforce build result after preserving diagnostics",
             "with_ghidra:", "Ghidra_12.2_build", "sha256sum -c -", "ExportNativeReport.java",
             '"$ghidra_project_root"', 'ghidra_project_root="$GITHUB_WORKSPACE/ghidra-projects"', "assets/engine/*.bin",
-            "engine-payload-build-ids.tsv", "Missing meaningful Ghidra output", "Validated {payload}", "--require-native", "gh release upload", "contents: write", "cp -a jadx-source/sources/.",
+            "engine-payload-build-ids.tsv", "Missing meaningful Ghidra output", "Validated {payload}", "--require-native", "contents: read", "cp -a jadx-source/sources/.",
             "zip -qr9 \"$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip\" sources",
             "Resources, assets, manifest and native libraries are kept there once",
         ):
