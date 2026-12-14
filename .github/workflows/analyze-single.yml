@@ -269,7 +269,8 @@ jobs:
               "decoded_base_apk": os.path.basename(base_path),
               "base_apk_sha256": digest(base_path),
               "base_apk_bytes": os.path.getsize(base_path),
-              "toolchain": {"apktool": apktool, "jadx_cli": jadx_cli, "jadx_headless_mcp": jadx_mcp, "rea": rea_version},
+              "toolchain": {"apktool": apktool, "jadx_cli": jadx_cli if os.environ.get("WITH_JADX") == "true" else None,
+                             "jadx_headless_mcp": jadx_mcp, "rea": rea_version},
               "source_reconstruction_note": "Apktool output is the editable project; JADX Java is a derived reading aid, not a byte-identical recovery of original source.",
           }
           with open("ModifiedProject/source-metadata/source.json", "w", encoding="utf-8") as handle:
