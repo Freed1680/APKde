@@ -223,52 +223,6 @@ jobs:
           python3 -m json.tool analysis/rea/android-resources.json > /dev/null 2>&1 || echo "::warning::REA resource output is not valid JSON"
           exit 0
 
-      - name: Configure REA's caller-supplied Apktool launcher
-        run: |
-          chmod +x scripts/rea-apktool.sh
-          echo "APKTOOL_JAR=$GITHUB_WORKSPACE/tools/apktool.jar" >> "$GITHUB_ENV"
-          echo "REA_APKTOOL_COMMAND=$GITHUB_WORKSPACE/scripts/rea-apktool.sh" >> "$GITHUB_ENV"
-          echo "REA_JADX_MCP_JAR=$GITHUB_WORKSPACE/tools/jadx-headless-mcp.jar" >> "$GITHUB_ENV"
-          java --list-modules | grep -q '^jdk.compiler@' || { echo "::error::A full JDK including jdk.compiler is required"; exit 1; }
-          java -version
-
-      - name: REA capability and provider inventory
-        run: |
-          node rea-main/scripts/rea.mjs capabilities --json --full-output > analysis/rea/capabilities.json
-          node rea-main/scripts/rea.mjs providers --json --full-output > analysis/rea/providers.json
-          python3 -m json.tool analysis/rea/capabilities.json > /dev/null
-          python3 -m json.tool analysis/rea/providers.json > /dev/null
-
-      - name: REA Android package evidence (JADX headless)
-        run: |
-          set +e
-          node rea-main/scripts/rea.mjs inspect-android-package "$BASE_APK" --json --full-output > analysis/rea/android-package.json 2> logs/rea-package.log
-          code=$?
-          echo "$code" > analysis/rea/android-package.exit
-          if [ "$code" -ne 0 ]; then echo "::warning::REA package inspection failed; see logs/rea-package.log"; fi
-          python3 -m json.tool analysis/rea/android-package.json > /dev/null 2>&1 || echo "::warning::REA package output is not valid JSON"
-          exit 0
-
-      - name: REA complete class-name inventory
-        run: |
-          set +e
-          node rea-main/scripts/rea.mjs search-android-classes "$BASE_APK" "" --json --full-output > analysis/rea/android-classes.json 2> logs/rea-classes.log
-          code=$?
-          echo "$code" > analysis/rea/android-classes.exit
-          if [ "$code" -ne 0 ]; then echo "::warning::REA class inventory failed; see logs/rea-classes.log"; fi
-          python3 -m json.tool analysis/rea/android-classes.json > /dev/null 2>&1 || echo "::warning::REA class output is not valid JSON"
-          exit 0
-
-      - name: REA Apktool resource evidence
-        run: |
-          set +e
-          node rea-main/scripts/rea.mjs decode-android-resources "$BASE_APK" --json > analysis/rea/android-resources.json 2> logs/rea-resources.log
-          code=$?
-          echo "$code" > analysis/rea/android-resources.exit
-          if [ "$code" -ne 0 ]; then echo "::warning::REA resource decoding failed; full Apktool decode below remains authoritative for the editable project"; fi
-          python3 -m json.tool analysis/rea/android-resources.json > /dev/null 2>&1 || echo "::warning::REA resource output is not valid JSON"
-          exit 0
-
       - name: APKde single-input DEX, JNI and menu analysis
         run: |
           args=()
