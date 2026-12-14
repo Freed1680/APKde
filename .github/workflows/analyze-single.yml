@@ -308,6 +308,7 @@ jobs:
           cat > ModifiedProject/analysis/REA-LIMITATIONS.md <<'EOF'
           # REA analysis scope
           REA's static Android JADX and Apktool providers were used where their prerequisites succeeded.
+          Capability/provider inventories, build status and provider exit codes are retained in analysis/rea/.
           Static analysis does not execute the APK, verify its signing identity, prove runtime behavior,
           or recover original source exactly. For split bundles, REA JADX/Apktool inspect the original
           base APK; APKde's native-library inventory uses the prepared merged analysis view. The editable
