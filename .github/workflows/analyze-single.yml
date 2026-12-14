@@ -457,8 +457,14 @@ jobs:
           git -C CleanSourceProject init -b main
           git -C CleanSourceProject add .
           git -C CleanSourceProject commit -m "Export clean reconstructed Android source workspace"
-          gh repo create "$GITHUB_REPOSITORY_OWNER/$name" --private --source CleanSourceProject --remote origin --push
-          echo "- Published private clean-source repository: https://github.com/$GITHUB_REPOSITORY_OWNER/$name" >> "$GITHUB_STEP_SUMMARY"
+          if gh repo view "$GITHUB_REPOSITORY_OWNER/$name" >/dev/null 2>&1; then
+            git -C CleanSourceProject remote add origin "https://github.com/$GITHUB_REPOSITORY_OWNER/$name.git"
+            git -C CleanSourceProject push --force origin main
+            echo "- Updated private clean-source repository: https://github.com/$GITHUB_REPOSITORY_OWNER/$name" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh repo create "$GITHUB_REPOSITORY_OWNER/$name" --private --source CleanSourceProject --remote origin --push
+            echo "- Published private clean-source repository: https://github.com/$GITHUB_REPOSITORY_OWNER/$name" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload AnalysisReport
         if: always() && hashFiles('repo/release/output/AnalysisReport.zip') != ''
