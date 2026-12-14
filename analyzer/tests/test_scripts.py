@@ -272,8 +272,11 @@ class WorkflowFileTests(unittest.TestCase):
         ):
             self.assertIn(must, raw)
         exporter = get(os.path.join(REPO, "scripts", "ghidra", "ExportNativeReport.java"), "r")
-        for must in ("maxFunctions = 1500", "decompileFunction(fn, 10, monitor)", "body_addresses"):
+        for must in ("budgetNanos", "decompileFunction(fn, 10, monitor)", "body_addresses",
+                     "no_instruction_body", "deferred_time_budget", "deferred_byte_budget",
+                     "source.flush()", "listing.flush()"):
             self.assertIn(must, exporter)
+        self.assertNotIn("maxFunctions", exporter)
         clean = get(os.path.join(REPO, "scripts", "package_clean_source.py"), "r")
         for must in ("native-reconstruction", "functions-and-pseudocode.c", "body_addresses", "require_native", "CLEAN-SOURCE-MANIFEST.json"):
             self.assertIn(must, clean)

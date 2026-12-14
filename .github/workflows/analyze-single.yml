@@ -399,9 +399,10 @@ jobs:
               with index.open(encoding="utf-8", newline="") as stream:
                   rows = list(csv.DictReader(stream, delimiter="\t"))
               meaningful = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
-              if meaningful < 100:
-                  raise SystemExit(f"Only {meaningful} functions have instruction bodies in {payload}")
-              print(f"Validated {payload}: {meaningful} functions with instruction bodies")
+              decompiled = sum(int(row.get("body_addresses") or 0) > 1 and row.get("decompile_status") == "ok" for row in rows)
+              if meaningful < 100 or decompiled < 100:
+                  raise SystemExit(f"Insufficient native output for {payload}: {meaningful} code-bearing functions, {decompiled} decompiled")
+              print(f"Validated {payload}: {meaningful} code-bearing functions indexed; {decompiled} decompiled")
           PY
           mkdir -p ModifiedProject/analysis/ghidra
           cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/

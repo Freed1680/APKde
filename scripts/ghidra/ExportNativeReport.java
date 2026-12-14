@@ -1,4 +1,4 @@
-// Ghidra headless post-script. Exports static function inventory and bounded decompiler output.
+// Ghidra headless post-script. Exports a complete function inventory and bounded pseudocode.
 // Usage: -postScript ExportNativeReport.java <output-directory>
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
@@ -30,40 +30,71 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         int total = 0;
         int decompiled = 0;
         int failed = 0;
+        int noBody = 0;
+        int deferred = 0;
         long written = 0;
         final long maxBytes = 20L * 1024L * 1024L;
-        final int maxFunctions = 1500;
+        final long budgetNanos = 24L * 60L * 1_000_000_000L;
+        final long started = System.nanoTime();
+        boolean byteLimitReached = false;
         try (BufferedWriter source = new BufferedWriter(new FileWriter(report, StandardCharsets.UTF_8));
              BufferedWriter listing = new BufferedWriter(new FileWriter(index, StandardCharsets.UTF_8))) {
             source.write("/* Ghidra static decompilation output for " + programName + "\n");
-            source.write(" * Pseudocode is reconstructed output, not original C/C++ source. */\n\n");
+            source.write(" * Pseudocode is reconstructed output, not original C/C++ source.\n");
+            source.write(" * Function inventory is complete unless Ghidra analysis itself was cancelled.\n\n");
             listing.write("entry\tname\tqualified_name\tbody_addresses\tdecompile_status\n");
             FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
-            while (it.hasNext() && total < maxFunctions && written < maxBytes && !monitor.isCancelled()) {
+            while (it.hasNext() && !monitor.isCancelled()) {
                 Function fn = it.next();
                 total++;
                 String name = fn.getName().replace("\t", " ").replace("\n", " ");
                 String qualified = fn.getParentNamespace().getName(true).replace("\t", " ").replace("\n", " ");
                 int bodyAddresses = (int) fn.getBody().getNumAddresses();
-                DecompileResults result = decompiler.decompileFunction(fn, 10, monitor);
-                boolean ok = result != null && result.decompileCompleted() && result.getDecompiledFunction() != null;
-                listing.write(fn.getEntryPoint().toString() + "\t" + name + "\t" + qualified + "\t" + bodyAddresses + "\t" + (ok ? "ok" : "failed") + "\n");
-                if (ok) {
-                    String code = result.getDecompiledFunction().getC();
-                    String block = "\n/* " + fn.getEntryPoint() + " " + qualified + "::" + name + " */\n" + code + "\n";
-                    long bytes = block.getBytes(StandardCharsets.UTF_8).length;
-                    if (written + bytes > maxBytes) break;
-                    source.write(block);
-                    written += bytes;
-                    decompiled++;
+                String status;
+                if (bodyAddresses <= 1) {
+                    status = "no_instruction_body";
+                    noBody++;
+                } else if (byteLimitReached) {
+                    status = "deferred_byte_budget";
+                    deferred++;
+                } else if (System.nanoTime() - started >= budgetNanos) {
+                    status = "deferred_time_budget";
+                    deferred++;
                 } else {
-                    failed++;
+                    DecompileResults result = decompiler.decompileFunction(fn, 10, monitor);
+                    boolean ok = result != null && result.decompileCompleted() && result.getDecompiledFunction() != null;
+                    if (ok) {
+                        String code = result.getDecompiledFunction().getC();
+                        String block = "\n/* " + fn.getEntryPoint() + " " + qualified + "::" + name + " */\n" + code + "\n";
+                        long bytes = block.getBytes(StandardCharsets.UTF_8).length;
+                        if (written + bytes > maxBytes) {
+                            status = "deferred_byte_budget";
+                            deferred++;
+                            byteLimitReached = true;
+                        } else {
+                            source.write(block);
+                            written += bytes;
+                            decompiled++;
+                            status = "ok";
+                        }
+                    } else {
+                        failed++;
+                        status = "failed";
+                    }
+                }
+                listing.write(fn.getEntryPoint().toString() + "\t" + name + "\t" + qualified + "\t" + bodyAddresses + "\t" + status + "\n");
+                if (total % 25 == 0) {
+                    source.flush();
+                    listing.flush();
                 }
             }
+            source.flush();
+            listing.flush();
         } finally {
             decompiler.dispose();
         }
         println("GHIDRA_EXPORT program=" + programName + " functions_seen=" + total +
-            " decompiled=" + decompiled + " failed=" + failed + " pseudocode_bytes=" + written);
+            " decompiled=" + decompiled + " failed=" + failed + " no_instruction_body=" + noBody +
+            " deferred=" + deferred + " pseudocode_bytes=" + written);
     }
 }

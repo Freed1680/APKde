@@ -78,7 +78,7 @@ def copy_native_reconstruction(project: Path, output: Path):
         "have no file-backed executable segment; their symbol indexes are retained, but their "
         "all-stub pseudocode is omitted. The matching engine .bin payloads are the code-bearing files.",
         "",
-        "The exporter is capped at 5,000 functions and 20 MiB per binary. Function indexes and "
+        "The exporter indexes every discovered function and bounds pseudocode to 24 minutes and 20 MiB per binary. Rows marked deferred remain indexed but do not contain pseudocode. Function indexes and "
         "the complete raw Ghidra logs remain in the separate AnalysisReport artifact. "
         "Review decompilation warnings before reusing any function.",
         "",
@@ -127,8 +127,15 @@ def package(project: Path, output: Path, require_native: bool = False):
             with index.open(encoding="utf-8", errors="replace", newline="") as stream:
                 rows = list(csv.DictReader(stream, delimiter="\t"))
             meaningful = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
-            if meaningful < 100:
-                raise SystemExit(f"Insufficient code-bearing functions for {payload}: {meaningful}")
+            decompiled = sum(
+                int(row.get("body_addresses") or 0) > 1 and row.get("decompile_status") == "ok"
+                for row in rows
+            )
+            if meaningful < 100 or decompiled < 100:
+                raise SystemExit(
+                    f"Insufficient native recovery for {payload}: "
+                    f"{meaningful} code-bearing functions, {decompiled} decompiled"
+                )
 
     # Keep only source navigation and explicit recovery limitations in analysis/.
     analysis = output / "analysis"
