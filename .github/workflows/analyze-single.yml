@@ -328,7 +328,7 @@ jobs:
           set -euo pipefail
           asset='ghidra_12.2_PUBLIC_20261016.zip'
           tag='Ghidra_12.2_build'
-          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" --jq ".assets[] | select(.name == \\\"$asset\\\") | .digest // empty")
+          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" --jq '.assets[] | select(.name == $asset) | .digest // empty' --jq-arg asset "$asset")
           case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official GitHub release SHA-256 digest is unavailable for $asset"; exit 1;; esac
           mkdir -p tools analysis/ghidra logs/ghidra
           gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
