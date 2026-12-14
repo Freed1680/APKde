@@ -4,6 +4,7 @@ import json
 import sys
 
 from . import analyze as an
+from .single import run_single_analysis
 from . import smalidiff, util
 from .package import PackageError, open_package
 
@@ -47,6 +48,20 @@ def cmd_analyze(a):
     return 0
 
 
+def cmd_analyze_single(a):
+    util.setup_logging(a.verbose)
+    try:
+        idx = run_single_analysis(a.base, a.out, lib_name=a.lib, custom_keep=a.custom_keep,
+                                  custom_keep_files=a.custom_keep_file or [], dep_depth=a.dep_depth,
+                                  min_conf=a.min_confidence, max_classes=a.max_classes,
+                                  native_budget=a.native_budget)
+    except PackageError as e:
+        print("ERROR: %s" % e, file=sys.stderr)
+        return 2
+    print("single-APK analysis written to %s (%d stage error(s))" % (a.out, len(idx["errors"])))
+    return 0
+
+
 def cmd_smali(a):
     util.setup_logging(a.verbose)
     util.write_json(a.out, smalidiff.compare_trees(a.a, a.b))
@@ -73,6 +88,17 @@ def main(argv=None):
     s.add_argument("--min-confidence", choices=["High", "Medium", "Low"], default="Medium")
     s.add_argument("--native-budget", type=int, default=120, help="seconds per native library")
     s.set_defaults(fn=cmd_analyze)
+    one = sub.add_parser("analyze-single", help="static analysis of one APK (no comparison input)")
+    one.add_argument("--base", required=True)
+    one.add_argument("--out", required=True)
+    one.add_argument("--lib", default="hela.so")
+    one.add_argument("--custom-keep", default="")
+    one.add_argument("--custom-keep-file", action="append")
+    one.add_argument("--dep-depth", type=int, default=2)
+    one.add_argument("--max-classes", type=int, default=3000)
+    one.add_argument("--min-confidence", choices=["High", "Medium", "Low"], default="Medium")
+    one.add_argument("--native-budget", type=int, default=120)
+    one.set_defaults(fn=cmd_analyze_single)
     m = sub.add_parser("smalidiff", help="compare two apktool-decoded trees")
     m.add_argument("a"), m.add_argument("b"), m.add_argument("--out", required=True)
     m.set_defaults(fn=cmd_smali)
