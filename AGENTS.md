@@ -27,17 +27,18 @@
 
 ## งานปัจจุบัน: กู้คืน Source Project ให้ครบที่สุด
 - Run #9 id 49316923807 จบ success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน.
-- Run #14 id 49319285780 จบ success: Ghidra ส่งออก pseudocode จาก .so 15 ตัว รวม 5,300 functions / 4.53 MB; แต่ libgtav.so และ libg161.so เป็น metadata stubs เพราะ executable LOAD FileSiz=0 และ body_addresses=1 ทุกฟังก์ชัน จึงไม่ใช่ code ที่กู้ได้.
-- หลักฐานสำคัญ: work/launcher/assets/engine/e161.bin และ e173.bin เป็น ELF payload ขนาดประมาณ 55 MB; Build ID ของ e161.bin ตรงกับ libg161.so และ e173.bin ตรงกับ libgtav.so. .bin มี executable LOAD ที่มี file-backed bytes ส่วน .so คู่กันไม่มี.
-- Run #15 id 49322926099 กำลังรัน: Ghidra วิเคราะห์ทั้ง .so และ engine .bin; ExportNativeReport.java เพิ่มเพดานเป็น 5,000 functions / 20 MiB ต่อ binary และเปลี่ยน index column เป็น body_addresses.
-- scripts/package_clean_source.py เก็บเฉพาะ native pseudocode ที่มี body addresses จริง พร้อม function indexes, build-ID map และสถานะ decompile; ตัด .c ที่เป็น halt_baddata stub ออก แต่เก็บ raw reports แยกใน AnalysisReport.
-- ModifiedProject Run #9: 1,823 files / 411.2 MB unpacked; work/ 202.4 MB, java-source/ 194.8 MB, analysis/ 13.8 MB; duplicate bytes ข้าม work/ และ java-source/ 192.7 MB. JADX Java source 136 ไฟล์.
-- Repo ใหม่ Freed1680/launcher-source-reconstruction เป็น Private แล้ว สร้างผ่าน GitHub connector; มี import-source.yml เพื่อดึง clean archive จาก public release Input_APK แล้ว commit ลง repo.
-- Run #14 log ยืนยัน EXPORT_GITHUB_TOKEN ไม่มี จึงใช้ GITHUB_TOKEN contents: write อัปโหลด CleanSourceProject.zip ไปยัง release Input_APK แทน; หลัง Run #15 ให้ตรวจ release asset แล้วรัน importer และตรวจ Build จาก clean checkout.
-- Clean Source ยังไม่ถือว่าส่งมอบจน import เข้า repo ใหม่และ build.yml จาก clean checkout ผ่านจริง.
-- Tests Run #110 id 49322760597 ผ่านที่ commit 0ed0043; failures #107/#108 เป็น assertion เดิมที่แก้แล้ว.
+- Run #14 id 49319285780 จบ success: Ghidra pseudocode 5,300 functions / 4.53 MB จาก .so; แต่ libgtav.so และ libg161.so เป็น metadata stubs เพราะ executable LOAD FileSiz=0 และ body_addresses=1 ทุกฟังก์ชัน.
+- หลักฐานสำคัญ: work/launcher/assets/engine/e161.bin และ e173.bin เป็น ELF payload ประมาณ 55 MB; Build ID ของ e161.bin ตรงกับ libg161.so และ e173.bin ตรงกับ libgtav.so. .bin มี executable LOAD ที่มี file-backed bytes.
+- Run #15 id 49322926099 Build/Sign/Verify ผ่าน แต่ Ghidra ไม่มี pseudocode: Ghidra ปฏิเสธ project path .ghidra-projects เพราะ path element ขึ้นต้นด้วยจุด; ghidra.exit=1 ทั้ง 17 binaries. CleanSourceProject artifact และ release asset จาก Run #15 ไม่สมบูรณ์ ห้าม import.
+- Commit addbf120 แก้ Ghidra project root เป็น $GITHUB_WORKSPACE/ghidra-projects และตรวจผล engine outputs; ต้องมี exit=0, .c, function-index.tsv และอย่างน้อย 100 functions ที่ body_addresses > 1 ใน e161.bin/e173.bin.
+- ExportNativeReport.java เพิ่มเพดาน 5,000 functions / 20 MiB ต่อ binary; index ใช้ body_addresses. package_clean_source.py รองรับ --require-native; เมื่อใช้กับ workflow ที่เปิด Ghidra จะปฏิเสธ Clean Source หาก engine output ไม่ครบ.
+- Workflow package ยังเก็บ ModifiedProject.zip และ AnalysisReport ไว้แม้ native recovery ล้ม แต่จะไม่สร้าง/อัปโหลด CleanSourceProject.zip ที่ขาด engine pseudocode.
+- Repo ใหม่ Freed1680/launcher-source-reconstruction เป็น Private แล้ว; มี import-source.yml สำหรับดาวน์โหลด CleanSourceProject.zip จาก release Input_APK แล้ว commit. ยังไม่ dispatch importer.
+- Run #16: ใช้ with_ghidra=true และ publish_repo=false; ตรวจ Build ID map, exit codes, meaningful body_addresses, C pseudocode และ CleanSource contents ก่อน dispatch importer.
+- หลัง import ต้องยืนยัน build.yml จาก clean checkout ผ่านจริง; ห้ามถือว่าการสร้าง repo หรือการอัปโหลด ZIP เท่ากับส่งมอบสำเร็จ.
+- EXPORT_GITHUB_TOKEN ไม่มีใน Run #14; ใช้ GITHUB_TOKEN contents: write อัปโหลด archive ไปยัง release Input_APK แทน.
+- Tests #114, #115, #116 ผ่าน; #117 ตรวจ packaging gate.
 - Native ELF inventory เป็น metadata/symbols/strings ไม่ใช่ C/C++ source; Ghidra pseudocode เป็น reconstructed output ไม่ใช่ original source.
-
 ## ข้อเสนอ (ยังไม่ได้ทำ รอเจ้าของ repo สั่ง)
 1. `scripts/rea_android_batch.mjs`: เก็บใน `rea-tools.json` แค่ชื่อ tool ตอนนี้ไฟล์ใหญ่นี้ถูกคัดลอกเข้า ModifiedProject ด้วย
 2. `analyzer/apkanalyzer/single.py`: สรุป JNI exports ของทุก lib ใน `summary.md`
