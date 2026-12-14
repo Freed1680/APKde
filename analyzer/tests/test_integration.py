@@ -1,6 +1,7 @@
 import json, os, subprocess, sys, unittest
 from helpers import *
 from apkanalyzer.analyze import run_analysis
+from apkanalyzer.single import run_single_analysis
 from apkanalyzer import cli
 
 
@@ -133,6 +134,37 @@ class RobustnessTests(unittest.TestCase):
         run_analysis(p["base"], p["other"], os.path.join(t, "out"))
         after = {k: __import__("hashlib").sha256(get(v)).hexdigest() for k, v in p.items()}
         self.assertEqual(before, after)
+
+
+class SingleAnalysisTests(unittest.TestCase):
+    def test_single_apk_emits_inventory_native_candidates_and_keep_outputs(self):
+        t = tmpdir()
+        paths = scenario(t, gcc=False)
+        out = os.path.join(t, "single")
+        index = run_single_analysis(paths["base"], out, lib_name="hela.so")
+        self.assertEqual(index["mode"], "single")
+        self.assertIsNone(index["other"])
+        self.assertGreater(index["dex"]["class_count"], 0)
+        self.assertIn("dex-inventory.json", index["files"])
+        for name in ("analysis.json", "manifests.json", "dex-inventory.json", "native-report.json",
+                     "menu-candidates.json", "keep-report.json", "keep-classes.txt", "summary.md"):
+            path = os.path.join(out, name)
+            self.assertTrue(os.path.isfile(path), name)
+            if name.endswith(".json"):
+                json.loads(get(path, "r"))
+        summary = get(os.path.join(out, "summary.md"), "r")
+        self.assertIn("Single APK Analysis", summary)
+        self.assertNotIn("Compare APK:", summary)
+
+    def test_single_cli_command_accepts_one_input(self):
+        t = tmpdir()
+        paths = scenario(t, gcc=False)
+        out = os.path.join(t, "cli-single")
+        result = subprocess.run([sys.executable, "-m", "apkanalyzer", "analyze-single",
+                                 "--base", paths["base"], "--out", out],
+                               cwd=os.path.dirname(HERE), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(out, "analysis.json")))
 
 
 class CliTests(unittest.TestCase):
