@@ -251,9 +251,11 @@ jobs:
             mkdir -p ModifiedProject/java-source
             cp -a jadx-source/. ModifiedProject/java-source/
           fi
-          python3 - "inputs/$APK_FILE" "$BASE_APK" "$APKTOOL_VERSION" <<'PY'
+          python3 - "inputs/$APK_FILE" "$BASE_APK" "$APKTOOL_VERSION" "$JADX_CLI_VERSION" "$JADX_MCP_VERSION" <<'PY'
           import hashlib, json, os, sys
-          source_path, base_path, apktool = sys.argv[1:]
+          source_path, base_path, apktool, jadx_cli, jadx_mcp = sys.argv[1:]
+          with open("rea-main/package.json", encoding="utf-8") as handle:
+              rea_version = json.load(handle)["version"]
           def digest(path):
               h = hashlib.sha256()
               with open(path, "rb") as f:
@@ -267,7 +269,7 @@ jobs:
               "decoded_base_apk": os.path.basename(base_path),
               "base_apk_sha256": digest(base_path),
               "base_apk_bytes": os.path.getsize(base_path),
-              "apktool_version": apktool,
+              "toolchain": {"apktool": apktool, "jadx_cli": jadx_cli, "jadx_headless_mcp": jadx_mcp, "rea": rea_version},
               "source_reconstruction_note": "Apktool output is the editable project; JADX Java is a derived reading aid, not a byte-identical recovery of original source.",
           }
           with open("ModifiedProject/source-metadata/source.json", "w", encoding="utf-8") as handle:
