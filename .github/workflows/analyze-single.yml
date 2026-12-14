@@ -450,7 +450,7 @@ jobs:
           [ -n "$name" ] || name="Project-${slug:-APK}-${GITHUB_RUN_ID}"
           case "$name" in ''|*[!A-Za-z0-9._-]*) echo "::error::Invalid destination repository name"; exit 1;; esac
           git -C CleanSourceProject config user.name "github-actions[bot]"
-          git -C CleanSourceProject config user.email "41898282+users.noreply.github.com"
+          git -C CleanSourceProject config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C CleanSourceProject init -b main
           git -C CleanSourceProject add .
           git -C CleanSourceProject commit -m "Export clean reconstructed Android source workspace"
