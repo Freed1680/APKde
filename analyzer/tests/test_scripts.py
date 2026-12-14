@@ -273,6 +273,8 @@ class WorkflowFileTests(unittest.TestCase):
         self.assertTrue(input_refs, "expected explicit input-to-env bindings")
         self.assertTrue(all(line.strip().startswith(allowed) for line in input_refs), input_refs)
         self.assertIn("persist-credentials: false", raw)
+        batch = get(os.path.join(REPO, "scripts", "rea_android_batch.mjs"), "r")
+        self.assertIn('inspect_android_jni_bindings', batch)
         self.assertIn("permissions:", raw)
         self.assertIn("contents: read", raw)
 
