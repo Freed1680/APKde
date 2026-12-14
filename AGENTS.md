@@ -1,6 +1,6 @@
 # AGENTS.md — อ่านก่อนเริ่มงาน
 
-ตรวจเมื่อ 2026-12-14 ที่ head `47d8f23` (สถานะ source reconstruction และ clean packaging อัปเดตหลัง Run #9; Run #14 ยังอ้างอิง commit เก่ากว่า)
+ตรวจเมื่อ 2026-12-14 ที่ head `f1ac772` (สถานะ source reconstruction, artifact privacy และ Ghidra timeout budget)
 
 ## ประหยัดเวลาและโควตา
 - `rea-main/` มี 4262 จาก 4356 ไฟล์ แต่ workflow Analyze Single ลบทิ้งแล้ว clone tag `rea-agents-6.9.0` ใหม่ทุกครั้ง การแก้ไฟล์ในนั้นจึงไม่มีผลกับผลรัน (`package-lock.json` ยังใช้เป็น cache key)
@@ -26,19 +26,21 @@
 - สร้าง Repository ใหม่แบบ private โดยค่าเริ่มต้นเมื่อมี token/permission; ชื่อ repo ใช้ชื่อโปรเจกต์ที่ชัดเจนและไม่ทับ repo ต้นทาง; ตรวจ build/test จาก clean checkout ก่อนเผยแพร่
 
 ## งานปัจจุบัน: กู้คืน Source Project ให้ครบที่สุด
-- Run #9 id 49316923807 จบ success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน.
-- Run #14 id 49319285780 จบ success: Ghidra pseudocode 5,300 functions / 4.53 MB จาก .so; แต่ libgtav.so และ libg161.so เป็น metadata stubs เพราะ executable LOAD FileSiz=0 และ body_addresses=1 ทุกฟังก์ชัน.
-- หลักฐานสำคัญ: work/launcher/assets/engine/e161.bin และ e173.bin เป็น ELF payload ประมาณ 55 MB; Build ID ของ e161.bin ตรงกับ libg161.so และ e173.bin ตรงกับ libgtav.so. .bin มี executable LOAD ที่มี file-backed bytes.
-- Run #15 id 49322926099 Build/Sign/Verify ผ่าน แต่ Ghidra ไม่มี pseudocode: Ghidra ปฏิเสธ project path .ghidra-projects เพราะ path element ขึ้นต้นด้วยจุด; ghidra.exit=1 ทั้ง 17 binaries. CleanSourceProject artifact และ release asset จาก Run #15 ไม่สมบูรณ์ ห้าม import.
-- Commit addbf120 แก้ Ghidra project root เป็น $GITHUB_WORKSPACE/ghidra-projects และตรวจผล engine outputs; ต้องมี exit=0, .c, function-index.tsv และอย่างน้อย 100 functions ที่ body_addresses > 1 ใน e161.bin/e173.bin.
-- ExportNativeReport.java เพิ่มเพดาน 5,000 functions / 20 MiB ต่อ binary; index ใช้ body_addresses. package_clean_source.py รองรับ --require-native; เมื่อใช้กับ workflow ที่เปิด Ghidra จะปฏิเสธ Clean Source หาก engine output ไม่ครบ.
-- Workflow package ยังเก็บ ModifiedProject.zip และ AnalysisReport ไว้แม้ native recovery ล้ม แต่จะไม่สร้าง/อัปโหลด CleanSourceProject.zip ที่ขาด engine pseudocode.
-- Repo ใหม่ Freed1680/launcher-source-reconstruction เป็น Private แล้ว; มี import-source.yml สำหรับดาวน์โหลด CleanSourceProject.zip จาก release Input_APK แล้ว commit. ยังไม่ dispatch importer.
-- Run #16: ใช้ with_ghidra=true และ publish_repo=false; ตรวจ Build ID map, exit codes, meaningful body_addresses, C pseudocode และ CleanSource contents ก่อน dispatch importer.
-- หลัง import ต้องยืนยัน build.yml จาก clean checkout ผ่านจริง; ห้ามถือว่าการสร้าง repo หรือการอัปโหลด ZIP เท่ากับส่งมอบสำเร็จ.
-- EXPORT_GITHUB_TOKEN ไม่มีใน Run #14; ใช้ GITHUB_TOKEN contents: write อัปโหลด archive ไปยัง release Input_APK แทน.
-- Tests #114, #115, #116 ผ่าน; #117 ตรวจ packaging gate.
-- Native ELF inventory เป็น metadata/symbols/strings ไม่ใช่ C/C++ source; Ghidra pseudocode เป็น reconstructed output ไม่ใช่ original source.
+- Run #9 id 49316923807 success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน.
+- Run #14 id 49319285780 success: Ghidra .so pseudocode 5,300 functions / 4.53 MB; แต่ libgtav.so และ libg161.so เป็น metadata stubs เพราะ executable LOAD FileSiz=0 และ body_addresses=1.
+- หลักฐาน: assets/engine/e161.bin และ e173.bin เป็น ELF payload ประมาณ 55 MB; Build ID ตรงกับ libg161.so และ libgtav.so และมี executable LOAD ที่มี file-backed bytes.
+- Run #15 id 49322926099: Ghidra path ซ่อนทำให้ Ghidra ปฏิเสธ project; ไม่มีผลวิเคราะห์. ห้าม import artifact รอบนี้.
+- Run #16 id 49324354624: Ghidra path ถูกแล้วและ .so วิเคราะห์ได้ แต่ e161.bin/e173.bin ถูก shell timeout 30 นาที (exit 124); Build/Sign ถูก skip. Artifacts: AnalysisReport 16781773702, ModifiedProject 16781023822, JADX 16782044477; ไม่มี CleanSourceProject.
+- Commit 4125fb8 เพิ่ม job timeout 360 นาที, timeout engine payload 120 นาที/ไฟล์ và Ghidra analysisTimeoutPerFile 6900 วินาที; .so ใช้ 30 นาที. Tests #124 id 49340553801 ผ่าน.
+- Run #17 id 49340641785 กำลังทำงานด้วย budget ใหม่; รอผล Ghidra และ validation ก่อนสร้าง Clean Source.
+- ExportNativeReport.java จำกัด 5,000 functions / 20 MiB ต่อ binary; function-index.tsv เก็บ body_addresses. package_clean_source.py มี --require-native เพื่อปฏิเสธแพ็กเกจเมื่อ engine pseudocode ไม่ครบ.
+- Workflow ยังเก็บ ModifiedProject.zip และ AnalysisReport เมื่อ native recovery ล้ม แต่ไม่อัปโหลด CleanSourceProject ที่ไม่ผ่าน validation. Ghidra pseudocode เป็น reconstructed output ไม่ใช่ original C/C++ source.
+- Repo ใหม่ Freed1680/launcher-source-reconstruction เป็น Private; import-source.yml รับ temporary signed artifact URL, ตรวจ ZIP/manifest/native README/Apktool tree แล้ว commit เข้า main. ยังไม่ได้ import.
+- หลัง Run #17 ผ่าน: ตรวจ manifest, engine build-ID map และ pseudocode; ดาวน์โหลด artifact ผ่าน GitHub connector เพื่อรับ signed URL ชั่วคราวแล้ว dispatch importer; ห้ามส่ง URL ลง commit/log/ไฟล์.
+- ZIP เคยอยู่ใน Release สาธารณะชั่วคราว แต่ลบแล้วและตรวจรายการ Release ว่าไม่เหลือ; ห้ามนำ Clean Source กลับไปไว้ใน public Release.
+- EXPORT_GITHUB_TOKEN ไม่มี; publish_repo=false. ไม่สร้าง repo อัตโนมัติจาก workflow.
+- หลัง import ต้องทดสอบ clean checkout/build ก่อนส่งมอบ. REA ADB/device, Frida/runtime instrumentation และ interactive Ghidra/Hopper/IDA ยังไม่ทำเพราะต้องมี device/session/provider.
+- เมนูเทรนเนอร์ยังเป็น template ใน project-template/trainer-menu/; ไม่ได้อ้างว่า REA สร้างเมนูให้เอง.
 ## ข้อเสนอ (ยังไม่ได้ทำ รอเจ้าของ repo สั่ง)
 1. `scripts/rea_android_batch.mjs`: เก็บใน `rea-tools.json` แค่ชื่อ tool ตอนนี้ไฟล์ใหญ่นี้ถูกคัดลอกเข้า ModifiedProject ด้วย
 2. `analyzer/apkanalyzer/single.py`: สรุป JNI exports ของทุก lib ใน `summary.md`
