@@ -147,7 +147,7 @@ jobs:
       - name: Restore complete pinned REA source tree
         run: |
           rm -rf rea-main
-          git clone --depth 1 --branch v6.9.0 https://github.com/morluto/rea.git rea-main
+          git clone --depth 1 --branch rea-agents-6.9.0 https://github.com/morluto/rea.git rea-main
           test -f rea-main/src/javascript/analysis/JavaScriptAnalysisTransfer.ts
           test -f rea-main/src/javascript/analysis/JavaScriptAnalysisWorker.ts
 
