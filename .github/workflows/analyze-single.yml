@@ -169,12 +169,22 @@ jobs:
       - name: Configure REA's caller-supplied Apktool launcher
         if: env.REA_BUILD_OK == 'true'
         run: |
+          set +e
           chmod +x scripts/rea-apktool.sh
           echo "APKTOOL_JAR=$GITHUB_WORKSPACE/tools/apktool.jar" >> "$GITHUB_ENV"
           echo "REA_APKTOOL_COMMAND=$GITHUB_WORKSPACE/scripts/rea-apktool.sh" >> "$GITHUB_ENV"
           echo "REA_JADX_MCP_JAR=$GITHUB_WORKSPACE/tools/jadx-headless-mcp.jar" >> "$GITHUB_ENV"
-          java --list-modules | grep -q '^jdk.compiler@' || { echo "::error::A full JDK including jdk.compiler is required"; exit 1; }
+          java --list-modules | grep -q '^jdk.compiler@'
+          code=$?
+          echo "$code" > analysis/rea/rea-prerequisites.exit
+          if [ "$code" -eq 0 ]; then
+            echo "REA_CONFIG_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "REA_CONFIG_OK=false" >> "$GITHUB_ENV"
+            echo "::warning::REA Android providers need a full JDK with jdk.compiler; APKde analysis continues"
+          fi
           java -version
+          exit 0
 
       - name: REA capability and provider inventory
         if: env.REA_BUILD_OK == 'true'
