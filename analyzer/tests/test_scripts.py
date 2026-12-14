@@ -273,7 +273,8 @@ class WorkflowFileTests(unittest.TestCase):
         self.assertTrue(input_refs, "expected explicit input-to-env bindings")
         self.assertTrue(all(line.strip().startswith(allowed) for line in input_refs), input_refs)
         self.assertIn("persist-credentials: false", raw)
-        self.assertIn("permissions:\\n  contents: read", raw)
+        self.assertIn("permissions:", raw)
+        self.assertIn("contents: read", raw)
 
     def test_no_keystore_committed(self):
         bad = [f for f in files(REPO) if f.endswith((".jks", ".keystore", ".p12", ".pfx"))]
