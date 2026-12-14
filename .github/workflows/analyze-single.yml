@@ -261,9 +261,16 @@ jobs:
           cp -a analysis/rea/. ModifiedProject/analysis/rea/ 2>/dev/null || true
           mkdir -p ModifiedProject/analysis/apkanalyzer
           for f in analysis/*.json analysis/*.md analysis/*.txt; do [ -f "$f" ] && cp "$f" ModifiedProject/analysis/apkanalyzer/; done
-          if [ -d jadx-source ]; then
+          if [ -d jadx-source/sources ]; then
             mkdir -p ModifiedProject/java-source
-            cp -a jadx-source/. ModifiedProject/java-source/
+            cp -a jadx-source/sources/. ModifiedProject/java-source/
+            cat > ModifiedProject/java-source/README.md <<'EOF'
+          # JADX reconstructed Java source
+
+          This directory contains source reconstructed from DEX by JADX. It is a reading and navigation aid, not the original project source and not guaranteed to compile independently.
+          The authoritative editable/buildable project is `../work/` (full Apktool decode). Resources, assets, manifest and native libraries are kept there once; they are intentionally not duplicated here.
+          Use `../analysis/source-index/SOURCE-INDEX.md` to navigate packages, classes and declared native methods. Compare changes against the matching Smali under `../work/` before rebuilding.
+          EOF
             python3 scripts/index_reconstructed_source.py --source ModifiedProject/java-source --out ModifiedProject/analysis/source-index
           fi
           python3 - "inputs/$APK_FILE" "$BASE_APK" "$ANALYSIS_APK" "$APKTOOL_VERSION" "$JADX_CLI_VERSION" "$JADX_MCP_VERSION" <<'PY'
@@ -330,7 +337,7 @@ jobs:
           tag='Ghidra_12.2_build'
           digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
           case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official GitHub release SHA-256 digest is unavailable for $asset"; exit 1;; esac
-          mkdir -p tools analysis/ghidra logs/ghidra
+          mkdir -p tools analysis/ghidra logs/ghidra "$RUNNER_TEMP/ghidra-projects"
           gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
           echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
           unzip -q "tools/$asset" -d tools/ghidra
@@ -409,7 +416,7 @@ jobs:
           [ -f logs/build-error.txt ] && cp logs/build-error.txt analysis/ || true
           [ -d analysis ] && (cd analysis && zip -qr9 "$GITHUB_WORKSPACE/$OUT/AnalysisReport.zip" .)
           if [ -d ModifiedProject ]; then (cd ModifiedProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/ModifiedProject.zip" .); fi
-          if [ -d jadx-source ]; then (cd jadx-source && zip -qr9 "$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip" .); fi
+          if [ -d jadx-source/sources ]; then (cd jadx-source && zip -qr9 "$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip" sources); fi
           {
             echo "## Analyze Single APK (REA)"
             [ -f analysis/summary.md ] && cat analysis/summary.md

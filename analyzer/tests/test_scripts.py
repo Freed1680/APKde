@@ -265,6 +265,9 @@ class WorkflowFileTests(unittest.TestCase):
             "secrets.EXPORT_GITHUB_TOKEN", "gh repo create", "actions/upload-artifact@v4",
             "if: always()", "Enforce build result after preserving diagnostics",
             "with_ghidra:", "Ghidra_12.2_build", "sha256sum -c -", "ExportNativeReport.java",
+            '"$RUNNER_TEMP/ghidra-projects"', "cp -a jadx-source/sources/.",
+            "zip -qr9 \"$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip\" sources",
+            "Resources, assets, manifest and native libraries are kept there once",
         ):
             self.assertIn(must, raw)
         # Workflow inputs are first copied to job-level env variables; they are never interpolated into shell source.
