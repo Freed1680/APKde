@@ -1,4 +1,5 @@
 """Evidence-based single-APK analysis, without fabricating a compare input."""
+import os
 from . import __version__, axml, dexdiff, keep, menu, util
 from .analyze import Run, _layouts, _native
 from .package import open_package
@@ -123,7 +124,7 @@ def run_single_analysis(base, out, lib_name="hela.so", custom_keep=None, custom_
             dep_depth=dep_depth, min_conf=min_conf, max_classes=max_classes,
         )
         jni_lines = sorted({
-            "%s\\t%s\\t%s\\t%s\\t%s\\t%s [%s]" % (
+            "%s\t%s\t%s\t%s\t%s\t%s [%s]" % (
                 method.get("symbol") or "-", method.get("class") or "?",
                 method.get("method") or "?", method.get("signature") or "?",
                 method.get("confidence"), report["name"], report.get("abi"),
@@ -163,6 +164,6 @@ def run_single_analysis(base, out, lib_name="hela.so", custom_keep=None, custom_
     if index["errors"]:
         summary += ["## ขั้นตอนที่มีข้อผิดพลาด", ""] + ["- %s" % e["error"] for e in index["errors"]] + [""]
     with open(os.path.join(out, "summary.md"), "w", encoding="utf-8") as handle:
-        handle.write("\\n".join(summary))
+        handle.write("\n".join(summary) + "\n")
     util.write_json(os.path.join(out, "analysis.json"), index)
     return index
