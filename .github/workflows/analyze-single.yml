@@ -347,7 +347,8 @@ jobs:
             [ -f analysis/summary.md ] && cat analysis/summary.md
             echo
             echo "### REA provider status"
-            for f in analysis/rea/*.exit; do [ -f "$f" ] && echo "- $(basename "$f"): $(cat "$f")"; done
+            for f in analysis/rea/*.exit; do [ -f "$f" ] && echo "- REA/$(basename "$f"): $(cat "$f")"; done
+            for f in logs/*.exit; do [ -f "$f" ] && echo "- Pipeline/$(basename "$f"): $(cat "$f")"; done
             echo
             echo "### Outputs"
             for f in AnalysisReport.zip ModifiedProject.zip JADX-Java-Source.zip ModifiedProject.apk ModifiedProject.xapk; do
