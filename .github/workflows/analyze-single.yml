@@ -138,6 +138,11 @@ jobs:
         run: |
           python3 -m apkanalyzer validate "$ANALYSIS_APK" > logs/validate.json
           cat logs/validate.json
+      - name: Validate new analyzer entrypoints
+        run: |
+          python3 -m py_compile analyzer/apkanalyzer/single.py analyzer/apkanalyzer/cli.py
+          node --check scripts/rea_android_batch.mjs
+
 
       - name: Install and compile REA (vendored source, pinned lockfile)
         working-directory: rea-main
