@@ -145,7 +145,7 @@ def run_single_analysis(base, out, lib_name="hela.so", custom_keep=None, custom_
     if run.errors:
         with open(os.path.join(out, "errors.log"), "w", encoding="utf-8") as handle:
             for error in run.errors:
-                handle.write(error["error"] + "\\n" + error["traceback"] + "\\n\\n")
+                handle.write(error["error"] + "\n" + error["traceback"] + "\n\n")
         run.files.append("errors.log")
     summary = [
         "# สรุปผลวิเคราะห์ APK เดี่ยว (Single APK Analysis)", "",
