@@ -201,7 +201,7 @@ jobs:
           exit 0
 
       - name: REA Android package evidence (JADX headless)
-        if: env.REA_BUILD_OK == 'true'
+        if: env.REA_BUILD_OK == 'true' && env.REA_CONFIG_OK == 'true'
         run: |
           set +e
           node rea-main/scripts/rea.mjs inspect-android-package "$BASE_APK" --json --full-output > analysis/rea/android-package.json 2> logs/rea-package.log
@@ -212,7 +212,7 @@ jobs:
           exit 0
 
       - name: REA complete class-name inventory
-        if: env.REA_BUILD_OK == 'true'
+        if: env.REA_BUILD_OK == 'true' && env.REA_CONFIG_OK == 'true'
         run: |
           set +e
           node rea-main/scripts/rea.mjs search-android-classes "$BASE_APK" "" --json --full-output > analysis/rea/android-classes.json 2> logs/rea-classes.log
@@ -223,7 +223,7 @@ jobs:
           exit 0
 
       - name: REA Apktool resource evidence
-        if: env.REA_BUILD_OK == 'true'
+        if: env.REA_BUILD_OK == 'true' && env.REA_CONFIG_OK == 'true'
         run: |
           set +e
           node rea-main/scripts/rea.mjs decode-android-resources "$BASE_APK" --json > analysis/rea/android-resources.json 2> logs/rea-resources.log
