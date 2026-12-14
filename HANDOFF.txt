@@ -13,20 +13,20 @@
 
 งานปัจจุบัน: Single APK → Clean Source Reconstruction (อัปเดต 2026-12-14)
 - Source input: launcher.apk; SHA-256 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80; package com.thegwchr.fuzzy; arm64-v8a; 5 DEX.
-- Run #9 id 49316923807 ที่ commit a7d5df4 จบ success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน; rebuilt APK ผ่าน ZIP CRC, manifest, DEX 5 ชุด และ signature v1/v2+.
-- Run #9 artifacts: ModifiedProject id 16768082437 (127.8 MB), ModifiedProject-apk id 16768282466 (66.6 MB), JADX-Java-Source id 16768247495 (61.5 MB), AnalysisReport id 16768242281 (1.04 MB); หมดอายุ 2026-12-28.
-- ตรวจ ModifiedProject.zip จริง: 1,823 ไฟล์, 411.2 MB unpacked. work/ 202.4 MB; java-source/ 194.8 MB; analysis/ 13.8 MB. พบเนื้อหาซ้ำข้าม work/ กับ java-source/ 192.7 MB; JADX มี Java 136 ไฟล์ (~1.8 MB) ส่วน java-source/resources/ เป็นสำเนา manifest/assets/libs/resources จึงไม่ควรอยู่ใน clean repo.
-- เพิ่ม scripts/package_clean_source.py และ workflow สร้าง artifact CleanSourceProject.zip; ทดสอบกับ Run #9 tree ได้ 136 Java files, clean tree 204.95 MB และ ZIP ทดสอบ 66.3 MB. Raw reports คงอยู่ใน AnalysisReport/ModifiedProject แยก ไม่ลบ forensic artifact.
-- Run #9 Ghidra step ไม่ได้กู้ pseudocode จริง: ตรวจ log พบ Directory not found: .../ghidra-projects; inventory ไม่พบ functions-and-pseudocode.c. อย่ารายงานว่า Native C/C++ recovery สำเร็จ.
-- แก้ Ghidra workspace path ใน commit 052acabb ให้ใช้ $GITHUB_WORKSPACE/.ghidra-projects พร้อมตรวจ directory/write permission; Tests Run #99 id 49319699395 ผ่าน.
-- Run #14 id 49319285780 เริ่มจาก commit e5777e5 ก่อน Ghidra path fix และก่อน repo update guard; ตรวจผล Build, Ghidra, CleanSource artifact และ publish outcome เมื่อจบ.
-- Commit 44fd6de เพิ่มการ update repo เดิมแทนการชนชื่อเมื่อ workflow export รอบใหม่; ถ้า Run #14 สร้าง repo ได้ ให้รอบถัดไปอัปเดต repo เดิม.
-- EXPORT_GITHUB_TOKEN ต้องมีสิทธิ์สร้าง private repo และ push contents; ถ้าไม่มีจะได้ ZIP artifact แต่ไม่มี repo.
+- Run #9 id 49316923807 จบ success: Full Apktool decode, JADX, native ELF inventory, Build test APK, Sign และ Verify ผ่าน.
+- Run #14 id 49319285780 จบ success: Build/Sign/Verify ผ่าน; Ghidra วิเคราะห์ .so 15 ตัวและสร้าง pseudocode 5,300 functions / 4.53 MB.
+- Ghidra รอบ #14 พบข้อจำกัดจริง: libgtav.so และ libg161.so มี executable LOAD FileSiz=0 และ function body_addresses=1 ทุกฟังก์ชัน จึงเป็น symbol/stub output ไม่ใช่ code ที่กู้ได้. อย่าใส่ C stub เหล่านี้ใน clean source.
+- ค้นพบ code-bearing ELF payload ใน work/launcher/assets/engine/e161.bin และ e173.bin (ไฟล์ละ ~55 MB); Build ID ตรงกับ libg161.so และ libgtav.so ตามลำดับ. readelf ยืนยัน executable LOAD มี file-backed bytes; ต้องวิเคราะห์ payload .bin แทน .so stub.
+- Run #15 id 49322926099 เริ่มแล้วที่ commit 0ed0043; Ghidra จะวิเคราะห์ native .so และ engine ELF .bin. Exporter เพิ่มเพดานเป็น 5,000 functions และ 20 MiB ต่อ binary; function index ใช้คอลัมน์ body_addresses.
+- scripts/package_clean_source.py เก็บ Smali/Apktool tree, JADX Java, Ghidra pseudocode ที่มี body addresses จริง, function indexes และ engine payload build-id map; ตัด JADX resource duplicates และ pseudocode ที่เป็น halt_baddata stub. Raw logs ยังอยู่ใน AnalysisReport.
+- ตรวจ Run #9 ModifiedProject.zip: 1,823 ไฟล์ / 411.2 MB unpacked; work/ 202.4 MB, java-source/ 194.8 MB, analysis/ 13.8 MB; พบ duplicate ข้าม work/ กับ java-source/ 192.7 MB. JADX มี Java 136 ไฟล์.
+- Run #14 CleanSourceProject artifact id 16772210214 ขนาด 65.7 MB (ก่อนรวม native pseudocode และ engine payloads); ModifiedProject id 16773025092 67.5 MB; AnalysisReport id 16772400176 1.78 MB; APK id 16771960217 66.6 MB. หมดอายุ 2026-12-28.
+- Repo ใหม่ Freed1680/launcher-source-reconstruction สร้างเป็น Private แล้ว; มี .github/workflows/import-source.yml สำหรับดึง CleanSourceProject.zip จาก release Input_APK และ commit เข้า repo. ตอนนี้ยังรอ archive รุ่นล่าสุด.
+- EXPORT_GITHUB_TOKEN ไม่มีใน Run #14 จึง publish step แบบ gh repo create ถูก skip. แก้ทางด้วย workflow ให้ GITHUB_TOKEN (contents: write) อัปโหลด CleanSourceProject.zip เป็น release asset ของ Input_APK; หลัง Run #15 เสร็จ ให้ตรวจ asset แล้วสั่ง import-source.yml.
+- หลัง import ต้องตรวจไฟล์ manifest/native-reconstruction และให้ workflow build.yml Build จาก clean checkout; อย่ารายงานว่าส่งมอบ repo เสร็จก่อน Build ผ่าน.
+- Tests Run #110 id 49322760597 ผ่านที่ commit 0ed0043; failure #107/#108 เป็น assertion เก่าที่แก้แล้ว.
 - REA ADB/device, Frida/runtime instrumentation และ interactive Ghidra/Hopper/IDA ยังไม่ทำ เพราะต้องมี device/session/provider.
 - เมนูเทรนเนอร์ยังเป็น template ใน project-template/trainer-menu/ (นอก work/); ไม่ได้อ้างว่า REA สร้างเมนูให้เอง.
-
-HANDOFF — SimCity BuildIt xapk (release v2)
-
 เป้าหมาย: ให้เกมเปิดได้บนมือถือ (cloud phone, Android 12 น่าจะ API 31)
 ไฟล์ต้นทาง: SimCity+BuildIt_1.85.1.16842808_APKPure.1.xapk (minSdk เดิม 32)
 
