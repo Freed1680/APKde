@@ -240,18 +240,27 @@ jobs:
             mkdir -p ModifiedProject/java-source
             cp -a jadx-source/. ModifiedProject/java-source/
           fi
-          python3 - "$APK_FILE" "$BASE_APK" "$APKTOOL_VERSION" <<'PY'
+          python3 - "inputs/$APK_FILE" "$BASE_APK" "$APKTOOL_VERSION" <<'PY'
           import hashlib, json, os, sys
-          name, path, apktool = sys.argv[1:]
-          h = hashlib.sha256()
-          with open(path, "rb") as f:
-              for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                  h.update(chunk)
-          json.dump({"input_name": name, "decoded_input": os.path.basename(path),
-                     "sha256": h.hexdigest(), "bytes": os.path.getsize(path),
-                     "apktool_version": apktool,
-                     "source_reconstruction_note": "Apktool output is the editable project; JADX Java is a derived reading aid, not a byte-identical recovery of original source."},
-                    open("ModifiedProject/source-metadata/source.json", "w"), indent=2)
+          source_path, base_path, apktool = sys.argv[1:]
+          def digest(path):
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          record = {
+              "input_name": os.path.basename(source_path),
+              "input_sha256": digest(source_path),
+              "input_bytes": os.path.getsize(source_path),
+              "decoded_base_apk": os.path.basename(base_path),
+              "base_apk_sha256": digest(base_path),
+              "base_apk_bytes": os.path.getsize(base_path),
+              "apktool_version": apktool,
+              "source_reconstruction_note": "Apktool output is the editable project; JADX Java is a derived reading aid, not a byte-identical recovery of original source.",
+          }
+          with open("ModifiedProject/source-metadata/source.json", "w", encoding="utf-8") as handle:
+              json.dump(record, handle, indent=2)
           PY
           cat > ModifiedProject/analysis/REA-LIMITATIONS.md <<'EOF'
           # REA analysis scope
