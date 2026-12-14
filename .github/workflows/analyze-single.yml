@@ -164,7 +164,7 @@ jobs:
       - name: REA Android package evidence (JADX headless)
         run: |
           set +e
-          node rea-main/scripts/rea.mjs inspect-android-package "$ANALYSIS_APK" --json --full-output > analysis/rea/android-package.json 2> logs/rea-package.log
+          node rea-main/scripts/rea.mjs inspect-android-package "$BASE_APK" --json --full-output > analysis/rea/android-package.json 2> logs/rea-package.log
           code=$?
           echo "$code" > analysis/rea/android-package.exit
           if [ "$code" -ne 0 ]; then echo "::warning::REA package inspection failed; see logs/rea-package.log"; fi
@@ -174,7 +174,7 @@ jobs:
       - name: REA complete class-name inventory
         run: |
           set +e
-          node rea-main/scripts/rea.mjs search-android-classes "$ANALYSIS_APK" "" --json > analysis/rea/android-classes.json 2> logs/rea-classes.log
+          node rea-main/scripts/rea.mjs search-android-classes "$BASE_APK" "" --json > analysis/rea/android-classes.json 2> logs/rea-classes.log
           code=$?
           echo "$code" > analysis/rea/android-classes.exit
           if [ "$code" -ne 0 ]; then echo "::warning::REA class inventory failed; see logs/rea-classes.log"; fi
@@ -229,9 +229,10 @@ jobs:
         if: env.PROJECT_OK == 'true'
         run: |
           name=$(printf '%s' "${APK_FILE%.*}" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-70)
+          bundle_args=()
+          if [ -n "$BASE_BUNDLE" ]; then bundle_args+=(--bundle-json "$BASE_BUNDLE"); fi
           python3 scripts/assemble_project.py --decoded work_full/base --name "$name" --analysis analysis \
-            --out ModifiedProject --source-apk "$BASE_APK" --apktool-version "$APKTOOL_VERSION" \
-            ${BASE_BUNDLE:+--bundle-json "$BASE_BUNDLE"}
+            --out ModifiedProject --source-apk "$BASE_APK" --apktool-version "$APKTOOL_VERSION" "${bundle_args[@]}"
           mkdir -p ModifiedProject/analysis/rea ModifiedProject/source-metadata
           cp -a analysis/rea/. ModifiedProject/analysis/rea/ 2>/dev/null || true
           mkdir -p ModifiedProject/analysis/apkanalyzer
@@ -266,8 +267,9 @@ jobs:
           # REA analysis scope
           REA's static Android JADX and Apktool providers were used where their prerequisites succeeded.
           The complete JSON Evidence and per-provider exit status are retained beside this file.
-          Static analysis does not execute the APK, verify its signing identity, prove runtime behavior,
-          or recover original source exactly. Split-bundle inspection uses the prepared merged analysis
+          or recover original source exactly. For split bundles, REA JADX/Apktool inspect the original
+          base APK; APKde's native-library inventory uses the prepared merged analysis view. The editable
+          project is decoded from the original base APK, not reconstructed from every split.
           APK where applicable; the editable Apktool project is decoded from the original base APK.
           Device/ADB operations, runtime instrumentation and interactive native disassemblers are not
           run in this hosted workflow because they require an explicitly supplied device/session/provider.
