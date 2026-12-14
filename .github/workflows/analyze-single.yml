@@ -139,6 +139,11 @@ jobs:
           python3 -m apkanalyzer validate "$ANALYSIS_APK" > logs/validate.json
           cat logs/validate.json
 
+      - name: Pin the npm version declared by REA
+        run: |
+          npm install --global npm@11.16.0
+          test "$(npm --version)" = '11.16.0'
+
       - name: Install and compile REA (vendored source, pinned lockfile)
         working-directory: rea-main
         env:
@@ -325,7 +330,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish independent private repository
-        if: always() && env.PUBLISH_REPO == 'true' && env.PROJECT_OK == 'true'
+        if: always() && env.PUBLISH_REPO == 'true' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0'
         env:
           GH_TOKEN: ${{ secrets.EXPORT_GITHUB_TOKEN }}
         run: |
@@ -396,4 +401,4 @@ jobs:
         run: |
           if [ "$PROJECT_OK" != true ]; then echo "::error::No editable project was produced; inspect AnalysisReport"; exit 1; fi
           if [ "$BUILD_EXIT" != 0 ]; then echo "::error::Test build failed; source project and diagnostics remain available"; exit 1; fi
-          if [ "$BASE_BUNDLE" = '' ] && [ "$APK_OK" != true ]; then echo "::error::Signing/verification failed; unsigned output was not published"; exit 1; fi
+          if [ "$APK_OK" != true ]; then echo "::error::Signing/verification failed; unsigned output was not published"; exit 1; fi
