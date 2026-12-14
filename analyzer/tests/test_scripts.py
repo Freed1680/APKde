@@ -264,11 +264,12 @@ class WorkflowFileTests(unittest.TestCase):
             "REA_BUILD_OK", "REA_CONFIG_OK", "ModifiedProject.zip", "AnalysisReport.zip",
             "secrets.EXPORT_GITHUB_TOKEN", "gh repo create", "actions/upload-artifact@v4",
             "if: always()", "Enforce build result after preserving diagnostics",
+            "with_ghidra:", "Ghidra_12.2_build", "sha256sum -c -", "ExportNativeReport.java",
         ):
             self.assertIn(must, raw)
         # Workflow inputs are first copied to job-level env variables; they are never interpolated into shell source.
         input_refs = [line for line in raw.splitlines() if "${{ inputs." in line]
-        allowed = ("APK_FILE:", "TAG:", "LIB:", "CUSTOM_KEEP:", "DEP_DEPTH:", "WITH_JADX:",
+        allowed = ("APK_FILE:", "TAG:", "LIB:", "CUSTOM_KEEP:", "DEP_DEPTH:", "WITH_JADX:", "WITH_GHIDRA:",
                    "PUBLISH_REPO:", "REQUESTED_REPO_NAME:")
         self.assertTrue(input_refs, "expected explicit input-to-env bindings")
         self.assertTrue(all(line.strip().startswith(allowed) for line in input_refs), input_refs)
