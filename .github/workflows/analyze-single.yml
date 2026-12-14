@@ -161,6 +161,13 @@ jobs:
           java --list-modules | grep -q '^jdk.compiler@' || { echo "::error::A full JDK including jdk.compiler is required"; exit 1; }
           java -version
 
+      - name: REA capability and provider inventory
+        run: |
+          node rea-main/scripts/rea.mjs capabilities --json --full-output > analysis/rea/capabilities.json
+          node rea-main/scripts/rea.mjs providers --json --full-output > analysis/rea/providers.json
+          python3 -m json.tool analysis/rea/capabilities.json > /dev/null
+          python3 -m json.tool analysis/rea/providers.json > /dev/null
+
       - name: REA Android package evidence (JADX headless)
         run: |
           set +e
