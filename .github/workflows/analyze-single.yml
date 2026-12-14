@@ -27,6 +27,10 @@ on:
         description: 'Generate readable Java source with JADX CLI (recommended)'
         type: boolean
         default: true
+      with_ghidra:
+        description: 'Run Ghidra 12.2 headless analysis on every decoded native .so (adds ~550 MB download and analysis time)'
+        type: boolean
+        default: false
       publish_repo:
         description: 'Publish the completed project to a new private GitHub repository (requires EXPORT_GITHUB_TOKEN secret)'
         type: boolean
@@ -59,6 +63,7 @@ jobs:
       CUSTOM_KEEP: ${{ inputs.custom_keep }}
       DEP_DEPTH: ${{ inputs.dep_depth }}
       WITH_JADX: ${{ inputs.with_jadx }}
+      WITH_GHIDRA: ${{ inputs.with_ghidra }}
       PUBLISH_REPO: ${{ inputs.publish_repo }}
       REQUESTED_REPO_NAME: ${{ inputs.repo_name }}
       PYTHONPATH: analyzer
@@ -309,6 +314,49 @@ jobs:
           python3 scripts/native_elf_analysis.py --project "$project_dir" --out analysis/native
           mkdir -p ModifiedProject/analysis/native
           cp -a analysis/native/. ModifiedProject/analysis/native/
+
+      - name: Install pinned Ghidra 12.2 (JDK 25)
+        if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Ghidra headless native analysis for every shared library
+        if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
+        run: |
+          set -euo pipefail
+          asset='ghidra_12.2_PUBLIC_20261016.zip'
+          tag='Ghidra_12.2_build'
+          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" --jq ".assets[] | select(.name == \\\"$asset\\\") | .digest // empty")
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official GitHub release SHA-256 digest is unavailable for $asset"; exit 1;; esac
+          mkdir -p tools analysis/ghidra logs/ghidra
+          gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+          echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+          unzip -q "tools/$asset" -d tools/ghidra
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless was not found"; exit 1; }
+          project_dir="$GITHUB_WORKSPACE/ModifiedProject"
+          find "$project_dir/work" -type f -name '*.so' -print0 | while IFS= read -r -d '' so; do
+            rel=${so#"$project_dir/work/"}
+            key=$(printf '%s' "$rel" | tr '/.' '__' | tr -c 'A-Za-z0-9_- ' '_')
+            out="$GITHUB_WORKSPACE/analysis/ghidra/$rel"
+            mkdir -p "$out"
+            project="native_$key"
+            log="$GITHUB_WORKSPACE/logs/ghidra/$key.log"
+            echo "Analyzing $rel"
+            set +e
+            timeout 15m "$ghidra_home/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-projects" "$project" \
+              -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+              -postScript ExportNativeReport.java "$out" -deleteProject > "$log" 2>&1
+            code=$?
+            set -e
+            printf '%s\n' "$code" > "$out/ghidra.exit"
+            if [ "$code" -ne 0 ]; then echo "Ghidra failed for $rel (exit $code); see $log"; fi
+          done
+          mkdir -p ModifiedProject/analysis/ghidra
+          cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/
+          cp -a logs/ghidra ModifiedProject/analysis/ghidra/logs
 
       - name: Build test APK
         if: env.PROJECT_OK == 'true'
