@@ -26,7 +26,7 @@
 - สร้าง Repository ใหม่แบบ private โดยค่าเริ่มต้นเมื่อมี token/permission; ชื่อ repo ใช้ชื่อโปรเจกต์ที่ชัดเจนและไม่ทับ repo ต้นทาง; ตรวจ build/test จาก clean checkout ก่อนเผยแพร่
 
 ## งานปัจจุบัน: กู้คืน Source Project ให้ครบที่สุด
-- Run #8 `Analyze Single APK (REA)` id `49315323581`, branch `main`, head `808dae5`; ตอนตรวจยัง `in_progress` และ connector ตอบ log 404 จึงห้ามสรุปผลหรือเริ่ม run ซ้ำจนกว่าจะตรวจสถานะใหม่
+- Run #8 `Analyze Single APK (REA)` id `49315323581`, branch `main`, head `808dae5`; จบ `failure` เพราะ Ghidra step ใช้ `tr -c 'A-Za-z0-9_- '` ซึ่ง GNU tr ปฏิเสธ range (`range-endpoints ... reverse collating sequence order`); Build test ถูก skip ตาม implicit `success()` หลัง step ล้ม จึงยังไม่มีผลทดสอบ Apktool build
 - เมื่อจบ ให้ `list_artifacts` ด้วย run id นี้ แล้วตรวจ `AnalysisReport`, `ModifiedProject`, `JADX-Java-Source` และ APK/XAPK ที่สร้างได้; อย่าถือว่า workflow success อย่างเดียวแปลว่า source ครบ
 - ตรวจรายงานตามลำดับ `summary.md` → `analysis.json` → `build-status.json` → `logs/*.exit` และ `rea/*.exit`; จากนั้นตรวจ ZIP inventory และจำนวนไฟล์จริงใน `ModifiedProject/work/<name>`, `java-source/`, `analysis/native/`, `analysis/ghidra/`
 - `work/<name>/` คือ FULL Apktool decode ที่แก้ไขและ Build ได้ (smali ทุก classes*.dex, resources, manifest, assets, lib ทุก ABI ตามที่อยู่ใน APK); `java-source/` คือ JADX output ที่สร้างกลับมาเพื่ออ่าน ไม่ใช่ source ต้นฉบับ และอาจไม่ครบแม้ APK decode/build ผ่าน

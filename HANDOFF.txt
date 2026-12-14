@@ -19,7 +19,7 @@
 - `scripts/rea_android_batch.mjs` เรียก REA ผ่าน MCP server เดียว เก็บ tool catalog + capability/provider status และ reuse retained JADX session; จำกัด child environment ไม่ส่ง GH token เข้า REA
 - REA build/prerequisite/provider errors ถูกบันทึกแยกและไม่ควรขวาง APKde decode/build pipeline
 - Tests ล่าสุดบน `main`: Run #89 id `49315242859` ผ่านที่ commit `808dae5`; failure #88/#87 เป็น commit ก่อนหน้าที่แก้แล้ว อย่านำมารายงานเป็นสถานะล่าสุด
-- Analyze Single APK Run #8 id `49315323581` ที่ `808dae5` ยัง `in_progress` ณ เวลาตรวจ; connector ตอบ job log 404 และยังไม่พบ artifacts ในขณะนั้น ต้องตรวจสถานะ/artifacts ใหม่ก่อนสรุป
+- Analyze Single APK Run #8 id `49315323581` ที่ `808dae5` จบ `failure`: Ghidra step ล้มจาก GNU `tr` character-set range ที่เขียนผิด (`A-Za-z0-9_- `); Build test ถูก skip เพราะ implicit `success()` ของ GitHub Actions หลัง step ก่อนหน้าล้ม; artifacts ยังถูกอัปโหลดครบ 3 ชุด
 - หลัง Run #8 จบ ให้ตรวจ artifacts `AnalysisReport`, `ModifiedProject`, `JADX-Java-Source` และ APK/XAPK; อ่าน `summary.md` → `analysis.json` → `build-status.json` → `logs/*.exit` และ `rea/*.exit`
 - `ModifiedProject/work/<name>` เป็น FULL Apktool decode ที่แก้ไข/Build ได้; `java-source/` เป็น JADX output ที่สร้างกลับมาเพื่ออ่าน ไม่ใช่ original source และอาจ partial
 - Native ELF inventory เป็น metadata/symbols/strings ไม่ใช่ C/C++; เปิด `with_ghidra=true` หากต้องการ pseudo-C เพิ่ม (ใช้เวลามากขึ้น ไม่ใช่ original source)
