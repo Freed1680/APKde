@@ -2,6 +2,15 @@
 สาเหตุที่แก้ได้จริง: resources.arsc แบบ sparse ที่ APKEditor เขียนตอนรวม มือถืออ่านไม่ถูก -> Firebase หา google_app_id ไม่เจอ
 แก้ด้วยแปลงเป็นแบบปกติ (workflow Fix Merged APK). ข้อความที่ว่า "ยังไม่ทดสอบ" ด้านล่างล้าสมัยแล้ว
 
+เป้าหมายปลายทางเพิ่มเติม: Reconstructed Clean Source Repository
+- อย่าจบงานที่ ModifiedProject.zip หรือ decompile สำเร็จ; ใช้ผล decompile เป็นหลักฐานตั้งต้นเพื่อสร้าง clean source project ที่พัฒนาต่อได้
+- แยกไฟล์/โมดูลเป็น `recovered`, `reconstructed`, `unknown`; โค้ดที่ AI สร้างใหม่ต้องระบุสมมติฐานและ confidence ห้ามอ้างเป็น source ต้นฉบับ
+- ใช้ Smali, DEX, JNI, native symbols/strings, resources, manifest, assets และ call sites เป็นหลักฐานสร้างส่วนที่หายไป; ทดสอบ behavior เทียบกับ APK ต้นฉบับเท่าที่ทำได้
+- clean repo ใหม่เก็บเฉพาะ source, runtime resources/assets, native libs ที่จำเป็น, build config/scripts, tests และเอกสาร; raw analysis/logs/caches/tool downloads/duplicate trees แยกเก็บใน AnalysisReport/archive
+- ก่อนลดขนาด ModifiedProject ต้องทำ size breakdown ตามโฟลเดอร์และหา duplicate files ก่อน ห้ามลบไฟล์จาก forensic project โดยยังไม่ยืนยันว่า Build/Runtime ไม่ต้องใช้
+- ขนาด clean project ไม่จำเป็นต้องเล็กกว่า APK; เป้าหมายคือไม่มีไฟล์ซ้ำ/ไม่เกี่ยวข้องและยัง Build/Run ได้
+- สร้าง repo ใหม่แบบ private เป็นค่าเริ่มต้นเมื่อมีสิทธิ์; ทดสอบจาก clean checkout ก่อนส่งมอบ
+
 งานปัจจุบัน: Single APK → Source Project (อัปเดต 2026-12-14)
 - งานรวม REA กับ APKde อยู่บน `main` แล้ว; head ก่อนอัปเดตเอกสารคือ `808dae5` (ไม่ใช่ feature branch)
 - `rea-main/` เป็น REA source ที่ vendored อยู่ใน repo นี้ (MIT); Android static providers ใช้ JADX headless + caller-supplied Apktool launcher
