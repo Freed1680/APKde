@@ -1,0 +1,32 @@
+name: Remove public clean-source release asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the temporary public CleanSourceProject.zip
+        required: true
+        default: Input_APK
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete temporary source archive from public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          release_json=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")
+          asset_id=$(printf '%s' "$release_json" | jq -r '.assets[] | select(.name == "CleanSourceProject.zip") | .id' | head -n 1)
+          if [ -n "$asset_id" ] && [ "$asset_id" != "null" ]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+            echo "Deleted public CleanSourceProject.zip asset (id $asset_id)."
+          else
+            echo "No public CleanSourceProject.zip asset found."
+          fi
