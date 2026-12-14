@@ -57,7 +57,6 @@ transport.stderr?.on("data", (chunk) => {
 
 const client = new Client({ name: "apkde-rea-batch", version: "1" });
 let failures = 0;
-let connected = false;
 
 const save = async (name, value) => {
   await writeFile(resolve(output, name), JSON.stringify(value, null, 2) + "\n", "utf8");
@@ -88,7 +87,6 @@ const call = async (name, args, stem, definitions) => {
 
 try {
   await client.connect(transport, { timeout: 30_000 });
-  connected = true;
   const catalog = await client.listTools(undefined, { timeout: 30_000 });
   const definitions = new Map(catalog.tools.map((tool) => [tool.name, tool]));
   await save(
