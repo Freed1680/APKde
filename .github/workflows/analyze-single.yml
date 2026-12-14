@@ -347,8 +347,9 @@ jobs:
           ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
           [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless was not found"; exit 1; }
           project_dir="$GITHUB_WORKSPACE/ModifiedProject"
-          engine_dir="$project_dir/work/launcher/assets/engine"
-          lib_dir="$project_dir/work/launcher/lib/arm64-v8a"
+          apk_project=$(find "$project_dir/work" -mindepth 1 -maxdepth 1 -type d -print -quit)
+          engine_dir="$apk_project/assets/engine"
+          lib_dir="$apk_project/lib/arm64-v8a"
           printf "payload\tcompanion\tpayload_build_id\tcompanion_build_id\tbuild_id_match\n" > analysis/ghidra/engine-payload-build-ids.tsv
           for pair in "e161.bin libg161.so" "e173.bin libgtav.so"; do
             set -- $pair
