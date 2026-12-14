@@ -13,20 +13,21 @@
 
 งานปัจจุบัน: Single APK → Clean Source Reconstruction (อัปเดต 2026-12-14)
 - Source input: launcher.apk; SHA-256 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80; package com.thegwchr.fuzzy; arm64-v8a; 5 DEX.
-- Run #9 id 49316923807 จบ success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน.
-- Run #14 id 49319285780 จบ success: Build/Sign/Verify ผ่าน; Ghidra .so pseudocode 5,300 functions / 4.53 MB แต่ libgtav.so และ libg161.so เป็น metadata stubs เพราะ executable LOAD FileSiz=0 และ body_addresses=1 ทุกฟังก์ชัน.
-- หลักฐานสำคัญ: work/launcher/assets/engine/e161.bin และ e173.bin เป็น ELF payload ขนาดประมาณ 55 MB; Build ID ของ e161.bin ตรงกับ libg161.so และ e173.bin ตรงกับ libgtav.so. .bin มี executable LOAD ที่มี file-backed bytes ส่วน .so คู่กันไม่มี.
-- Run #15 id 49322926099 จบ Build/Sign/Verify success แต่ Ghidra ไม่มี output: Ghidra ปฏิเสธ project path .ghidra-projects เพราะ path element ขึ้นต้นด้วยจุด; ghidra.exit=1 สำหรับ 17 binaries และไม่มี function-index.tsv / pseudocode. CleanSourceProject artifact id 16774107581 และ release asset Input_APK ที่ได้จาก run นี้ยังไม่สมบูรณ์ ห้าม import เข้า repo.
-- แก้ path ใน commit addbf120 ให้ใช้ $GITHUB_WORKSPACE/ghidra-projects (ไม่ซ่อน) และเพิ่ม validation ใน workflow: ต้องมี Ghidra exit 0, .c, function-index.tsv และอย่างน้อย 100 functions ที่ body_addresses > 1 สำหรับ e161.bin/e173.bin.
-- scripts/ghidra/ExportNativeReport.java เพิ่มเพดาน 5,000 functions / 20 MiB ต่อ binary และใช้คอลัมน์ body_addresses; scripts/package_clean_source.py เพิ่ม --require-native เพื่อป้องกันการแพ็ก Clean Source เมื่อ engine pseudocode ไม่ครบ.
-- Workflow package step ยังคงสร้าง ModifiedProject.zip และ AnalysisReport แม้ native recovery ล้ม แต่จะไม่สร้าง CleanSourceProject.zip ถ้า require-native ไม่ผ่าน; release upload จึงไม่ปล่อย archive ที่ไม่สมบูรณ์.
-- Run #16 ต้องรันหลัง Tests ผ่าน โดยใช้ with_ghidra=true, publish_repo=false; เมื่อ Ghidra output ผ่านแล้ว workflow จะเขียน CleanSourceProject.zip ทับ release asset Input_APK.
-- Repo ใหม่ Freed1680/launcher-source-reconstruction เป็น Private แล้ว; มี .github/workflows/import-source.yml สำหรับดึง CleanSourceProject.zip จาก release Input_APK แล้ว commit ลง repo. ยังไม่ได้รัน importer.
-- หลัง Run #16: ตรวจ build-id map และ pseudocode ของ e161/e173, ตรวจ CleanSourceProject contents, แล้วสั่ง import-source.yml; จากนั้นตรวจ build.yml จาก clean checkout ผ่านก่อนถือว่าส่งมอบ.
-- EXPORT_GITHUB_TOKEN ไม่มีใน Run #14; ใช้ GITHUB_TOKEN contents: write อัปโหลด CleanSourceProject.zip ไปยัง release Input_APK แทน.
-- Tests #114, #115, #116 ผ่าน; #117 ตรวจ workflow packaging gate อยู่.
+- Run #9 id 49316923807 success: Full Apktool decode, JADX, native ELF inventory, Build APK, Sign และ Verify ผ่าน.
+- Run #14 id 49319285780 success: Ghidra .so pseudocode 5,300 functions / 4.53 MB; แต่ libgtav.so และ libg161.so เป็น metadata stubs เพราะ executable LOAD FileSiz=0 และ body_addresses=1.
+- หลักฐานสำคัญ: work/launcher/assets/engine/e161.bin และ e173.bin เป็น ELF payload ประมาณ 55 MB; Build ID ตรงกับ libg161.so และ libgtav.so ตามลำดับ และมี executable LOAD ที่มี file-backed bytes.
+- Run #15 id 49322926099 Build/Sign/Verify ผ่าน แต่ Ghidra project path ที่ขึ้นต้นจุดทำให้ Ghidra ปฏิเสธ; ไม่มีผลวิเคราะห์. ห้าม import artifact ของรอบนี้.
+- Run #16 id 49324354624 แก้ path ได้และวิเคราะห์ .so สำเร็จ แต่ e161.bin/e173.bin ถูก shell timeout 30 นาที (exit 124). Artifact: AnalysisReport id 16781773702 (6.32 MB), ModifiedProject id 16781023822 (70.4 MB), JADX-Java-Source id 16782044477 (0.47 MB). ไม่มี CleanSourceProject. Build/Sign steps skipped เพราะ Ghidra fail.
+- Commit 4125fb8 เพิ่ม job timeout 360 นาที, engine payload timeout 120 นาทีต่อไฟล์ và Ghidra analysisTimeoutPerFile 6900 วินาที; .so ยังใช้ 30 นาที. Tests Run #124 id 49340553801 ผ่าน.
+- Run #17 id 49340641785 เริ่มแล้วด้วย timeout ใหม่; ตรวจสถานะ Ghidra และผลจริงก่อนแพ็ก.
+- scripts/ghidra/ExportNativeReport.java จำกัด 5,000 functions / 20 MiB ต่อ binary; function-index.tsv มี body_addresses. scripts/package_clean_source.py มี --require-native เพื่อปฏิเสธ clean package หาก engine pseudocode ไม่ครบ.
+- Workflow ยังเก็บ ModifiedProject.zip และ AnalysisReport เมื่อ native recovery ล้ม แต่จะไม่อัปโหลด CleanSourceProject ที่ไม่ผ่าน validation. Native pseudocode เป็น reconstructed output ไม่ใช่ original C/C++ source.
+- Repo ใหม่ Freed1680/launcher-source-reconstruction เป็น Private; มี .github/workflows/import-source.yml ให้รับ source_archive_url ชั่วคราว, ตรวจ ZIP/manifest/native README/Apktool tree แล้ว commit ลง main. ยังไม่ได้ import.
+- วิธีส่งต่อ artifact อย่างปลอดภัย: ดาวน์โหลด artifact ผ่าน GitHub connector เพื่อได้ temporary signed URL แล้วส่ง URL ให้ importer ใน repo Private; ห้ามใช้ public Release asset เพราะเคยมี CleanSourceProject.zip บน Release สาธารณะชั่วคราวและลบออกแล้ว. ห้ามใส่ URL ลง commit/log/ไฟล์.
+- หลัง Run #17 ผ่าน: ตรวจ CleanSourceProject manifest, engine build-ID map และ pseudocode, ดาวน์โหลด artifact signed URL แล้วรัน import-source.yml; ตรวจ clean checkout และ build.yml ผ่านก่อนถือว่าส่งมอบ.
+- EXPORT_GITHUB_TOKEN ไม่มี; publish_repo=false. ไม่สร้าง repo อัตโนมัติจาก workflow.
 - REA ADB/device, Frida/runtime instrumentation และ interactive Ghidra/Hopper/IDA ยังไม่ทำ เพราะต้องมี device/session/provider.
-- เมนูเทรนเนอร์ยังเป็น template ใน project-template/trainer-menu/ (นอก work/); ไม่ได้อ้างว่า REA สร้างเมนูให้เอง.
+- เมนูเทรนเนอร์ยังเป็น template ใน project-template/trainer-menu/; ไม่ได้อ้างว่า REA สร้างเมนูให้เอง.
 เป้าหมาย: ให้เกมเปิดได้บนมือถือ (cloud phone, Android 12 น่าจะ API 31)
 ไฟล์ต้นทาง: SimCity+BuildIt_1.85.1.16842808_APKPure.1.xapk (minSdk เดิม 32)
 
