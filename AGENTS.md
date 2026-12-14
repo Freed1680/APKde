@@ -26,18 +26,18 @@
 - สร้าง Repository ใหม่แบบ private โดยค่าเริ่มต้นเมื่อมี token/permission; ชื่อ repo ใช้ชื่อโปรเจกต์ที่ชัดเจนและไม่ทับ repo ต้นทาง; ตรวจ build/test จาก clean checkout ก่อนเผยแพร่
 
 ## งานปัจจุบัน: กู้คืน Source Project ให้ครบที่สุด
-- Run #8 `Analyze Single APK (REA)` id `49315323581`, branch `main`, head `808dae5`; จบ `failure` เพราะ Ghidra step ใช้ `tr -c 'A-Za-z0-9_- '` ซึ่ง GNU tr ปฏิเสธ range (`range-endpoints ... reverse collating sequence order`); Build test ถูก skip ตาม implicit `success()` หลัง step ล้ม จึงยังไม่มีผลทดสอบ Apktool build
-- เมื่อจบ ให้ `list_artifacts` ด้วย run id นี้ แล้วตรวจ `AnalysisReport`, `ModifiedProject`, `JADX-Java-Source` และ APK/XAPK ที่สร้างได้; อย่าถือว่า workflow success อย่างเดียวแปลว่า source ครบ
-- ตรวจรายงานตามลำดับ `summary.md` → `analysis.json` → `build-status.json` → `logs/*.exit` และ `rea/*.exit`; จากนั้นตรวจ ZIP inventory และจำนวนไฟล์จริงใน `ModifiedProject/work/<name>`, `java-source/`, `analysis/native/`, `analysis/ghidra/`
-- `work/<name>/` คือ FULL Apktool decode ที่แก้ไขและ Build ได้ (smali ทุก classes*.dex, resources, manifest, assets, lib ทุก ABI ตามที่อยู่ใน APK); `java-source/` คือ JADX output ที่สร้างกลับมาเพื่ออ่าน ไม่ใช่ source ต้นฉบับ และอาจไม่ครบแม้ APK decode/build ผ่าน
-- Native `.so`: `native_elf_analysis.py` ให้เฉพาะ ELF metadata/symbols/strings ไม่ใช่ C/C++ source; workflow มี Ghidra headless แบบเลือกเปิด (`with_ghidra`, default false) เพื่อสร้าง pseudo-C/disassembly เพิ่ม ไม่ใช่ source ต้นฉบับ
-- ถ้า input เป็น XAPK/APKS/APKM: workflow แกะ bundle เพื่อเลือก base และสร้าง analysis view แต่ `assemble_project.py` ระบุชัดว่า editable `work/` มี BASE APK เท่านั้น; splits ต้องตรวจจาก `bundle-info.json` และผล `ModifiedProject.xapk` แยกต่างหาก ห้ามอ้างว่าโปรเจกต์รวมทุก split แล้ว
-- เป้าหมายที่ถูกต้องคือเก็บหลักฐาน/ไฟล์ที่กู้คืนได้ครบและทำให้ Build ซ้ำได้ ไม่ใช่รับประกันกู้ source ต้นฉบับ, comments, ชื่อตัวแปร หรือ native C/C++ เดิมกลับมาได้
-
-## สถานะที่ต้องแยกให้ออก
-- `HANDOFF.txt` อัปเดตแล้ว; ประวัติ SimCity ด้านล่างยังมีบันทึกเก่า อย่าใช้ข้อความเก่าแทนสถานะปัจจุบัน
-- Tests Run #89 (`49315242859`) ผ่านบน `main` ที่ `808dae5`; commits `d3953e2` และ `a939fe8` เป็นเอกสาร handoff เท่านั้น
-- Run #8 วิเคราะห์ APK ที่ `808dae5`; การเพิ่มเอกสารหลังเริ่ม run ไม่ได้เปลี่ยน input หรือผลของ run นั้น
+- Run #9 id 49316923807 ที่ commit a7d5df4 จบ success: Full Apktool decode, JADX, native ELF inventory, Build test APK, Sign และ Verify ผ่าน. Verify ยืนยัน ZIP CRC, manifest, DEX 5 ชุด, signature v1/v2+ และ package com.thegwchr.fuzzy.
+- Run #9 Ghidra step ไม่ได้ส่งออก pseudocode: log พบ Directory not found ในโฟลเดอร์ ghidra-projects และ archive ไม่มี functions-and-pseudocode.c; อย่าถือว่า step conclusion success เท่ากับมี native decompile.
+- ตรวจ ModifiedProject.zip จริง: 1,823 ไฟล์ / 411.2 MB unpacked; work/ 202.4 MB, java-source/ 194.8 MB, analysis/ 13.8 MB. พบ duplicate bytes ข้าม work/ และ java-source/ 192.7 MB.
+- JADX output มี Java 136 ไฟล์ (~1.8 MB); java-source/resources/ มี APK resources/assets/libs ซ้ำกับ work/ จึงตัดออกได้ใน clean package โดยไม่แก้ forensic ModifiedProject.
+- scripts/package_clean_source.py สร้าง CleanSourceProject จาก ModifiedProject โดยเก็บ full Apktool work tree, Java .java, build workflow/scripts, keep lists, metadata และ source index; raw reports แยกไว้ใน AnalysisReport. ทดสอบกับ Run #9 tree: 136 Java files, extracted clean tree 204.95 MB, ZIP test 66.3 MB.
+- Workflow analyze-single.yml เพิ่ม CleanSourceProject artifact และ publish เฉพาะ clean workspace; repo เป้าหมาย launcher-source-reconstruction, private. EXPORT_GITHUB_TOKEN ต้องมี create-repo + contents write; ถ้าไม่มีจะอัปโหลด artifact อย่างเดียว.
+- Run #14 id 49319285780 เริ่มที่ commit e5777e5 ก่อน Ghidra workspace fix และ repo update guard; ตรวจผลก่อนตัดสินว่าจบ.
+- Commit 052acabb แก้ Ghidra path ให้ใช้ $GITHUB_WORKSPACE/.ghidra-projects พร้อมตรวจ directory/write permission. Tests Run #99 id 49319699395 ผ่าน.
+- Commit 44fd6de เพิ่มการ push update ไปยัง repo เดิมถ้ามีอยู่แล้ว เพื่อให้ run ถัดไปแก้ไข repo เดิมแทนการสร้างชื่อซ้ำ.
+- Run #9 artifacts: ModifiedProject id 16768082437, ModifiedProject-apk id 16768282466, JADX-Java-Source id 16768247495, AnalysisReport id 16768242281; หมดอายุ 2026-12-28.
+- Native ELF inventory คือ metadata/symbols/strings ไม่ใช่ C/C++ source; Ghidra pseudocode ยังต้องยืนยันว่ามี functions-and-pseudocode.c และ function-index.tsv ก่อนรายงานว่ากู้ได้.
+- Source code classification ต้องแยก recovered / reconstructed / unknown; JADX Java และ Ghidra pseudocode เป็น reconstructed output ไม่ใช่ original source.
 
 ## ข้อเสนอ (ยังไม่ได้ทำ รอเจ้าของ repo สั่ง)
 1. `scripts/rea_android_batch.mjs`: เก็บใน `rea-tools.json` แค่ชื่อ tool ตอนนี้ไฟล์ใหญ่นี้ถูกคัดลอกเข้า ModifiedProject ด้วย
