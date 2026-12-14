@@ -7,6 +7,8 @@
 - `rea-main/` เป็น REA source ที่ vendored อยู่ใน repo นี้ (MIT); Android static providers ใช้ JADX headless + caller-supplied Apktool launcher
 - เพิ่ม `apkanalyzer analyze-single` สำหรับ APK เดียว: DEX inventory, JNI/native, menu candidates, keep lists และ error evidence
 - เพิ่ม `.github/workflows/analyze-single.yml`: REA package/class/resource evidence, full Apktool decode, optional JADX Java source, trainer-menu template, Build/Sign/Verify และ artifact export
+- `scripts/rea_android_batch.mjs` เรียก REA ผ่าน MCP server เดียว เก็บ tool catalog + capability/provider status และ reuse retained JADX session ระหว่าง package inspection/class inventory; จำกัด child environment ไม่ส่ง GH token เข้า REA
+- REA build/prerequisite/provider errors ถูกบันทึกแยกและไม่ขวาง APKde's own decode/build pipeline
 - Private repo อัตโนมัติต้องตั้ง Actions secret `EXPORT_GITHUB_TOKEN` ที่สร้าง private repo และ push contents ได้; หากไม่มี secret จะได้ ZIP artifact แทน
 - **ยังไม่ผ่าน runtime verification**: Actions `Tests` ล่าสุดทั้งบน feature branch และ `main` รายงาน failure แต่ connector อ่าน job logs ไม่ได้ (404); ต้องตรวจ log/runner และทดสอบกับ APK ที่ได้รับอนุญาตก่อน merge
 - REA ADB/device, Frida/runtime instrumentation และ interactive Ghidra/Hopper/IDA ไม่ถูกรันใน cloud workflow เพราะต้องมี device/session/provider และมีขอบเขต execution/mutation แยกต่างหาก
