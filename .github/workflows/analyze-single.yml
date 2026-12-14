@@ -415,7 +415,11 @@ jobs:
           [ -f logs/build-status.json ] && cp logs/build-status.json analysis/ || true
           [ -f logs/build-error.txt ] && cp logs/build-error.txt analysis/ || true
           [ -d analysis ] && (cd analysis && zip -qr9 "$GITHUB_WORKSPACE/$OUT/AnalysisReport.zip" .)
-          if [ -d ModifiedProject ]; then (cd ModifiedProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/ModifiedProject.zip" .); fi
+          if [ -d ModifiedProject ]; then
+            python3 scripts/package_clean_source.py --project ModifiedProject --out CleanSourceProject
+            (cd CleanSourceProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/CleanSourceProject.zip" .)
+            (cd ModifiedProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/ModifiedProject.zip" .)
+          fi
           if [ -d jadx-source/sources ]; then (cd jadx-source && zip -qr9 "$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip" sources); fi
           {
             echo "## Analyze Single APK (REA)"
@@ -426,7 +430,7 @@ jobs:
             for f in logs/*.exit; do [ -f "$f" ] && echo "- Pipeline/$(basename "$f"): $(cat "$f")"; done
             echo
             echo "### Outputs"
-            for f in AnalysisReport.zip ModifiedProject.zip JADX-Java-Source.zip ModifiedProject.apk ModifiedProject.xapk; do
+            for f in AnalysisReport.zip ModifiedProject.zip CleanSourceProject.zip JADX-Java-Source.zip ModifiedProject.apk ModifiedProject.xapk; do
               [ -f "$OUT/$f" ] && echo "- $f ($(du -h "$OUT/$f" | cut -f1))" || echo "- $f: not produced"
             done
           } >> "$GITHUB_STEP_SUMMARY"
@@ -437,7 +441,7 @@ jobs:
           GH_TOKEN: ${{ secrets.EXPORT_GITHUB_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::EXPORT_GITHUB_TOKEN is not configured; ModifiedProject.zip is available as an artifact but no repository was created."
+            echo "::warning::EXPORT_GITHUB_TOKEN is not configured; CleanSourceProject.zip is available as an artifact but no repository was created."
             echo "- Private repository export skipped: configure EXPORT_GITHUB_TOKEN (repository creation + contents write permission)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -445,13 +449,13 @@ jobs:
           name="$REQUESTED_REPO_NAME"
           [ -n "$name" ] || name="Project-${slug:-APK}-${GITHUB_RUN_ID}"
           case "$name" in ''|*[!A-Za-z0-9._-]*) echo "::error::Invalid destination repository name"; exit 1;; esac
-          git -C ModifiedProject config user.name "github-actions[bot]"
-          git -C ModifiedProject config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C ModifiedProject init -b main
-          git -C ModifiedProject add .
-          git -C ModifiedProject commit -m "Export analyzed Android project"
-          gh repo create "$GITHUB_REPOSITORY_OWNER/$name" --private --source ModifiedProject --remote origin --push
-          echo "- Published private repository: https://github.com/$GITHUB_REPOSITORY_OWNER/$name" >> "$GITHUB_STEP_SUMMARY"
+          git -C CleanSourceProject config user.name "github-actions[bot]"
+          git -C CleanSourceProject config user.email "41898282+users.noreply.github.com"
+          git -C CleanSourceProject init -b main
+          git -C CleanSourceProject add .
+          git -C CleanSourceProject commit -m "Export clean reconstructed Android source workspace"
+          gh repo create "$GITHUB_REPOSITORY_OWNER/$name" --private --source CleanSourceProject --remote origin --push
+          echo "- Published private clean-source repository: https://github.com/$GITHUB_REPOSITORY_OWNER/$name" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload AnalysisReport
         if: always() && hashFiles('repo/release/output/AnalysisReport.zip') != ''
@@ -468,6 +472,15 @@ jobs:
         with:
           name: ModifiedProject
           path: repo/release/output/ModifiedProject.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload Clean Source Project
+        if: always() && hashFiles("repo/release/output/CleanSourceProject.zip") != ""
+        uses: actions/upload-artifact@v4
+        with:
+          name: CleanSourceProject
+          path: repo/release/output/CleanSourceProject.zip
           retention-days: 14
           compression-level: 0
 
