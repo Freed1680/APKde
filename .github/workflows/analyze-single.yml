@@ -300,6 +300,15 @@ jobs:
           run in this hosted workflow because they require an explicitly supplied device/session/provider.
           EOF
 
+      - name: Native ELF symbols, imports and strings for every ABI
+        if: env.PROJECT_OK == 'true'
+        run: |
+          set -e
+          project_dir=$(find ModifiedProject/work -mindepth 1 -maxdepth 1 -type d -print -quit)
+          python3 scripts/native_elf_analysis.py --project "$project_dir" --out analysis/native
+          mkdir -p ModifiedProject/analysis/native
+          cp -a analysis/native/. ModifiedProject/analysis/native/
+
       - name: Build test APK
         if: env.PROJECT_OK == 'true'
         run: |
