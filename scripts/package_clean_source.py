@@ -1,9 +1,107 @@
 #!/usr/bin/env python3
-"""Create a source-focused, buildable workspace from a full Apktool project."""
+"""Create a buildable, source-focused workspace from a full Apktool project."""
 import argparse
+import csv
 import json
+import re
 import shutil
 from pathlib import Path
+
+
+def copy_native_reconstruction(project: Path, output: Path):
+    source = project / "analysis" / "ghidra"
+    destination = output / "native-reconstruction"
+    copied_c = 0
+    copied_indexes = 0
+    symbol_only = []
+    summaries = []
+
+    if source.is_dir():
+        for index in sorted(source.rglob("function-index.tsv")):
+            relative = index.relative_to(source)
+            target_index = destination / relative
+            target_index.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(index, target_index)
+            copied_indexes += 1
+
+            rows = []
+            with index.open(encoding="utf-8", errors="replace", newline="") as stream:
+                rows = list(csv.DictReader(stream, delimiter="\t"))
+            has_file_backed_code = any(
+                int(row.get("body_bytes") or 0) > 1 for row in rows
+            )
+            pseudocode = index.with_name("functions-and-pseudocode.c")
+            if pseudocode.is_file() and has_file_backed_code:
+                shutil.copy2(pseudocode, target_index.with_name(pseudocode.name))
+                copied_c += 1
+            elif pseudocode.is_file():
+                symbol_only.append(index.parent.name)
+
+        log_dir = source / "logs"
+        if log_dir.is_dir():
+            pattern = re.compile(
+                r"GHIDRA_EXPORT program=(\S+) functions_seen=(\d+) "
+                r"decompiled=(\d+) failed=(\d+) pseudocode_bytes=(\d+)"
+            )
+            for log in sorted(log_dir.glob("*.log")):
+                content = log.read_text(encoding="utf-8", errors="replace")
+                for line in content.splitlines():
+                    match = pattern.search(line)
+                    if match:
+                        summaries.append({
+                            "program": match.group(1),
+                            "functions_seen": int(match.group(2)),
+                            "decompiled": int(match.group(3)),
+                            "failed": int(match.group(4)),
+                            "pseudocode_bytes": int(match.group(5)),
+                        })
+
+    if copied_indexes == 0:
+        shutil.rmtree(destination, ignore_errors=True)
+        return 0, 0, [], []
+
+    native_report = project / "analysis" / "native" / "NATIVE-ELF-ANALYSIS.md"
+    if native_report.is_file():
+        shutil.copy2(native_report, destination / native_report.name)
+
+    lines = [
+        "# Native reconstruction (Ghidra pseudocode)",
+        "",
+        "Files in this folder are static pseudocode reconstructed from ELF binaries. "
+        "They are not the original C/C++ source and may contain incomplete or incorrect decompilation.",
+        "",
+        "The APK contains two engine payloads, e161.bin and e173.bin, which are ELF files. "
+        "Their Build IDs match libg161.so and libgtav.so respectively. Those two .so files "
+        "have no file-backed executable segment; their symbol indexes are retained, but their "
+        "all-stub pseudocode is omitted. The matching engine .bin payloads are the code-bearing files.",
+        "",
+        "The exporter is capped at 1,200 functions and 20 MiB per binary. Function indexes and "
+        "the complete raw Ghidra logs remain in the separate AnalysisReport artifact. "
+        "Review decompilation warnings before reusing any function.",
+        "",
+        "## Export summary",
+        "",
+        "| ELF | Seen | Decompiled | Failed | Pseudocode bytes |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for item in sorted(summaries, key=lambda x: x["program"]):
+        lines.append(
+            f"| {item['program']} | {item['functions_seen']} | {item['decompiled']} | "
+            f"{item['failed']} | {item['pseudocode_bytes']:,} |"
+        )
+    if symbol_only:
+        lines.extend([
+            "",
+            "## Symbol-index only",
+            "",
+            "No pseudocode file is included for these binaries because every indexed function "
+            "has a one-byte body and the generated C file consists entirely of halt_baddata() stubs:",
+            "",
+        ])
+        lines.extend(f"- {name}" for name in sorted(symbol_only))
+    (destination / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return copied_c, copied_indexes, symbol_only, summaries
+
 
 def package(project: Path, output: Path):
     project, output = project.resolve(), output.resolve()
@@ -13,14 +111,16 @@ def package(project: Path, output: Path):
         shutil.rmtree(output)
     shutil.copytree(project, output)
 
-    # Keep only source navigation and recovery limitations in this package.
+    native_c, native_indexes, symbol_only, native_summaries = copy_native_reconstruction(project, output)
+
+    # Keep only source navigation and explicit recovery limitations in analysis/.
     analysis = output / "analysis"
     if analysis.exists():
         for child in list(analysis.iterdir()):
             if child.name not in {"source-index", "REA-LIMITATIONS.md"}:
                 shutil.rmtree(child) if child.is_dir() else child.unlink()
 
-    # JADX's copied manifest/resources/assets/libs duplicate the Apktool tree.
+    # JADX's copied manifest/resources/assets/libs duplicate the authoritative Apktool tree.
     java_root, java_count = output / "java-source", 0
     if java_root.exists():
         for path in sorted(java_root.rglob("*"), reverse=True):
@@ -37,11 +137,15 @@ def package(project: Path, output: Path):
         content = readme.read_text(encoding="utf-8", errors="replace")
         content = content.replace(
             "โปรเจกต์นี้สร้างอัตโนมัติจากการ **Full Decompile** ของ APK ฐาน (`launcher`) ด้วย Apktool — แก้ไขแล้ว Build ต่อได้เลย",
-            "โปรเจกต์นี้เป็น **reconstructed source workspace** จาก APK: ใช้ Full Apktool decode เป็นฐานที่แก้ไขและ Build ต่อได้ พร้อม Java ที่ JADX สร้างเพื่ออ่านประกอบ ไม่ใช่ source ต้นฉบับ"
+            "โปรเจกต์นี้เป็น **reconstructed source workspace** จาก APK: ใช้ Full Apktool decode เป็นฐานที่แก้ไขและ Build ต่อได้ พร้อม Java/JNI/native pseudocode ที่สร้างกลับเพื่ออ่านประกอบ ไม่ใช่ source ต้นฉบับ"
         )
         content = content.replace(
-            "| `analysis/` | ดัชนี Java source และข้อจำกัดการกู้คืนเท่านั้น; รายงานดิบอยู่ใน artifact แยก",
-            "| `analysis/` | ดัชนี Java source และข้อจำกัดการกู้คืนเท่านั้น; รายงานดิบอยู่ใน artifact แยก"
+            "| `analysis/` | รายงานวิเคราะห์ทั้งหมด (`summary.md` อ่านก่อน) |",
+            "| `analysis/` | ดัชนี Java source และข้อจำกัดการกู้คืนเท่านั้น; รายงานดิบอยู่ใน AnalysisReport แยก |"
+        )
+        content = content.replace(
+            "| `keep/` | Keep list",
+            "| `java-source/` | Java ที่ JADX สร้างกลับจาก DEX เพื่ออ่านประกอบ ไม่ใช่ original source |\n| `native-reconstruction/` | Ghidra pseudocode + function indexes ที่สร้างกลับจาก ELF; ไม่ใช่ C/C++ ต้นฉบับ |\n| `keep/` | Keep list"
         )
         readme.write_text(content, encoding="utf-8")
 
@@ -50,13 +154,20 @@ def package(project: Path, output: Path):
         "apktool_project": "work/",
         "jadx_java_files": java_count,
         "jadx_resource_duplicates_removed": True,
+        "native_pseudocode_files": native_c,
+        "native_function_indexes": native_indexes,
+        "native_symbol_only_indexes": symbol_only,
+        "native_export_summaries": native_summaries,
         "raw_analysis_reports": "separate AnalysisReport artifact",
-        "source_authenticity": "Smali is decoded from DEX; Java is reconstructed by JADX; native source is not recovered unless separately present."
+        "source_authenticity": "Smali is decoded from DEX; Java is reconstructed by JADX; native pseudocode is reconstructed by Ghidra. None is claimed as original source."
     }
-    (output / "CLEAN-SOURCE-MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (output / "CLEAN-SOURCE-MANIFEST.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
     if not list((output / "work").glob("*/apktool.yml")):
         raise SystemExit("Clean source validation failed: no apktool.yml under work/")
     return manifest
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
