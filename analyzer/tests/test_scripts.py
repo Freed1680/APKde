@@ -261,11 +261,11 @@ class WorkflowFileTests(unittest.TestCase):
         for must in (
             "workflow_dispatch:", "name: Analyze Single APK (REA)", "input/analyze/$APK_FILE",
             "python3 -m apkanalyzer analyze-single", "node scripts/rea_android_batch.mjs",
-            "REA_BUILD_OK", "REA_CONFIG_OK", "ModifiedProject.zip", "AnalysisReport.zip",
-            "secrets.EXPORT_GITHUB_TOKEN", "gh repo create", "actions/upload-artifact@v4",
+            "REA_BUILD_OK", "REA_CONFIG_OK", "ModifiedProject.zip", "CleanSourceProject.zip", "AnalysisReport.zip",
+            "scripts/package_clean_source.py", "secrets.EXPORT_GITHUB_TOKEN", "gh repo create", "actions/upload-artifact@v4",
             "if: always()", "Enforce build result after preserving diagnostics",
             "with_ghidra:", "Ghidra_12.2_build", "sha256sum -c -", "ExportNativeReport.java",
-            '"$RUNNER_TEMP/ghidra-projects"', "cp -a jadx-source/sources/.",
+            '"$ghidra_project_root"', 'ghidra_project_root="$GITHUB_WORKSPACE/.ghidra-projects"', "cp -a jadx-source/sources/.",
             "zip -qr9 \"$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip\" sources",
             "Resources, assets, manifest and native libraries are kept there once",
         ):
