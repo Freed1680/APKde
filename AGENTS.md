@@ -1,6 +1,6 @@
 # AGENTS.md — อ่านก่อนเริ่มงาน
 
-ตรวจเมื่อ 2026-12-14 ที่ head `c285bed` (สถานะ source reconstruction และ clean packaging อัปเดตหลัง Run #9; Run #14 ยังอ้างอิง commit เก่ากว่า)
+ตรวจเมื่อ 2026-12-14 ที่ head `47d8f23` (สถานะ source reconstruction และ clean packaging อัปเดตหลัง Run #9; Run #14 ยังอ้างอิง commit เก่ากว่า)
 
 ## ประหยัดเวลาและโควตา
 - `rea-main/` มี 4262 จาก 4356 ไฟล์ แต่ workflow Analyze Single ลบทิ้งแล้ว clone tag `rea-agents-6.9.0` ใหม่ทุกครั้ง การแก้ไฟล์ในนั้นจึงไม่มีผลกับผลรัน (`package-lock.json` ยังใช้เป็น cache key)
