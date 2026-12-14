@@ -1,6 +1,6 @@
 # AGENTS.md — อ่านก่อนเริ่มงาน
 
-ตรวจเมื่อ 2026-12-14 ที่ head `f1ac772` (สถานะ source reconstruction, artifact privacy และ Ghidra timeout budget)
+ตรวจเมื่อ 2026-12-14 ที่ head `9cfb35c` (สถานะ source reconstruction, artifact privacy และ Ghidra timeout budget)
 
 ## ประหยัดเวลาและโควตา
 - `rea-main/` มี 4262 จาก 4356 ไฟล์ แต่ workflow Analyze Single ลบทิ้งแล้ว clone tag `rea-agents-6.9.0` ใหม่ทุกครั้ง การแก้ไฟล์ในนั้นจึงไม่มีผลกับผลรัน (`package-lock.json` ยังใช้เป็น cache key)
