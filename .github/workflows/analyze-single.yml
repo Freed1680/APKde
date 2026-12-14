@@ -1,0 +1,434 @@
+name: Analyze Single APK (REA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_file:
+        description: 'APK or split bundle filename in input/analyze/ or attached to a Release'
+        required: true
+        default: 'base.apk'
+      release_tag:
+        description: 'Release tag containing apk_file (empty = use input/analyze/)'
+        required: false
+        default: ''
+      native_lib:
+        description: 'Native library basename to inspect for JNI bindings'
+        required: false
+        default: 'hela.so'
+      custom_keep:
+        description: 'Extra classes/packages to keep, comma separated'
+        required: false
+        default: ''
+      dep_depth:
+        description: 'Keep-list dependency depth (0-4)'
+        required: false
+        default: '2'
+      with_jadx:
+        description: 'Generate readable Java source with JADX CLI (recommended)'
+        type: boolean
+        default: true
+      publish_repo:
+        description: 'Publish the completed project to a new private GitHub repository (requires EXPORT_GITHUB_TOKEN secret)'
+        type: boolean
+        default: true
+      repo_name:
+        description: 'Optional destination repository name (blank = auto-generated)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  APKTOOL_VERSION: '3.0.2'
+  SIGNER_VERSION: '1.3.0'
+  JADX_CLI_VERSION: '1.5.4'
+  JADX_MCP_VERSION: '0.7.1'
+  JADX_MCP_SHA256: '6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75'
+  JAVA_TOOL_OPTIONS: '-Xmx5g'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK_FILE: ${{ inputs.apk_file }}
+      TAG: ${{ inputs.release_tag }}
+      LIB: ${{ inputs.native_lib }}
+      CUSTOM_KEEP: ${{ inputs.custom_keep }}
+      DEP_DEPTH: ${{ inputs.dep_depth }}
+      WITH_JADX: ${{ inputs.with_jadx }}
+      PUBLISH_REPO: ${{ inputs.publish_repo }}
+      REQUESTED_REPO_NAME: ${{ inputs.repo_name }}
+      PYTHONPATH: analyzer
+      OUT: repo/release/output
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: rea-main/.nvmrc
+          cache: npm
+          cache-dependency-path: rea-main/package-lock.json
+
+      - name: Validate inputs
+        run: |
+          case "$APK_FILE" in ''|*/*|*\\*|*..*|*[!A-Za-z0-9._+-]*) echo "::error::Invalid APK filename"; exit 1;; esac
+          case "$LIB" in ''|*/*|*\\*|*..*|*[!A-Za-z0-9._+-]*) echo "::error::Invalid native library name"; exit 1;; esac
+          case "$DEP_DEPTH" in [0-4]) ;; *) echo "::error::dep_depth must be 0-4"; exit 1;; esac
+          case "$TAG" in *[!A-Za-z0-9._-]*) echo "::error::Invalid release tag"; exit 1;; esac
+          mkdir -p "$OUT" logs inputs tools analysis/rea
+
+      - name: Download pinned analysis tools
+        run: |
+          curl -fsSL -o tools/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          curl -fsSL -o tools/jadx-headless-mcp.jar "https://github.com/1013503897/jadx-headless-mcp/releases/download/v${JADX_MCP_VERSION}/jadx-headless-mcp-${JADX_MCP_VERSION}-all.jar"
+          echo "${JADX_MCP_SHA256}  tools/jadx-headless-mcp.jar" | sha256sum -c -
+          if [ "$WITH_JADX" = true ]; then
+            gh release download "v${JADX_CLI_VERSION}" --repo skylot/jadx --pattern 'jadx-[0-9]*.zip' --dir tools
+            unzip -q tools/jadx-*.zip -d tools/jadx
+            chmod +x tools/jadx/bin/jadx
+          fi
+          for f in tools/apktool.jar tools/uber-apk-signer.jar tools/jadx-headless-mcp.jar; do
+            [ -s "$f" ] || { echo "::error::$f missing"; exit 1; }
+          done
+
+      - name: Get source APK
+        run: |
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK_FILE" --dir inputs --clobber
+          else
+            [ -s "input/analyze/$APK_FILE" ] || { echo "::error::input/analyze/$APK_FILE not found; upload it or set release_tag"; exit 1; }
+            cp "input/analyze/$APK_FILE" inputs/
+          fi
+          [ -s "inputs/$APK_FILE" ] || { echo "::error::Input APK is missing or empty"; exit 1; }
+          sha256sum "inputs/$APK_FILE" | tee logs/source.sha256
+          stat -c '%n %s bytes' "inputs/$APK_FILE" | tee logs/source.size
+
+      - name: Prepare APK or split bundle
+        run: |
+          python3 scripts/prepare_bundle.py "inputs/$APK_FILE" --out-dir prepared --stem base > logs/bundle.json
+          cat logs/bundle.json
+          kind=$(python3 -c 'import json; print(json.load(open("logs/bundle.json"))["kind"])')
+          if [ "$kind" = bundle ]; then
+            echo "BASE_APK=prepared/base.base.apk" >> "$GITHUB_ENV"
+            echo "ANALYSIS_APK=prepared/base.merged.apk" >> "$GITHUB_ENV"
+            echo "BASE_BUNDLE=logs/bundle.json" >> "$GITHUB_ENV"
+          else
+            echo "BASE_APK=inputs/$APK_FILE" >> "$GITHUB_ENV"
+            echo "ANALYSIS_APK=inputs/$APK_FILE" >> "$GITHUB_ENV"
+            echo "BASE_BUNDLE=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Validate package structure
+        run: |
+          python3 -m apkanalyzer validate "$ANALYSIS_APK" > logs/validate.json
+          cat logs/validate.json
+      - name: Validate new analyzer entrypoints
+        run: |
+          python3 -m py_compile analyzer/apkanalyzer/single.py analyzer/apkanalyzer/cli.py
+          node --check scripts/rea_android_batch.mjs
+
+
+      - name: Install and compile REA (vendored source, pinned lockfile)
+        working-directory: rea-main
+        env:
+          HUSKY: '0'
+        run: |
+          set +e
+          npm install --global npm@11.16.0 > ../logs/rea-npm-pin.log 2>&1
+          code=$?
+          if [ "$code" -eq 0 ] && [ "$(npm --version)" = '11.16.0' ]; then
+            npm ci > ../logs/rea-npm-ci.log 2>&1
+            code=$?
+          else
+            code=1
+          fi
+          if [ "$code" -eq 0 ]; then
+            npm run build:cached > ../logs/rea-build.log 2>&1
+            code=$?
+          fi
+          echo "$code" > ../analysis/rea/rea-build.exit
+          if [ "$code" -eq 0 ]; then
+            echo "REA_BUILD_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "REA_BUILD_OK=false" >> "$GITHUB_ENV"
+            echo "::warning::REA could not be built; APKde's Apktool/DEX analysis continues. See logs/rea-*.log"
+          fi
+          exit 0
+
+      - name: Configure REA's caller-supplied Apktool launcher
+        if: env.REA_BUILD_OK == 'true'
+        run: |
+          set +e
+          chmod +x scripts/rea-apktool.sh
+          echo "APKTOOL_JAR=$GITHUB_WORKSPACE/tools/apktool.jar" >> "$GITHUB_ENV"
+          echo "REA_APKTOOL_COMMAND=$GITHUB_WORKSPACE/scripts/rea-apktool.sh" >> "$GITHUB_ENV"
+          echo "REA_JADX_MCP_JAR=$GITHUB_WORKSPACE/tools/jadx-headless-mcp.jar" >> "$GITHUB_ENV"
+          java --list-modules | grep -q '^jdk.compiler@'
+          code=$?
+          echo "$code" > analysis/rea/rea-prerequisites.exit
+          if [ "$code" -eq 0 ]; then
+            echo "REA_CONFIG_OK=true" >> "$GITHUB_ENV"
+          else
+            echo "REA_CONFIG_OK=false" >> "$GITHUB_ENV"
+            echo "::warning::REA Android providers need a full JDK with jdk.compiler; APKde analysis continues"
+          fi
+          java -version
+          exit 0
+
+      - name: REA Android static evidence (one persistent MCP session)
+        if: env.REA_BUILD_OK == 'true' && env.REA_CONFIG_OK == 'true'
+        run: |
+          set +e
+          node scripts/rea_android_batch.mjs analysis/rea "$BASE_APK" > logs/rea-batch.stdout.log 2> logs/rea-batch.stderr.log
+          code=$?
+          echo "$code" > analysis/rea/rea-batch.exit
+          if [ "$code" -ne 0 ]; then echo "::warning::One or more REA MCP operations failed; inspect analysis/rea/*.json and logs/rea-batch*.log"; fi
+          exit 0
+
+      - name: APKde single-input DEX, JNI and menu analysis
+        run: |
+          args=()
+          for f in input/analyze/custom-keep.txt input/analyze/keep-classes.txt input/analyze/keep-packages.txt; do
+            [ -f "$f" ] && args+=(--custom-keep-file "$f")
+          done
+          timeout 90m python3 -m apkanalyzer analyze-single --base "$ANALYSIS_APK" --out analysis --lib "$LIB" \
+            --custom-keep "$CUSTOM_KEEP" --dep-depth "$DEP_DEPTH" "${args[@]}"
+
+      - name: Full Apktool decode for editable project
+        run: |
+          set +e
+          timeout 60m java -jar tools/apktool.jar d "$BASE_APK" -o work_full/base -f > logs/apktool-base.log 2>&1
+          code=$?
+          echo "$code" > logs/apktool-base.exit
+          echo "BASE_DECODE=$code" >> "$GITHUB_ENV"
+          if [ "$code" -ne 0 ] || [ ! -f work_full/base/apktool.yml ]; then
+            echo "::error::Full Apktool decode failed; analysis artifacts will still be uploaded"
+            echo "PROJECT_OK=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "PROJECT_OK=true" >> "$GITHUB_ENV"
+          tail -n 20 logs/apktool-base.log
+          exit 0
+
+      - name: JADX readable Java source (separate from buildable Apktool project)
+        if: env.WITH_JADX == 'true'
+        run: |
+          set +e
+          timeout 60m tools/jadx/bin/jadx --deobf -d jadx-source "$ANALYSIS_APK" > logs/jadx-source.log 2>&1
+          code=$?
+          echo "$code" > logs/jadx-source.exit
+          echo "JADX_EXIT=$code" >> "$GITHUB_ENV"
+          if [ "$code" -ne 0 ]; then echo "::warning::JADX source export incomplete; inspect logs/jadx-source.log"; fi
+          exit 0
+
+      - name: Assemble independent development project
+        if: env.PROJECT_OK == 'true'
+        run: |
+          name=$(printf '%s' "${APK_FILE%.*}" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-70)
+          bundle_args=()
+          if [ -n "$BASE_BUNDLE" ]; then bundle_args+=(--bundle-json "$BASE_BUNDLE"); fi
+          python3 scripts/assemble_project.py --decoded work_full/base --name "$name" --analysis analysis \
+            --out ModifiedProject --source-apk "$BASE_APK" --apktool-version "$APKTOOL_VERSION" "${bundle_args[@]}"
+          mkdir -p ModifiedProject/analysis/rea ModifiedProject/source-metadata
+          cp -a analysis/rea/. ModifiedProject/analysis/rea/ 2>/dev/null || true
+          mkdir -p ModifiedProject/analysis/apkanalyzer
+          for f in analysis/*.json analysis/*.md analysis/*.txt; do [ -f "$f" ] && cp "$f" ModifiedProject/analysis/apkanalyzer/; done
+          if [ -d jadx-source ]; then
+            mkdir -p ModifiedProject/java-source
+            cp -a jadx-source/. ModifiedProject/java-source/
+          fi
+          python3 - "inputs/$APK_FILE" "$BASE_APK" "$ANALYSIS_APK" "$APKTOOL_VERSION" "$JADX_CLI_VERSION" "$JADX_MCP_VERSION" <<'PY'
+          import hashlib, json, os, sys
+          source_path, base_path, analysis_path, apktool, jadx_cli, jadx_mcp = sys.argv[1:]
+          with open("rea-main/package.json", encoding="utf-8") as handle:
+              rea_version = json.load(handle)["version"]
+          def digest(path):
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          record = {
+              "input_name": os.path.basename(source_path),
+              "input_sha256": digest(source_path),
+              "input_bytes": os.path.getsize(source_path),
+              "decoded_base_apk": os.path.basename(base_path),
+              "base_apk_sha256": digest(base_path),
+              "base_apk_bytes": os.path.getsize(base_path),
+              "analysis_apk": os.path.basename(analysis_path),
+              "analysis_apk_sha256": digest(analysis_path),
+              "analysis_apk_bytes": os.path.getsize(analysis_path),
+              "toolchain": {"apktool": apktool, "jadx_cli": jadx_cli if os.environ.get("WITH_JADX") == "true" else None,
+                             "jadx_headless_mcp": jadx_mcp, "rea": rea_version},
+              "source_reconstruction_note": "Apktool output is the editable project; JADX Java is a derived reading aid, not a byte-identical recovery of original source.",
+          }
+          with open("ModifiedProject/source-metadata/source.json", "w", encoding="utf-8") as handle:
+              json.dump(record, handle, indent=2)
+          PY
+          cat > ModifiedProject/analysis/REA-LIMITATIONS.md <<'EOF'
+          # REA analysis scope
+          REA's static Android JADX and Apktool providers were used where their prerequisites succeeded.
+          Capability/provider inventories, build status and provider exit codes are retained in analysis/rea/.
+          Static analysis does not execute the APK, verify its signing identity, prove runtime behavior,
+          or recover original source exactly. For split bundles, REA JADX/Apktool inspect the original
+          base APK; APKde's native-library inventory and optional JADX CLI source use the prepared merged
+          analysis view. The editable project is decoded from the original base APK, not reconstructed from every split.
+          Device/ADB operations, runtime instrumentation and interactive native disassemblers are not
+          run in this hosted workflow because they require an explicitly supplied device/session/provider.
+          EOF
+
+      - name: Build test APK
+        if: env.PROJECT_OK == 'true'
+        run: |
+          set +e
+          mkdir -p build
+          for fw in ModifiedProject/frameworks/*.apk; do [ -f "$fw" ] && java -jar tools/apktool.jar if "$fw"; done
+          project_dir=$(find ModifiedProject/work -mindepth 1 -maxdepth 1 -type d -print -quit)
+          [ -n "$project_dir" ] || { echo "::error::Decoded project directory missing"; echo "BUILD_EXIT=1" >> "$GITHUB_ENV"; exit 0; }
+          timeout 60m java -jar tools/apktool.jar b "$project_dir" -o build/ModifiedProject.apk > logs/build.log 2>&1
+          code=$?
+          python3 scripts/build_report.py --log logs/build.log --exit-code "$code" --out logs --apk build/ModifiedProject.apk
+          echo "BUILD_EXIT=$code" >> "$GITHUB_ENV"
+          exit 0
+
+      - name: Sign and verify rebuilt APK
+        if: env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0' && env.BASE_BUNDLE == ''
+        run: |
+          set +e
+          java -jar tools/uber-apk-signer.jar -a build -o output --allowResign > logs/sign.log 2>&1
+          apk=$(find output -maxdepth 1 -type f -name '*.apk' -print -quit)
+          ok=false
+          if [ -n "$apk" ]; then
+            java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk" >> logs/sign.log 2>&1 &&
+              python3 scripts/verify_apk.py "$apk" --json logs/verify.json > /dev/null && ok=true
+          fi
+          if [ "$ok" = true ]; then cp "$apk" "$OUT/ModifiedProject.apk"; echo "APK_OK=true" >> "$GITHUB_ENV"; echo "0" > logs/sign.exit; else echo "APK_OK=false" >> "$GITHUB_ENV"; echo "1" > logs/sign.exit; fi
+          exit 0
+
+      - name: Sign and package split bundle
+        if: env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0' && env.BASE_BUNDLE != ''
+        run: |
+          set +e
+          ok=false
+          python3 scripts/pack_bundle.py stage --bundle-json prepared/base.bundle.json --splits-dir prepared/base.splits \
+            --built-base build/ModifiedProject.apk --out build_set > logs/pack.log 2>&1 &&
+            java -jar tools/uber-apk-signer.jar -a build_set -o output_set --allowResign > logs/sign.log 2>&1 &&
+            java -jar tools/uber-apk-signer.jar --onlyVerify -a output_set >> logs/sign.log 2>&1 &&
+            python3 scripts/pack_bundle.py pack --bundle-json prepared/base.bundle.json --original "inputs/$APK_FILE" \
+              --signed-dir output_set --out "$OUT/ModifiedProject.xapk" >> logs/pack.log 2>&1 && ok=true
+          if [ "$ok" = true ]; then echo "APK_OK=true" >> "$GITHUB_ENV"; echo "0" > logs/pack.exit; else rm -f "$OUT/ModifiedProject.xapk"; echo "APK_OK=false" >> "$GITHUB_ENV"; echo "1" > logs/pack.exit; fi
+          exit 0
+
+      - name: Package reports and project
+        if: always()
+        run: |
+          mkdir -p "$OUT" analysis/logs
+          [ -d logs ] && cp -a logs/. analysis/logs/ || true
+          [ -f logs/build-status.json ] && cp logs/build-status.json analysis/ || true
+          [ -f logs/build-error.txt ] && cp logs/build-error.txt analysis/ || true
+          [ -d analysis ] && (cd analysis && zip -qr9 "$GITHUB_WORKSPACE/$OUT/AnalysisReport.zip" .)
+          if [ -d ModifiedProject ]; then (cd ModifiedProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/ModifiedProject.zip" .); fi
+          if [ -d jadx-source ]; then (cd jadx-source && zip -qr9 "$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip" .); fi
+          {
+            echo "## Analyze Single APK (REA)"
+            [ -f analysis/summary.md ] && cat analysis/summary.md
+            echo
+            echo "### REA provider status"
+            for f in analysis/rea/*.exit; do [ -f "$f" ] && echo "- REA/$(basename "$f"): $(cat "$f")"; done
+            for f in logs/*.exit; do [ -f "$f" ] && echo "- Pipeline/$(basename "$f"): $(cat "$f")"; done
+            echo
+            echo "### Outputs"
+            for f in AnalysisReport.zip ModifiedProject.zip JADX-Java-Source.zip ModifiedProject.apk ModifiedProject.xapk; do
+              [ -f "$OUT/$f" ] && echo "- $f ($(du -h "$OUT/$f" | cut -f1))" || echo "- $f: not produced"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish independent private repository
+        if: always() && env.PUBLISH_REPO == 'true' && env.PROJECT_OK == 'true' && env.BUILD_EXIT == '0'
+        env:
+          GH_TOKEN: ${{ secrets.EXPORT_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::EXPORT_GITHUB_TOKEN is not configured; ModifiedProject.zip is available as an artifact but no repository was created."
+            echo "- Private repository export skipped: configure EXPORT_GITHUB_TOKEN (repository creation + contents write permission)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          slug=$(printf '%s' "${APK_FILE%.*}" | tr -c 'A-Za-z0-9._-' '-' | sed 's/^-*//;s/-*$//' | cut -c1-35)
+          name="$REQUESTED_REPO_NAME"
+          [ -n "$name" ] || name="Project-${slug:-APK}-${GITHUB_RUN_ID}"
+          case "$name" in ''|*[!A-Za-z0-9._-]*) echo "::error::Invalid destination repository name"; exit 1;; esac
+          git -C ModifiedProject config user.name "github-actions[bot]"
+          git -C ModifiedProject config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C ModifiedProject init -b main
+          git -C ModifiedProject add .
+          git -C ModifiedProject commit -m "Export analyzed Android project"
+          gh repo create "$GITHUB_REPOSITORY_OWNER/$name" --private --source ModifiedProject --remote origin --push
+          echo "- Published private repository: https://github.com/$GITHUB_REPOSITORY_OWNER/$name" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload AnalysisReport
+        if: always() && hashFiles('repo/release/output/AnalysisReport.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnalysisReport
+          path: repo/release/output/AnalysisReport.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload ModifiedProject
+        if: always() && hashFiles('repo/release/output/ModifiedProject.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedProject
+          path: repo/release/output/ModifiedProject.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload JADX Java source
+        if: always() && hashFiles('repo/release/output/JADX-Java-Source.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: JADX-Java-Source
+          path: repo/release/output/JADX-Java-Source.zip
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload rebuilt APK
+        if: always() && hashFiles('repo/release/output/ModifiedProject.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedProject-apk
+          path: repo/release/output/ModifiedProject.apk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload rebuilt split bundle
+        if: always() && hashFiles('repo/release/output/ModifiedProject.xapk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModifiedProject-xapk
+          path: repo/release/output/ModifiedProject.xapk
+          retention-days: 14
+          compression-level: 0
+
+      - name: Enforce build result after preserving diagnostics
+        if: always()
+        run: |
+          if [ "$PROJECT_OK" != true ]; then echo "::error::No editable project was produced; inspect AnalysisReport"; exit 1; fi
+          if [ "$BUILD_EXIT" != 0 ]; then echo "::error::Test build failed; source project and diagnostics remain available"; exit 1; fi
+          if [ "$APK_OK" != true ]; then echo "::error::Signing/verification failed; unsigned output was not published"; exit 1; fi
