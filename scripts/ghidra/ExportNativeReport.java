@@ -32,7 +32,7 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         int failed = 0;
         long written = 0;
         final long maxBytes = 20L * 1024L * 1024L;
-        final int maxFunctions = 5000;
+        final int maxFunctions = 1500;
         try (BufferedWriter source = new BufferedWriter(new FileWriter(report, StandardCharsets.UTF_8));
              BufferedWriter listing = new BufferedWriter(new FileWriter(index, StandardCharsets.UTF_8))) {
             source.write("/* Ghidra static decompilation output for " + programName + "\n");
@@ -45,7 +45,7 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
                 String name = fn.getName().replace("\t", " ").replace("\n", " ");
                 String qualified = fn.getParentNamespace().getName(true).replace("\t", " ").replace("\n", " ");
                 int bodyAddresses = (int) fn.getBody().getNumAddresses();
-                DecompileResults result = decompiler.decompileFunction(fn, 45, monitor);
+                DecompileResults result = decompiler.decompileFunction(fn, 10, monitor);
                 boolean ok = result != null && result.decompileCompleted() && result.getDecompiledFunction() != null;
                 listing.write(fn.getEntryPoint().toString() + "\t" + name + "\t" + qualified + "\t" + bodyAddresses + "\t" + (ok ? "ok" : "failed") + "\n");
                 if (ok) {
