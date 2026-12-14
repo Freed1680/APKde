@@ -1,6 +1,6 @@
 # AGENTS.md — อ่านก่อนเริ่มงาน
 
-ตรวจเมื่อ 2026-12-14 ที่ head `808dae5` (อัปเดตหลัง workflow #8 เริ่มทำงาน)
+ตรวจเมื่อ 2026-12-14 ที่ head `a939fe8` (เอกสารอัปเดตหลัง workflow #8 เริ่มทำงาน; run #8 ยังคงอ้างอิง `808dae5`)
 
 ## ประหยัดเวลาและโควตา
 - `rea-main/` มี 4262 จาก 4356 ไฟล์ แต่ workflow Analyze Single ลบทิ้งแล้ว clone tag `rea-agents-6.9.0` ใหม่ทุกครั้ง การแก้ไฟล์ในนั้นจึงไม่มีผลกับผลรัน (`package-lock.json` ยังใช้เป็น cache key)
@@ -22,10 +22,10 @@
 - ถ้า input เป็น XAPK/APKS/APKM: workflow แกะ bundle เพื่อเลือก base และสร้าง analysis view แต่ `assemble_project.py` ระบุชัดว่า editable `work/` มี BASE APK เท่านั้น; splits ต้องตรวจจาก `bundle-info.json` และผล `ModifiedProject.xapk` แยกต่างหาก ห้ามอ้างว่าโปรเจกต์รวมทุก split แล้ว
 - เป้าหมายที่ถูกต้องคือเก็บหลักฐาน/ไฟล์ที่กู้คืนได้ครบและทำให้ Build ซ้ำได้ ไม่ใช่รับประกันกู้ source ต้นฉบับ, comments, ชื่อตัวแปร หรือ native C/C++ เดิมกลับมาได้
 
-## ส่วนของ HANDOFF.txt ที่ล้าสมัย
-- เขียนว่า Tests failure: ที่ `67bd028` Tests #83 ผ่านแล้ว
-- เขียนว่าพัฒนาบน feature branch: รวมเข้า `main` แล้ว (`e7c5799`)
-- run #7 สำเร็จและ `build_succeeded: true` แต่ยังไม่พบบันทึกว่าติดตั้งทดสอบ APK บนเครื่อง
+## สถานะที่ต้องแยกให้ออก
+- `HANDOFF.txt` อัปเดตแล้ว; ประวัติ SimCity ด้านล่างยังมีบันทึกเก่า อย่าใช้ข้อความเก่าแทนสถานะปัจจุบัน
+- Tests Run #89 (`49315242859`) ผ่านบน `main` ที่ `808dae5`; commits `d3953e2` และ `a939fe8` เป็นเอกสาร handoff เท่านั้น
+- Run #8 วิเคราะห์ APK ที่ `808dae5`; การเพิ่มเอกสารหลังเริ่ม run ไม่ได้เปลี่ยน input หรือผลของ run นั้น
 
 ## ข้อเสนอ (ยังไม่ได้ทำ รอเจ้าของ repo สั่ง)
 1. `scripts/rea_android_batch.mjs`: เก็บใน `rea-tools.json` แค่ชื่อ tool ตอนนี้ไฟล์ใหญ่นี้ถูกคัดลอกเข้า ModifiedProject ด้วย
