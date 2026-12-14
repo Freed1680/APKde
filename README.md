@@ -1,6 +1,6 @@
 # APKde — Decompile / Build / **Analyze** บน GitHub Actions (ทำงานบนมือถือได้ทั้งหมด)
 
-ระบบนี้มี 3 Workflow (แท็บ **Actions**):
+ระบบนี้มีหลาย Workflow (แท็บ **Actions**):
 
 | Workflow | ทำอะไร | สถานะ |
 |---|---|---|
