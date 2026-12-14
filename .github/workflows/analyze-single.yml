@@ -420,8 +420,8 @@ jobs:
           [ -d analysis ] && (cd analysis && zip -qr9 "$GITHUB_WORKSPACE/$OUT/AnalysisReport.zip" .)
           if [ -d ModifiedProject ]; then
             python3 scripts/package_clean_source.py --project ModifiedProject --out CleanSourceProject
-            (cd CleanSourceProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/CleanSourceProject.zip" .)
-            (cd ModifiedProject && zip -qr9 "$GITHUB_WORKSPACE/$OUT/ModifiedProject.zip" .)
+            (cd CleanSourceProject && zip -qr1 "$GITHUB_WORKSPACE/$OUT/CleanSourceProject.zip" .)
+            (cd ModifiedProject && zip -qr1 "$GITHUB_WORKSPACE/$OUT/ModifiedProject.zip" .)
           fi
           if [ -d jadx-source/sources ]; then (cd jadx-source && zip -qr9 "$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip" sources); fi
           {
