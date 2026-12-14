@@ -215,6 +215,7 @@ jobs:
           set +e
           timeout 60m java -jar tools/apktool.jar d "$BASE_APK" -o work_full/base -f > logs/apktool-base.log 2>&1
           code=$?
+          echo "$code" > logs/apktool-base.exit
           echo "BASE_DECODE=$code" >> "$GITHUB_ENV"
           if [ "$code" -ne 0 ] || [ ! -f work_full/base/apktool.yml ]; then
             echo "::error::Full Apktool decode failed; analysis artifacts will still be uploaded"
@@ -231,6 +232,7 @@ jobs:
           set +e
           timeout 60m tools/jadx/bin/jadx --deobf -d jadx-source "$BASE_APK" > logs/jadx-source.log 2>&1
           code=$?
+          echo "$code" > logs/jadx-source.exit
           echo "JADX_EXIT=$code" >> "$GITHUB_ENV"
           if [ "$code" -ne 0 ]; then echo "::warning::JADX source export incomplete; inspect logs/jadx-source.log"; fi
           exit 0
@@ -313,7 +315,7 @@ jobs:
             java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk" >> logs/sign.log 2>&1 &&
               python3 scripts/verify_apk.py "$apk" --json logs/verify.json > /dev/null && ok=true
           fi
-          if [ "$ok" = true ]; then cp "$apk" "$OUT/ModifiedProject.apk"; echo "APK_OK=true" >> "$GITHUB_ENV"; else echo "APK_OK=false" >> "$GITHUB_ENV"; fi
+          if [ "$ok" = true ]; then cp "$apk" "$OUT/ModifiedProject.apk"; echo "APK_OK=true" >> "$GITHUB_ENV"; echo "0" > logs/sign.exit; else echo "APK_OK=false" >> "$GITHUB_ENV"; echo "1" > logs/sign.exit; fi
           exit 0
 
       - name: Sign and package split bundle
@@ -327,7 +329,7 @@ jobs:
             java -jar tools/uber-apk-signer.jar --onlyVerify -a output_set >> logs/sign.log 2>&1 &&
             python3 scripts/pack_bundle.py pack --bundle-json prepared/base.bundle.json --original "inputs/$APK_FILE" \
               --signed-dir output_set --out "$OUT/ModifiedProject.xapk" >> logs/pack.log 2>&1 && ok=true
-          if [ "$ok" = true ]; then echo "APK_OK=true" >> "$GITHUB_ENV"; else rm -f "$OUT/ModifiedProject.xapk"; echo "APK_OK=false" >> "$GITHUB_ENV"; fi
+          if [ "$ok" = true ]; then echo "APK_OK=true" >> "$GITHUB_ENV"; echo "0" > logs/pack.exit; else rm -f "$OUT/ModifiedProject.xapk"; echo "APK_OK=false" >> "$GITHUB_ENV"; echo "1" > logs/pack.exit; fi
           exit 0
 
       - name: Package reports and project
