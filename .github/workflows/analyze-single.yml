@@ -174,7 +174,7 @@ jobs:
       - name: REA complete class-name inventory
         run: |
           set +e
-          node rea-main/scripts/rea.mjs search-android-classes "$BASE_APK" "" --json > analysis/rea/android-classes.json 2> logs/rea-classes.log
+          node rea-main/scripts/rea.mjs search-android-classes "$BASE_APK" "" --json --full-output > analysis/rea/android-classes.json 2> logs/rea-classes.log
           code=$?
           echo "$code" > analysis/rea/android-classes.exit
           if [ "$code" -ne 0 ]; then echo "::warning::REA class inventory failed; see logs/rea-classes.log"; fi
