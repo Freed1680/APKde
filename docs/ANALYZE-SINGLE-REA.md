@@ -27,8 +27,7 @@ publishing was skipped.
 
 ## REA scope and limitations
 
-REA is vendored under its MIT license; upstream notices and third-party licenses
-remain in `rea-main/`. This workflow invokes REA's static Android providers only.
+The workflow fetches the complete upstream REA `rea-agents-6.9.0` source at run time and builds it with Node 24.22.1; the incomplete source snapshot in the repository is not used for the runtime build. This workflow invokes REA's static Android providers only.
 ADB/device operations, Frida/runtime instrumentation, and interactive
 Ghidra/Hopper/IDA sessions require an explicitly supplied device or provider and
 are not silently run in hosted CI. Static Java is derived and cannot guarantee
