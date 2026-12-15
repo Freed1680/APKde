@@ -12,9 +12,9 @@ on:
         required: false
         default: ''
       native_lib:
-        description: 'Native library basename to inspect for JNI bindings'
+        description: 'Native library basename to inspect, or all to inspect every library'
         required: false
-        default: 'hela.so'
+        default: 'all'
       custom_keep:
         description: 'Extra classes/packages to keep, comma separated'
         required: false

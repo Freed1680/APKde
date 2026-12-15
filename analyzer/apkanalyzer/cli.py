@@ -91,7 +91,7 @@ def main(argv=None):
     one = sub.add_parser("analyze-single", help="static analysis of one APK (no comparison input)")
     one.add_argument("--base", required=True)
     one.add_argument("--out", required=True)
-    one.add_argument("--lib", default="hela.so")
+    one.add_argument("--lib", default="all", help="native library basename, or all to deeply inspect every library")
     one.add_argument("--custom-keep", default="")
     one.add_argument("--custom-keep-file", action="append")
     one.add_argument("--dep-depth", type=int, default=2)

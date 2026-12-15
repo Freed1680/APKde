@@ -5,7 +5,7 @@ from .analyze import Run, _layouts, _native
 from .package import open_package
 
 
-def run_single_analysis(base, out, lib_name="hela.so", custom_keep=None, custom_keep_files=(),
+def run_single_analysis(base, out, lib_name="all", custom_keep=None, custom_keep_files=(),
                        dep_depth=2, min_conf="Medium", max_classes=3000, native_budget=120):
     """Static single-APK inventory: no fake self-comparison and no target execution."""
     run = Run(out)
