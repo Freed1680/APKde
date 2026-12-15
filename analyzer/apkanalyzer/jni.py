@@ -359,11 +359,12 @@ def _analyze(elf, rep, dex_index, deadline, deep=True):
                 entry["evidence"] = ["exported symbol %s in %s (JNI binds by name)" % (s.name, "dynsym" if s.dynamic else "symtab")]
                 if dex_index is not None:
                     hits = dex_index.match_symbol(s.name)
-                    entry["dex_match"] = [{"class": h["class"], "dex": h["dex"], "form": h["form"]} for h in hits]
-                    if hits:
+                    entry["dex_match"] = [{"class": h["class"], "dex": h["dex"], "form": h["form"], "signature": h["proto"]} for h in hits]
+                    if len(hits) == 1:
                         entry["decoded"]["fqcn_verified_by_dex"] = hits[0]["class"]
                         entry["decoded"]["fqcn"] = hits[0]["class"]
-                        entry["evidence"].append("re-mangling DEX class %s reproduces the symbol exactly" % hits[0]["class"])
+                        entry["decoded"]["signature_verified_by_dex"] = hits[0]["proto"]
+                        entry["evidence"].append("re-mangling DEX class %s and signature %s reproduces the symbol exactly" % (hits[0]["class"], hits[0]["proto"]))
                     else:
                         entry["evidence"].append("no DEX native method re-mangles to this symbol (class may live in another APK/DEX or decode is ambiguous)")
             jni_exports.append(entry)
@@ -381,7 +382,8 @@ def _analyze(elf, rep, dex_index, deadline, deep=True):
     on_end = (on_start + (onload.size or 0x800)) if onload else None
 
     rep["native_methods"] = [{"how": "exported Java_* symbol", "class": (j["decoded"] or {}).get("fqcn"), "method": (j["decoded"] or {}).get("method"),
-                              "signature": (j["decoded"] or {}).get("arg_signature"), "address": j["address"],
+                              "signature": (j["decoded"] or {}).get("signature_verified_by_dex") or (j.get("dex_match", [{}])[0].get("signature") if len(j.get("dex_match", [])) == 1 else None),
+                              "arg_signature": (j["decoded"] or {}).get("arg_signature"), "address": j["address"],
                               "confidence": j["confidence"], "symbol": j["symbol"]} for j in jni_exports]
     if not deep:
         rep["deep"] = False
