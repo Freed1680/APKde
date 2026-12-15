@@ -58,6 +58,20 @@ def copy_native_reconstruction(project: Path, output: Path):
     if payload_report.is_file():
         shutil.copy2(payload_report, destination / payload_report.name)
 
+    # Include independently authored reconstruction modules with explicit provenance.
+    repo_native = Path(__file__).resolve().parents[1] / "native-reconstruction"
+    status_doc = repo_native / "RECOVERY-STATUS.md"
+    if status_doc.is_file():
+        shutil.copy2(status_doc, destination / status_doc.name)
+    for folder in ("reconstructed", "tests"):
+        source_folder = repo_native / folder
+        if source_folder.is_dir():
+            for item in source_folder.rglob("*"):
+                if item.is_file():
+                    target = destination / folder / item.relative_to(source_folder)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(item, target)
+
     lines = [
         "# Native reconstruction (Ghidra pseudocode)",
         "",
@@ -263,6 +277,8 @@ def package(project: Path, output: Path, require_native: bool = False):
         "native_pseudocode_files": native_c,
         "native_function_indexes": native_indexes,
         "native_symbol_only_indexes": symbol_only,
+        "independently_reconstructed_sources": ["native-reconstruction/reconstructed/NSMemoryBridge.cpp", "native-reconstruction/reconstructed/ns_memory_layout.hpp"],
+        "native_recovery_status": "native-reconstruction/RECOVERY-STATUS.md",
         "native_export_summaries": native_summaries,
         "jni_binding_records": jni_binding_count,
         "jni_libraries_analyzed": jni_library_count,
