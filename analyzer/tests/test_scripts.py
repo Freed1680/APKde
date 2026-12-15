@@ -302,6 +302,7 @@ class WorkflowFileTests(unittest.TestCase):
             "with_ghidra:", "Ghidra_12.2_build", "sha256sum -c -", "ExportNativeReport.java",
             '"$ghidra_project_root"', 'ghidra_project_root="$GITHUB_WORKSPACE/ghidra-projects"', "assets/engine/*.bin",
             "engine-payload-build-ids.tsv", "Missing meaningful Ghidra output", "Validated {payload}", "--require-native", "contents: read", "cp -a jadx-source/sources/.",
+            "actions/cache@v4", "ghidra-projects", "-process", "-noanalysis",
             "zip -qr9 \"$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip\" sources",
             "Resources, assets, manifest and native libraries are kept there once",
         ):
@@ -312,8 +313,11 @@ class WorkflowFileTests(unittest.TestCase):
                      "source.flush()", "listing.flush()"):
             self.assertIn(must, exporter)
         self.assertNotIn("maxFunctions", exporter)
+        for must in ("completedEntries", "appendReport", "completedEntries.contains", "new FileWriter(report, appendReport"):
+            self.assertIn(must, exporter)
+        self.assertNotIn("-deleteProject", raw)
         clean = get(os.path.join(REPO, "scripts", "package_clean_source.py"), "r")
-        for must in ("native-reconstruction", "functions-and-pseudocode.c", "body_addresses", "require_native", "CLEAN-SOURCE-MANIFEST.json"):
+        for must in ("native-reconstruction", "functions-and-pseudocode.c", "body_addresses", "require_native", "CLEAN-SOURCE-MANIFEST.json", "decompile_status"):
             self.assertIn(must, clean)
         # Workflow inputs are first copied to job-level env variables; they are never interpolated into shell source.
         input_refs = [line for line in raw.splitlines() if "${{ inputs." in line]
