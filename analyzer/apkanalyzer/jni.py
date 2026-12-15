@@ -382,8 +382,7 @@ def _analyze(elf, rep, dex_index, deadline, deep=True):
     on_end = (on_start + (onload.size or 0x800)) if onload else None
 
     rep["native_methods"] = [{"how": "exported Java_* symbol", "class": (j["decoded"] or {}).get("fqcn"), "method": (j["decoded"] or {}).get("method"),
-                              "signature": ((j["decoded"] or {}).get("signature_verified_by_dex") or (j.get("dex_match", [{}])[0].get("signature") if len(j.get("dex_match", [])) == 1 else None)) if str((j["decoded"] or {}).get("signature_verified_by_dex") or (j.get("dex_match", [{}])[0].get("signature") if len(j.get("dex_match", [])) == 1 else "")).startswith("(") else None,
-                              "arg_signature": (j["decoded"] or {}).get("arg_signature"), "address": j["address"],
+                              "signature": (j["decoded"] or {}).get("arg_signature"), "address": j["address"],
                               "confidence": j["confidence"], "symbol": j["symbol"]} for j in jni_exports]
     if not deep:
         rep["deep"] = False
