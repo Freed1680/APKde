@@ -433,6 +433,12 @@ def _analyze(elf, rep, dex_index, deadline, deep=True):
         for sp in set(spans):
             xref_funcs[sp] = code_refs(elf, *sp)
 
+    exported_by_method = {}
+    for exported in jni_exports:
+        decoded = exported.get("decoded")
+        if decoded and decoded.get("method") and decoded.get("fqcn"):
+            exported_by_method.setdefault(decoded["method"], []).append(decoded)
+
     registered = []
     for t in tables:
         tbl_addr = t["address"]
@@ -445,6 +451,12 @@ def _analyze(elf, rep, dex_index, deadline, deep=True):
                 rec["function_symbol"] = f.name
             matches = dex_index.match(e["name"], e["signature"]) if dex_index is not None else []
             in_lib = [m for m in matches if m["class"].replace(".", "/") in lib_classes]
+            arg_descriptor = e["signature"][1:e["signature"].find(")")]
+            export_hits = []
+            for decoded in exported_by_method.get(e["name"], []):
+                if decoded.get("overloaded") and decoded.get("arg_signature") != arg_descriptor:
+                    continue
+                export_hits.append(decoded)
             referenced_by_table_code = set()
             reg_code = False
             for (a, b), refs in xref_funcs.items():
@@ -470,6 +482,19 @@ def _analyze(elf, rep, dex_index, deadline, deep=True):
                 else:
                     conf = "Candidate"
                     rec["evidence"].append("no RegisterNatives call site found: the table may be unused or registered by obfuscated code")
+            elif len(export_hits) == 1 and (
+                not matches or any(m["class"] == export_hits[0]["fqcn"] for m in matches)
+            ):
+                decoded = export_hits[0]
+                rec["class"] = decoded["fqcn"]
+                rec["evidence"].append(
+                    "same ELF exports %s, whose JNI name resolves to %s.%s; matching method name/signature is present in the RegisterNatives table"
+                    % (next(j["symbol"] for j in jni_exports if j.get("decoded") == decoded),
+                       decoded["fqcn"], decoded["method"])
+                )
+                if matches:
+                    rec["class_candidates"] = [m["class"] for m in matches]
+                conf = "Strong Evidence"
             elif len(matches) > 1:
                 rec["class_candidates"] = [m["class"] for m in matches]
                 if len(in_lib) == 1 and onload_sites:

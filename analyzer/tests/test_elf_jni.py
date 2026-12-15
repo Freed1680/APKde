@@ -108,6 +108,27 @@ class RealX86_64Tests(unittest.TestCase):
             self.assertTrue(any("cross-reference" in e for e in m["evidence"]))
         self.assertIn("com/example/game/FloatMenu", r["class_name_strings"]["app_like"])
 
+    def test_register_natives_class_can_be_crosschecked_with_same_library_export(self):
+        def text_fn(info):
+            t = bytearray(a64_lea_ref(1, info["text_base"], info["class_addr"][CLS]))
+            t += a64_ldr_x(8, 0, 0) + a64_ldr_x(9, 8, 1720)
+            t += a64_lea_ref(2, info["text_base"] + len(t), info["table"]) + a64_blr(9)
+            onload_size = len(t)
+            native_offset = len(t)
+            t += A64_RET
+            return bytes(t), [
+                ("JNI_OnLoad", 0, onload_size),
+                ("Java_com_example_game_FloatMenu_nativeInit", native_offset, 4),
+            ], [native_offset]
+
+        data, _ = build_elf(M_A64, text_fn, [("nativeInit", "()V")], [CLS], "rela")
+        result = analyze_library(data, "libbridge.so", None)
+        registered = result["registered_methods"]
+        self.assertEqual(len(registered), 1)
+        self.assertEqual((registered[0]["class"], registered[0]["confidence"]),
+                         ("com.example.game.FloatMenu", "Strong Evidence"))
+        self.assertTrue(any("same ELF exports" in item for item in registered[0]["evidence"]))
+
     def test_without_dex_class_is_not_invented(self):
         r = analyze_library(self.plain, "libhela.so", None)
         for m in r["registered_methods"]:
