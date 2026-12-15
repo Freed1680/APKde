@@ -336,9 +336,12 @@ jobs:
           path: |
             ghidra-projects
             analysis/ghidra
-          key: ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-${{ github.run_id }}
+            tools/ghidra
+          # Keep the cache independent of exporter-script edits: the Ghidra database
+          # remains reusable, while the run-id suffix allows each run to save progress.
+          key: ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-${{ github.run_id }}
           restore-keys: |
-            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-
+            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-
 
       - name: Ghidra headless analysis for native libraries and engine ELF payloads
         if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
@@ -352,10 +355,16 @@ jobs:
           mkdir -p tools analysis/ghidra logs/ghidra "$ghidra_project_root"
           test -d "$ghidra_project_root" && test -w "$ghidra_project_root"
           ls -ld "$ghidra_project_root"
-          gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
-          echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
-          unzip -q "tools/$asset" -d tools/ghidra
-          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit 2>/dev/null || true)
+          if [ -z "$ghidra_home" ] || [ ! -x "$ghidra_home/support/analyzeHeadless" ]; then
+            rm -rf tools/ghidra
+            gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+            echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+            unzip -q "tools/$asset" -d tools/ghidra
+            ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          else
+            echo "Reusing cached Ghidra installation: $ghidra_home"
+          fi
           [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless was not found"; exit 1; }
           project_dir="$GITHUB_WORKSPACE/ModifiedProject"
           apk_project=$(find "$project_dir/work" -mindepth 1 -maxdepth 1 -type d -print -quit)
