@@ -1,4 +1,5 @@
 import json, os, shutil, subprocess, sys, unittest, zipfile
+from pathlib import Path
 from helpers import *
 
 REPO = os.path.dirname(os.path.dirname(HERE))
