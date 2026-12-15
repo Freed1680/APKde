@@ -242,7 +242,7 @@ jobs:
         if: env.WITH_JADX == 'true'
         run: |
           set +e
-          timeout 60m tools/jadx/bin/jadx --deobf -d jadx-source "$ANALYSIS_APK" > logs/jadx-source.log 2>&1
+          timeout 60m tools/jadx/bin/jadx --deobf --show-bad-code -d jadx-source "$ANALYSIS_APK" > logs/jadx-source.log 2>&1
           code=$?
           echo "$code" > logs/jadx-source.exit
           echo "JADX_EXIT=$code" >> "$GITHUB_ENV"
