@@ -317,7 +317,7 @@ class WorkflowFileTests(unittest.TestCase):
             self.assertIn(must, exporter)
         self.assertNotIn("-deleteProject", raw)
         clean = get(os.path.join(REPO, "scripts", "package_clean_source.py"), "r")
-        for must in ("native-reconstruction", "functions-and-pseudocode.c", "body_addresses", "require_native", "CLEAN-SOURCE-MANIFEST.json", "decompile_status", "independently_reconstructed_sources", "RECOVERY-STATUS.md"):
+        for must in ("native-reconstruction", "functions-and-pseudocode.c", "body_addresses", "require_native", "CLEAN-SOURCE-MANIFEST.json", "decompile_status", "independently_reconstructed_sources", "RECOVERY-STATUS.md", "ENGINE-ENTRYPOINTS.md", "engine-jni-map.tsv"):
             self.assertIn(must, clean)
         # Workflow inputs are first copied to job-level env variables; they are never interpolated into shell source.
         input_refs = [line for line in raw.splitlines() if "${{ inputs." in line]
