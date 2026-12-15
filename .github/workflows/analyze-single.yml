@@ -329,6 +329,17 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      - name: Restore incremental Ghidra project and native exports
+        if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ghidra-projects
+            analysis/ghidra
+          key: ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-${{ github.run_id }}
+          restore-keys: |
+            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-
+
       - name: Ghidra headless analysis for native libraries and engine ELF payloads
         if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
         run: |
@@ -374,10 +385,15 @@ jobs:
             set +e
             file_timeout=30m
             if [[ "$rel" == assets/engine/e161.bin || "$rel" == assets/engine/e173.bin ]]; then file_timeout=130m; fi
-            timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
-              -analysisTimeoutPerFile 7500 \
-              -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-              -postScript ExportNativeReport.java "$out" -deleteProject > "$log" 2>&1
+            if [ -f "$ghidra_project_root/$project.gpr" ]; then
+              timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+                -process "$(basename "$so")" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+                -postScript ExportNativeReport.java "$out" > "$log" 2>&1
+            else
+              timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+                -analysisTimeoutPerFile 7500 -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+                -postScript ExportNativeReport.java "$out" > "$log" 2>&1
+            fi
             code=$?
             set -e
             printf '%s\n' "$code" > "$out/ghidra.exit"
