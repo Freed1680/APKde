@@ -371,9 +371,11 @@ jobs:
             companion_id=$(readelf -n "$companion" | awk '/Build ID:/ {print $3; exit}')
             [ -n "$payload_id" ] && [ -n "$companion_id" ] || continue
             match=false; [ "$payload_id" = "$companion_id" ] && match=true
+            [ "$match" = true ] || { echo "::error::Build ID mismatch: $1 vs $2"; exit 1; }
             printf "%s\t%s\t%s\t%s\t%s\n" "$1" "$2" "$payload_id" "$companion_id" "$match" >> analysis/ghidra/engine-payload-build-ids.tsv
           done
-          find "$project_dir/work" -type f \( -name '*.so' -o -path '*/assets/engine/*.bin' \) -print0 | while IFS= read -r -d '' so; do
+          [ "$(wc -l < analysis/ghidra/engine-payload-build-ids.tsv)" -eq 3 ] || { echo "::error::Both engine payloads and companion Build IDs are required"; exit 1; }
+          find "$engine_dir" -maxdepth 1 -type f \( -name '*.so' -o -path '*/assets/engine/*.bin' \) -print0 | while IFS= read -r -d '' so; do
             readelf -h "$so" >/dev/null 2>&1 || continue
             rel=${so#"$project_dir/work/"}
             key=$(printf '%s' "$rel" | tr '/.' '__' | tr -c 'A-Za-z0-9_-' '_')
