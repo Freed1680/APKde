@@ -34,8 +34,8 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         long written = 0;
         // The previous 20 MiB ceiling stopped both engine exports while most functions
         // were still decompilable. Raise the per-payload ceiling while keeping a hard cap.
-        final long maxBytes = 64L * 1024L * 1024L;
-        final long budgetNanos = 40L * 60L * 1_000_000_000L;
+        final long maxBytes = 512L * 1024L * 1024L;
+        final long budgetNanos = 110L * 60L * 1_000_000_000L;
         final long started = System.nanoTime();
         boolean byteLimitReached = false;
         try (BufferedWriter source = new BufferedWriter(new FileWriter(report, StandardCharsets.UTF_8));

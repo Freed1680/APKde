@@ -81,7 +81,7 @@ def copy_native_reconstruction(project: Path, output: Path):
         "have no file-backed executable segment; their symbol indexes are retained, but their "
         "all-stub pseudocode is omitted. The matching engine .bin payloads are the code-bearing files.",
         "",
-        "The exporter indexes every discovered function and bounds pseudocode to 40 minutes and 64 MiB per binary. Rows marked deferred remain indexed but do not contain pseudocode. Function indexes and "
+        "The exporter indexes every discovered function and bounds pseudocode to 110 minutes and 512 MiB per binary. Rows marked deferred remain indexed but do not contain pseudocode. Function indexes and "
         "the complete raw Ghidra logs remain in the separate AnalysisReport artifact. "
         "Review decompilation warnings before reusing any function.",
         "",
