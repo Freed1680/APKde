@@ -1,0 +1,28 @@
+kind	name	java_class	java_signature	e161_elf_va	e161_size	e173_elf_va	e173_size	delta_va	index_status	evidence
+engine_entry	gtavAndroidUserDir	-	-	0x007e3bec	112	0x007e9e0c	112	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidSetAssetManager	-	-	0x007e3c74	464	0x007e9e94	464	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidEngineMain	-	-	0x007e3e44	5148	0x007ea064	5148	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidFolder	-	-	0x007e5770	64	0x007eb990	64	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidPath	-	-	0x007e57b0	148	0x007eb9d0	148	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidReportMissingPack	-	-	0x007e6c0c	368	0x007ece2c	368	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidExitToLauncher	-	-	0x007e6d7c	256	0x007ecf9c	256	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidOpenStore	-	-	0x007e6e7c	296	0x007ed09c	296	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+android_entry	ANativeActivity_onCreate	android.app.NativeActivity	-	0x007e6fa4	2820	0x007ed1c4	2820	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+jni_export	nativeWantsPointerCapture	com.thegwchr.fuzzy.GTAVNativeActivity	()Z	0x007e7b18	104	0x007edd38	104	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeBackKey	com.thegwchr.fuzzy.GTAVNativeActivity	(Z)V	0x007e7b80	136	0x007edda0	136	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeSetRefreshRates	com.thegwchr.fuzzy.GTAVNativeActivity	([F)V	0x007e7c08	200	0x007ede28	200	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeSetDisplayRefreshRate	com.thegwchr.fuzzy.GTAVNativeActivity	(F)V	0x007e7cd0	4	0x007edef0	4	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeSubmitTextInputResult	com.thegwchr.fuzzy.GTAVNativeActivity	(ILjava/lang/String;Z)V	0x007e7cd4	372	0x007edef4	372	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeSetTextInputVisible	com.thegwchr.fuzzy.GTAVNativeActivity	(Z)V	0x007e7e60	4	0x007ee080	4	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeTouchDrawList	com.thegwchr.fuzzy.GTAVNativeActivity	([F)I	0x007e7e64	12	0x007ee084	12	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeTouchPreview	com.thegwchr.fuzzy.GTAVNativeActivity	(I[F)I	0x007e7e70	492	0x007ee090	492	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeTouchGlyph	com.thegwchr.fuzzy.GTAVNativeActivity	(III[I)V	0x007e7e78	188	0x007ee098	188	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeTouchEditor	com.thegwchr.fuzzy.GTAVNativeActivity	(IIIFFF)Z	0x007e7f34	32	0x007ee154	32	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeTouchHint	com.thegwchr.fuzzy.GTAVNativeActivity	(I)Ljava/lang/String;	0x007e7f54	60	0x007ee174	60	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeTouchGyro	com.thegwchr.fuzzy.GTAVNativeActivity	(FFZ)V	0x007e7f90	12	0x007ee1b0	12	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeJoinGamer	com.thegwchr.fuzzy.GTAVNativeActivity	(J)V	0x007e7f9c	16	0x007ee1bc	16	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeInviteGamer	com.thegwchr.fuzzy.GTAVNativeActivity	(J)V	0x007e7fac	16	0x007ee1cc	16	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeInOnlineSession	com.thegwchr.fuzzy.GTAVNativeActivity	()Z	0x007e7fbc	20	0x007ee1dc	20	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeOverlayClosed	com.thegwchr.fuzzy.GTAVNativeActivity	()V	0x007e7fd0	16	0x007ee1f0	16	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeBatteryStats	com.thegwchr.fuzzy.GTAVNativeActivity	(FFZ)V	0x007e7fe0	40	0x007ee200	40	0x6220	ok	Ghidra symbol name + exact Smali native declaration
+jni_export	nativeCrashRelay	com.thegwchr.fuzzy.GTAVNativeActivity	(II)V	0x007e8008	212	0x007ee228	212	0x6220	ok	Ghidra symbol name + exact Smali native declaration

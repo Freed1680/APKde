@@ -1,0 +1,18 @@
+# Engine JNI / Android entrypoint map
+
+This map is a recovered cross-version index, not source code. Addresses are ELF virtual addresses reported by Ghidra, not file offsets. The two payloads have matching Build IDs with their companion .so files (see engine-payload-build-ids.tsv).
+
+## Findings
+
+- The e161.bin and e173.bin function indexes contain the same Android entrypoint and 18 Java native exports.
+- Every mapped function in this set has the same function size in both builds.
+- Every e173.bin address is exactly 0x6220 above the corresponding e161.bin address for this set.
+- The Java method descriptors are recovered from the APK's Smali declarations. The native function names and addresses are from the Ghidra indexes.
+- This strong structural correspondence supports a shared engine code layout with a fixed image-relative shift for these entrypoints. It does not prove every function in the entire engine has the same delta; verify each pair before applying offsets elsewhere.
+
+Source provenance:
+- Ghidra index artifact: AnalysisReport artifact 16796484379 (run 49356896092).
+- Smali declarations: CleanSourceProject artifact 16911044348 (run 49605508869), GTAVNativeActivity.smali lines 1010-1062.
+- Source APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80.
+
+The listed functions were marked decompile_status=ok in the prior Ghidra function indexes. Their pseudocode must still be reviewed for decompiler artifacts before use.
