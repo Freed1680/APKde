@@ -96,7 +96,8 @@ class RealX86_64Tests(unittest.TestCase):
         self.assertEqual((j["decoded"]["fqcn"], j["decoded"]["method"], j["confidence"]), ("com.example.game.Native_Util", "do_it", "Confirmed"))
         self.assertTrue(any("re-mangling" in e for e in j["evidence"]))
         methods = {m["method"]: m for m in r["native_methods"]}
-        self.assertEqual(methods["do_it"]["signature"], "(I)I")
+        self.assertEqual(methods["do_it"]["arg_signature"], "I")
+        self.assertIsNone(methods["do_it"]["signature"])  # JNI long-name encodes args only; never fabricate return type
 
     def test_register_natives_table_with_cross_reference_is_confirmed(self):
         r = analyze_library(self.plain, "libhela.so", self.idx())
