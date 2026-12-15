@@ -110,6 +110,94 @@ def copy_native_reconstruction(project: Path, output: Path):
     return copied_c, copied_indexes, symbol_only, summaries
 
 
+
+def copy_jni_binding_report(project: Path, destination: Path):
+    """Copy a compact, evidence-preserving JNI map into the clean source workspace."""
+    source = project / "analysis" / "apkanalyzer" / "native-report.json"
+    if not source.is_file():
+        return 0, 0
+    try:
+        report = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0, 0
+    base = report.get("base") or {}
+    libraries = base.get("target") or []
+    bindings = []
+    registrations = []
+    for library in libraries:
+        name = library.get("entry", "unknown")
+        abi = library.get("abi_dir", "unknown")
+        for item in library.get("native_methods") or []:
+            bindings.append({
+                "library": name, "abi": abi, "how": item.get("how"),
+                "class": item.get("class"), "method": item.get("method"),
+                "signature": item.get("signature"), "symbol": item.get("symbol"),
+                "address": item.get("address"), "confidence": item.get("confidence"),
+                "class_candidates": item.get("class_candidates", []),
+            })
+        for item in library.get("registered_methods") or []:
+            registrations.append({
+                "library": name, "abi": abi, "native_method": item.get("native_method"),
+                "signature": item.get("signature"), "class": item.get("class"),
+                "class_candidates": item.get("class_candidates", []),
+                "function_symbol": item.get("function_symbol"),
+                "function_address": item.get("function_address"),
+                "confidence": item.get("confidence"), "evidence": item.get("evidence", []),
+            })
+    document = {
+        "schema": 1,
+        "analysis_mode": "all-libraries" if report.get("target_library") == "all" else "selected-library",
+        "target_library": report.get("target_library"),
+        "libraries_analyzed": [
+            {"entry": lib.get("entry"), "abi": lib.get("abi_dir"),
+             "jni_export_count": len(lib.get("jni_exports") or []),
+             "registered_method_count": len(lib.get("registered_methods") or [])}
+            for lib in libraries
+        ],
+        "bindings": bindings,
+        "registrations": registrations,
+        "limitations": report.get("limitations", []),
+        "authenticity": "Static symbol/table evidence only; confidence labels are preserved and no unknown class is invented.",
+    }
+    destination.mkdir(parents=True, exist_ok=True)
+    (destination / "JNI-BINDINGS.json").write_text(
+        json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    lines = [
+        "# JNI binding reconstruction",
+        "",
+        "This is an evidence map derived from DEX declarations, ELF exports and recovered JNINativeMethod tables. "
+        "It is not proof that a library is loaded or a native method is invoked at runtime.",
+        "",
+        f"- Mode: {document['analysis_mode']}",
+        f"- Libraries analyzed: {len(libraries)}",
+        f"- Binding records: {len(bindings)}",
+        f"- RegisterNatives table records: {len(registrations)}",
+        "",
+        "| Library | ABI | Java class | Method | JNI signature | Confidence | Evidence type |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for item in bindings:
+        vals = [item.get("library"), item.get("abi"), item.get("class") or "unknown",
+                item.get("method") or "unknown", item.get("signature") or "unknown",
+                item.get("confidence") or "unknown", item.get("how") or "unknown"]
+        lines.append("| " + " | ".join(str(v).replace("|", "\\|").replace("\n", " ") for v in vals) + " |")
+    if registrations:
+        lines.extend(["", "## RegisterNatives evidence", ""])
+        for item in registrations:
+            lines.append(
+                f"- {item.get('library')} {item.get('native_method')}{item.get('signature')} "
+                f"-> {item.get('class') or 'unknown'} ({item.get('confidence') or 'unknown'})"
+            )
+            for evidence in item.get("evidence") or []:
+                lines.append(f"  - {evidence}")
+    if report.get("limitations"):
+        lines.extend(["", "## Limitations", ""])
+        lines.extend(f"- {value}" for value in report["limitations"])
+    (destination / "JNI-BINDINGS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(bindings), len(libraries)
+
+
 def package(project: Path, output: Path, require_native: bool = False):
     project, output = project.resolve(), output.resolve()
     if not (project / "work").is_dir() or not (project / ".github/workflows/build.yml").is_file():
@@ -119,6 +207,7 @@ def package(project: Path, output: Path, require_native: bool = False):
     shutil.copytree(project, output)
 
     native_c, native_indexes, symbol_only, native_summaries = copy_native_reconstruction(project, output)
+    jni_binding_count, jni_library_count = copy_jni_binding_report(project, output / "native-reconstruction")
     if require_native:
         for payload in ("e161.bin", "e173.bin"):
             root = project / "analysis" / "ghidra" / "launcher" / "assets" / "engine" / payload
@@ -187,6 +276,8 @@ def package(project: Path, output: Path, require_native: bool = False):
         "native_function_indexes": native_indexes,
         "native_symbol_only_indexes": symbol_only,
         "native_export_summaries": native_summaries,
+        "jni_binding_records": jni_binding_count,
+        "jni_libraries_analyzed": jni_library_count,
         "raw_analysis_reports": "separate AnalysisReport artifact",
         "source_authenticity": "Smali is decoded from DEX; Java is reconstructed by JADX; native pseudocode is reconstructed by Ghidra. None is claimed as original source."
     }

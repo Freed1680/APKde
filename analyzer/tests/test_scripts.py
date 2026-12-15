@@ -6,7 +6,8 @@ SLIM = os.path.join(REPO, "scripts", "slim.sh")
 ORIG = os.path.join(HERE, "slim_original.sh")
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 import verify_apk                                            # noqa: E402
-import assemble_project                                      # noqa: E402\nimport package_clean_source                                   # noqa: E402
+import assemble_project                                      # noqa: E402
+import package_clean_source                                   # noqa: E402\nimport package_clean_source                                   # noqa: E402
 
 
 def make_tree(root):
@@ -209,6 +210,39 @@ class AssembleTests(unittest.TestCase):
         root = tmpdir()
         with self.assertRaises(SystemExit):
             assemble_project.assemble(self.decoded(root), "../evil", None, os.path.join(root, "MP"), repo_root=REPO)
+
+
+
+class JniCleanReportTests(unittest.TestCase):
+    def test_jni_report_preserves_confidence_and_evidence(self):
+        root = Path(tmpdir())
+        report = {
+            "target_library": "all",
+            "limitations": ["Static only"],
+            "base": {"target": [{
+                "entry": "lib/arm64-v8a/libnsmem.so",
+                "abi_dir": "arm64-v8a",
+                "jni_exports": [{"symbol": "Java_x_Y_read"}],
+                "native_methods": [{
+                    "how": "exported Java_* symbol", "class": "x.Y", "method": "read",
+                    "signature": "([J)Z", "symbol": "Java_x_Y_read", "confidence": "Confirmed",
+                }],
+                "registered_methods": [{
+                    "native_method": "read", "signature": "([J)Z", "class": "x.Y",
+                    "confidence": "Strong Evidence", "evidence": ["JNI_OnLoad call"],
+                }],
+            }]},
+        }
+        src = root / "analysis" / "apkanalyzer"
+        src.mkdir(parents=True)
+        (src / "native-report.json").write_text(json.dumps(report), encoding="utf-8")
+        count, libs = package_clean_source.copy_jni_binding_report(root, root / "native-reconstruction")
+        self.assertEqual((count, libs), (1, 1))
+        data = json.loads((root / "native-reconstruction" / "JNI-BINDINGS.json").read_text())
+        self.assertEqual(data["analysis_mode"], "all-libraries")
+        self.assertEqual(data["bindings"][0]["confidence"], "Confirmed")
+        self.assertIn("JNI_OnLoad call", data["registrations"][0]["evidence"])
+        self.assertIn("Static only", (root / "native-reconstruction" / "JNI-BINDINGS.md").read_text())
 
 
 class BuildReportTests(unittest.TestCase):
