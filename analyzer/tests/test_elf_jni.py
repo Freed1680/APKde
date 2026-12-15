@@ -171,6 +171,38 @@ class RealX86_64Tests(unittest.TestCase):
         r = analyze_library(self.plain, "libhela.so", None)
         self.assertEqual(n, r["exports"]["count"])
 
+ 
+class NativeAllModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls_):
+        cls_.tmp = tmpdir()
+        cls_.plain = build_hela(cls_.tmp, "libone.so")
+        cls_.stripped = build_hela(cls_.tmp, "libtwo.so", strip=True)
+
+    def test_all_mode_deep_scans_every_library(self):
+        class Package:
+            def __init__(self, blobs):
+                self.blobs = blobs
+            def lib_names(self):
+                return list(self.blobs)
+            def size(self, name):
+                return len(self.blobs[name])
+            def sha256(self, name):
+                import hashlib
+                return hashlib.sha256(self.blobs[name]).hexdigest()
+            def read(self, name):
+                return self.blobs[name]
+
+        pkg = Package({
+            "lib/arm64-v8a/libone.so": self.plain,
+            "lib/arm64-v8a/libtwo.so": self.stripped,
+        })
+        result = _native(pkg, [], "all", 10)
+        self.assertEqual(len(result["target"]), 2)
+        self.assertEqual(len(result["inventory"]), 2)
+        self.assertTrue(all(item.get("deep") is True for item in result["target"]))
+        self.assertTrue(all(item.get("jni_exports") is not None for item in result["target"]))
+
 
 class SyntheticArchTests(unittest.TestCase):
     @staticmethod
