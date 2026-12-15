@@ -76,14 +76,14 @@ def _layouts(pkg, limit=3000):
 
 
 def _native(pkg, classes, lib_name, deep_budget):
-    """Reports for the target library (every ABI) + a shallow inventory of all libraries."""
+    """Deep-scan the selected library, or every library when lib_name is "all"; inventory the rest shallowly."""
     idx = jni.DexNativeIndex(classes)
     libs = pkg.lib_names()
     target, inventory = [], []
     for n in libs:
         base = n.rsplit("/", 1)[-1]
         abi_dir = n.split("/")[1]
-        is_target = base == lib_name
+        is_target = lib_name == "all" or base == lib_name
         size = pkg.size(n) or 0
         rec = {"entry": n, "abi_dir": abi_dir, "size": size, "sha256": pkg.sha256(n)}
         if is_target or size <= 64 * 1024 * 1024:

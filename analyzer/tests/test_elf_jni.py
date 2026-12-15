@@ -4,6 +4,7 @@ from elfbuilder import *
 from apkanalyzer.jni import (analyze_library, decode_jni_symbol, jni_symbol, mangle, DexNativeIndex, split_descriptors,
                              find_native_tables)
 from apkanalyzer.elfinfo import Elf, ElfError, decode_aps2
+from apkanalyzer.analyze import _native
 from apkanalyzer.dex import DexFile
 
 CLS = "com/example/game/FloatMenu"
