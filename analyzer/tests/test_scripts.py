@@ -307,7 +307,7 @@ class WorkflowFileTests(unittest.TestCase):
         ):
             self.assertIn(must, raw)
         exporter = get(os.path.join(REPO, "scripts", "ghidra", "ExportNativeReport.java"), "r")
-        for must in ("budgetNanos", "40L * 60L", "64L * 1024L * 1024L", "decompileFunction(fn, 10, monitor)", "body_addresses",
+        for must in ("budgetNanos", "110L * 60L", "512L * 1024L * 1024L", "decompileFunction(fn, 10, monitor)", "body_addresses",
                      "no_instruction_body", "deferred_time_budget", "deferred_byte_budget",
                      "source.flush()", "listing.flush()"):
             self.assertIn(must, exporter)
