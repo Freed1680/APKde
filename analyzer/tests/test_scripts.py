@@ -6,7 +6,7 @@ SLIM = os.path.join(REPO, "scripts", "slim.sh")
 ORIG = os.path.join(HERE, "slim_original.sh")
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 import verify_apk                                            # noqa: E402
-import assemble_project                                      # noqa: E402
+import assemble_project                                      # noqa: E402\nimport package_clean_source                                   # noqa: E402
 
 
 def make_tree(root):
