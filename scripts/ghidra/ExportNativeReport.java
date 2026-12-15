@@ -5,8 +5,12 @@ import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
 import java.io.BufferedWriter;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileWriter;
+import java.util.HashSet;
+import java.util.Set;
 import java.nio.charset.StandardCharsets;
 
 public class ExportNativeReport extends ghidra.app.script.GhidraScript {
@@ -31,18 +35,33 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         int failed = 0;
         int noBody = 0;
         int deferred = 0;
-        long written = 0;
+        long written = report.exists() ? report.length() : 0;
+        Set<String> completedEntries = new HashSet<>();
+        if (index.isFile() && report.isFile()) {
+            try (BufferedReader prior = new BufferedReader(new FileReader(index, StandardCharsets.UTF_8))) {
+                String row;
+                boolean header = true;
+                while ((row = prior.readLine()) != null) {
+                    if (header) { header = false; continue; }
+                    String[] columns = row.split("\\t", -1);
+                    if (columns.length >= 5 && "ok".equals(columns[4])) completedEntries.add(columns[0]);
+                }
+            }
+        }
+        boolean appendReport = report.exists() && report.length() > 0;
         // The previous 20 MiB ceiling stopped both engine exports while most functions
         // were still decompilable. Raise the per-payload ceiling while keeping a hard cap.
         final long maxBytes = 512L * 1024L * 1024L;
         final long budgetNanos = 110L * 60L * 1_000_000_000L;
         final long started = System.nanoTime();
         boolean byteLimitReached = false;
-        try (BufferedWriter source = new BufferedWriter(new FileWriter(report, StandardCharsets.UTF_8));
+        try (BufferedWriter source = new BufferedWriter(new FileWriter(report, appendReport, StandardCharsets.UTF_8));
              BufferedWriter listing = new BufferedWriter(new FileWriter(index, StandardCharsets.UTF_8))) {
-            source.write("/* Ghidra static decompilation output for " + programName + "\n");
-            source.write(" * Pseudocode is reconstructed output, not original C/C++ source.\n");
-            source.write(" * Function inventory is complete unless Ghidra analysis itself was cancelled.\n\n");
+            if (!appendReport) {
+                source.write("/* Ghidra static decompilation output for " + programName + "\n");
+                source.write(" * Pseudocode is reconstructed output, not original C/C++ source.\n");
+                source.write(" * Function inventory is complete unless Ghidra analysis itself was cancelled.\n\n");
+            }
             listing.write("entry\tname\tqualified_name\tbody_addresses\tdecompile_status\n");
             FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
             while (it.hasNext() && !monitor.isCancelled()) {
@@ -52,7 +71,9 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
                 String qualified = fn.getParentNamespace().getName(true).replace("\t", " ").replace("\n", " ");
                 int bodyAddresses = (int) fn.getBody().getNumAddresses();
                 String status;
-                if (bodyAddresses <= 1) {
+                if (completedEntries.contains(fn.getEntryPoint().toString())) {
+                    status = "ok";
+                } else if (bodyAddresses <= 1) {
                     status = "no_instruction_body";
                     noBody++;
                 } else if (byteLimitReached) {
