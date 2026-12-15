@@ -37,9 +37,7 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I native-reconstruction/reconstructed native-reconstruction/tests/ns_memory_layout_test.cpp -o /tmp/ns-memory-layout-test
           /tmp/ns-memory-layout-test
-          g++ -std=c++17 -D_GNU_SOURCE -Wall -Wextra -Werror -fsyntax-only \\
-            -I native-reconstruction/reconstructed -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/linux" \\
-            native-reconstruction/reconstructed/NSMemoryBridge.cpp
+          g++ -std=c++17 -D_GNU_SOURCE -Wall -Wextra -Werror -fsyntax-only -I native-reconstruction/reconstructed -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/linux" native-reconstruction/reconstructed/NSMemoryBridge.cpp
 
       - name: Upload test diagnostics
         if: always()
