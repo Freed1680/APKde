@@ -60,9 +60,10 @@ def copy_native_reconstruction(project: Path, output: Path):
 
     # Include independently authored reconstruction modules with explicit provenance.
     repo_native = Path(__file__).resolve().parents[1] / "native-reconstruction"
-    status_doc = repo_native / "RECOVERY-STATUS.md"
-    if status_doc.is_file():
-        shutil.copy2(status_doc, destination / status_doc.name)
+    for doc_name in ("RECOVERY-STATUS.md", "ENGINE-ENTRYPOINTS.md", "engine-jni-map.tsv"):
+        doc_path = repo_native / doc_name
+        if doc_path.is_file():
+            shutil.copy2(doc_path, destination / doc_path.name)
     for folder in ("reconstructed", "tests"):
         source_folder = repo_native / folder
         if source_folder.is_dir():
@@ -279,6 +280,7 @@ def package(project: Path, output: Path, require_native: bool = False):
         "native_symbol_only_indexes": symbol_only,
         "independently_reconstructed_sources": ["native-reconstruction/reconstructed/NSMemoryBridge.cpp", "native-reconstruction/reconstructed/ns_memory_layout.hpp"],
         "native_recovery_status": "native-reconstruction/RECOVERY-STATUS.md",
+        "engine_entrypoint_map": "native-reconstruction/engine-jni-map.tsv",
         "native_export_summaries": native_summaries,
         "jni_binding_records": jni_binding_count,
         "jni_libraries_analyzed": jni_library_count,

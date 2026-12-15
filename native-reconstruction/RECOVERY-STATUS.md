@@ -27,6 +27,10 @@ APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80.
 - Runtime-only loading, thread behavior, JNI reachability and behavior on devices/OS versions until observed.
 - Semantic names for numeric mallopt options -104 and -101.
 
+## Recovered engine entrypoints
+
+The prior Ghidra indexes contain 18 Java native exports from GTAVNativeActivity, plus gtavAndroidEngineMain and ANativeActivity_onCreate. Their corresponding e161/e173 functions have identical sizes and a consistent ELF virtual-address delta of 0x6220 in this mapped group. Exact signatures are taken from Smali, while addresses/sizes are taken from the Ghidra indexes. See ENGINE-ENTRYPOINTS.md and engine-jni-map.tsv. This is strong cross-version structural evidence, not proof that the whole engine shares one global relocation delta.
+
 ## Native payload recovery policy
 
 1. Analyze e161.bin and e173.bin directly; the matching .so wrappers are not substitutes for their code-bearing ELF payloads.
