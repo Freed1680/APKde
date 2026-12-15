@@ -313,7 +313,7 @@ class WorkflowFileTests(unittest.TestCase):
                      "source.flush()", "listing.flush()"):
             self.assertIn(must, exporter)
         self.assertNotIn("maxFunctions", exporter)
-        for must in ("completedEntries", "appendReport", "completedEntries.contains", "new FileWriter(report, appendReport"):
+        for must in ("completedEntries", "appendReport", "completedEntries.contains", "new FileWriter(report, StandardCharsets.UTF_8, appendReport"):
             self.assertIn(must, exporter)
         self.assertNotIn("-deleteProject", raw)
         clean = get(os.path.join(REPO, "scripts", "package_clean_source.py"), "r")

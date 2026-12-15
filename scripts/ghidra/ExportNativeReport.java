@@ -55,7 +55,7 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         final long budgetNanos = 110L * 60L * 1_000_000_000L;
         final long started = System.nanoTime();
         boolean byteLimitReached = false;
-        try (BufferedWriter source = new BufferedWriter(new FileWriter(report, appendReport, StandardCharsets.UTF_8));
+        try (BufferedWriter source = new BufferedWriter(new FileWriter(report, StandardCharsets.UTF_8, appendReport));
              BufferedWriter listing = new BufferedWriter(new FileWriter(index, StandardCharsets.UTF_8))) {
             if (!appendReport) {
                 source.write("/* Ghidra static decompilation output for " + programName + "\n");
