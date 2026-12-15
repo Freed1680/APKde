@@ -11,7 +11,8 @@ This map is a recovered cross-version index, not source code. Addresses are ELF 
 - This strong structural correspondence supports a shared engine code layout with a fixed image-relative shift for these entrypoints. It does not prove every function in the entire engine has the same delta; verify each pair before applying offsets elsewhere.
 
 Source provenance:
-- Ghidra index artifact: AnalysisReport artifact 16796484379 (run 49356896092).
+- Primary Ghidra index artifact: AnalysisReport artifact 16796484379 (run 49356896092).
+- Supplemental Ghidra export: AnalysisReport artifact 16916446959 (run 49604199348). It contains `e161.bin` and `e173.bin` pseudocode files (15.7 MB and 17.9 MB respectively) plus separate function indexes. The Android entrypoint and JNI rows are present in both indexes and marked `decompile_status=ok`; this confirms successful decompiler output was recorded for those entries, but does not make that output original source.
 - Smali declarations: CleanSourceProject artifact 16911044348 (run 49605508869), GTAVNativeActivity.smali lines 1010-1062.
 - Source APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80.
 
