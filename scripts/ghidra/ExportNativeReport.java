@@ -4,7 +4,6 @@ import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
-import ghidra.util.task.TaskMonitor;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
@@ -33,8 +32,10 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         int noBody = 0;
         int deferred = 0;
         long written = 0;
-        final long maxBytes = 20L * 1024L * 1024L;
-        final long budgetNanos = 24L * 60L * 1_000_000_000L;
+        // The previous 20 MiB ceiling stopped both engine exports while most functions
+        // were still decompilable. Raise the per-payload ceiling while keeping a hard cap.
+        final long maxBytes = 64L * 1024L * 1024L;
+        final long budgetNanos = 40L * 60L * 1_000_000_000L;
         final long started = System.nanoTime();
         boolean byteLimitReached = false;
         try (BufferedWriter source = new BufferedWriter(new FileWriter(report, StandardCharsets.UTF_8));
