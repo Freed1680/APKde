@@ -37,27 +37,15 @@ def copy_native_reconstruction(project: Path, output: Path):
             elif pseudocode.is_file():
                 symbol_only.append(index.parent.name)
 
-        log_dir = source / "logs"
-        if log_dir.is_dir():
-            pattern = re.compile(
-                r"GHIDRA_EXPORT program=(\S+) functions_seen=(\d+) "
-                r"decompiled=(\d+) failed=(\d+) no_instruction_body=(\d+) "
-                r"deferred=(\d+) pseudocode_bytes=(\d+)"
-            )
-            for log in sorted(log_dir.glob("*.log")):
-                content = log.read_text(encoding="utf-8", errors="replace")
-                for line in content.splitlines():
-                    match = pattern.search(line)
-                    if match:
-                        summaries.append({
-                            "program": match.group(1),
-                            "functions_seen": int(match.group(2)),
-                            "decompiled": int(match.group(3)),
-                            "failed": int(match.group(4)),
-                            "no_instruction_body": int(match.group(5)),
-                            "deferred": int(match.group(6)),
-                            "pseudocode_bytes": int(match.group(7)),
-                        })
+            summaries.append({
+                "program": index.parent.name,
+                "functions_seen": len(rows),
+                "decompiled": sum(row.get("decompile_status") == "ok" for row in rows),
+                "failed": sum(row.get("decompile_status") == "failed" for row in rows),
+                "no_instruction_body": sum(row.get("decompile_status") == "no_instruction_body" for row in rows),
+                "deferred": sum(str(row.get("decompile_status", "")).startswith("deferred_") for row in rows),
+                "pseudocode_bytes": pseudocode.stat().st_size if pseudocode.is_file() else 0,
+            })
 
     if copied_indexes == 0:
         shutil.rmtree(destination, ignore_errors=True)
@@ -81,7 +69,7 @@ def copy_native_reconstruction(project: Path, output: Path):
         "have no file-backed executable segment; their symbol indexes are retained, but their "
         "all-stub pseudocode is omitted. The matching engine .bin payloads are the code-bearing files.",
         "",
-        "The exporter indexes every discovered function and bounds pseudocode to 110 minutes and 512 MiB per binary. Rows marked deferred remain indexed but do not contain pseudocode. Function indexes and "
+        "The exporter indexes every discovered function and bounds each pass to 110 minutes and 512 MiB per binary. Later runs resume from cached Ghidra projects and append only functions not yet exported. Rows marked deferred remain indexed but do not contain pseudocode. Function indexes and "
         "the complete raw Ghidra logs remain in the separate AnalysisReport artifact. "
         "Review decompilation warnings before reusing any function.",
         "",
