@@ -4,23 +4,24 @@ Status: reconstructed from static evidence; not yet runtime-validated on Android
 
 ## Evidence used
 
-- libnsmem.so and libnsm161.so expose JNI methods for com.thegwchr.fuzzy.NSMemory.
-- Ghidra pseudocode for Java_com_thegwchr_fuzzy_NSMemory_read validates a pointer at engine-base + 0x3fdcbd0 against engine-base + 0x318e220, requires non-null values at +0x3fdcbd8 and +0x3fdcbe8, then returns four consecutive 64-bit values beginning at +0x3fdcbd8.
-- Java_com_thegwchr_fuzzy_NSMemory_limit applies positive values to +0x3fdcbd8 and +0x3fdcbe8 after the same sentinel/pointer checks.
-- Java_com_thegwchr_fuzzy_NSMemory_purge calls mallopt(-104, 0) and, when that returns zero, mallopt(-101, 0).
-- The matching engine payload e161.bin and companion libg161.so share Build ID 40ee2db13beb1504dd8652e743153dff06e46a9d.
+Two version-specific implementations of the same Java NSMemory API were recovered:
+
+- libnsm161.so locates libg161.so. Its Build ID is 40ee2db13beb1504dd8652e743153dff06e46a9d. The sentinel is at engine-base + 0x3fdcbd0 and must equal engine-base + 0x318e220. The two limit slots are +0x3fdcbd8 and +0x3fdcbe8.
+- libnsmem.so locates libgtav.so. Its Build ID is 46cdde8e7217738c7749f76a787b5c74c9f4ef25. The sentinel is at engine-base + 0x4012090 and must equal engine-base + 0x31b0378. The two limit slots are +0x4012098 and +0x40120a8.
+- Both implementations return four consecutive 64-bit values beginning at the world limit slot and write positive values to the world and graphics limit slots.
+- Both call mallopt(-104, 0), then mallopt(-101, 0) only when the first call returns zero.
 
 ## Implementation safeguards
 
-- The adapter refuses to attach to a libg161.so with a different GNU Build ID.
+- The adapter selects a profile only when both the engine SONAME and exact GNU Build ID match.
 - It verifies ELF PT_LOAD bounds and read/write permissions before accessing fixed offsets.
 - It preserves the four observed 64-bit values without assigning unproven semantic names to the auxiliary fields.
-- The numeric mallopt operations are preserved, but their semantic names are explicitly unknown.
+- Numeric mallopt operations are preserved, but their semantic names are explicitly unknown.
 
 ## Classification
 
 - JNI method names and signatures: recovered from DEX / ELF exports.
-- Engine offsets and sentinel relationship: recovered from Ghidra pseudocode.
+- Engine offsets and sentinel relationships: recovered from Ghidra pseudocode.
 - C++ implementation: reconstructed, high confidence for the observed read/write flow.
 - mallopt option semantics, runtime reachability and behavior on other engine builds: unknown / unverified.
 
