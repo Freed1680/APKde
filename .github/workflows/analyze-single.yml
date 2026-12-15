@@ -386,7 +386,7 @@ jobs:
             echo "Analyzing $rel"
             set +e
             file_timeout=30m
-            if [[ "$rel" == assets/engine/e161.bin || "$rel" == assets/engine/e173.bin ]]; then file_timeout=130m; fi
+            if [[ "$rel" == */assets/engine/e161.bin || "$rel" == */assets/engine/e173.bin ]]; then file_timeout=130m; fi
             if [ -f "$ghidra_project_root/$project.gpr" ]; then
               timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
                 -process "$(basename "$so")" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
