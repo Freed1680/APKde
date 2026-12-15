@@ -1,0 +1,45 @@
+# Native recovery status
+
+Source of truth: original launcher.apk in Freed1680/APKde.
+APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80.
+
+## Evidence classification
+
+### Recovered
+
+- Original ELF payloads assets/engine/e161.bin and assets/engine/e173.bin from the APK.
+- Exact GNU Build ID relationships:
+  - e161.bin ↔ libg161.so: 40ee2db13beb1504dd8652e743153dff06e46a9d.
+  - e173.bin ↔ libgtav.so: 46cdde8e7217738c7749f76a787b5c74c9f4ef25.
+- ELF headers, program headers, dynamic metadata, strings, DEX declarations, JNI exports and RegisterNatives evidence where present.
+- Java/Smali declarations and call sites recovered from DEX/Apktool output.
+
+### Reconstructed
+
+- Ghidra function indexes and decompiler pseudocode for the two engine payloads. These are analysis output, not original C/C++ source.
+- NSMemoryBridge.cpp and ns_memory_layout.hpp: independently authored C++ reconstruction of the observed NSMemory read/limit/purge behavior. Build-ID-gated, bounds-checked and not integrated into the shipping APK.
+- Any future C++/Rust modules authored from verified call sites and behavior must be recorded here with source evidence, assumptions, confidence and tests.
+
+### Unknown / not recovered
+
+- The original source tree, original comments, original build system and original C++ class/type definitions for the game engine.
+- Exact semantics for functions that remain auto-named, unresolved indirect calls and incomplete decompilations.
+- Runtime-only loading, thread behavior, JNI reachability and behavior on devices/OS versions until observed.
+- Semantic names for numeric mallopt options -104 and -101.
+
+## Native payload recovery policy
+
+1. Analyze e161.bin and e173.bin directly; the matching .so wrappers are not substitutes for their code-bearing ELF payloads.
+2. Require exact Build ID matching before applying version-specific offsets or correlating wrapper code to payload code.
+3. Preserve the full function index, including deferred/failed/no-body statuses.
+4. Resume Ghidra exports from cached projects. Do not overwrite already exported functions; retry only deferred/failed entries.
+5. Compare corresponding functions across e161/e173 by normalized instruction/structure evidence, call graph, strings and data references before assigning common semantic names.
+6. Never translate pseudocode mechanically and label it recovered source.
+7. Keep C/C++ as the conservative JNI/NDK ABI integration baseline. Introduce Rust only for independently reconstructed modules with stable C ABI boundaries and testable behavior.
+8. Do not replace prebuilt engine libraries or modify the shipping APK until ABI compatibility and on-device behavior are verified.
+
+## Confidence labels
+
+- High: directly supported by DEX/ELF metadata, exact Build ID, direct call-site or cross-reference evidence.
+- Medium: supported by multiple independent static signals, but some control/data flow is unresolved.
+- Low: inferred from names, strings, nearby code or similarity only. Must remain explicitly marked as a hypothesis.
