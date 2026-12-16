@@ -118,7 +118,7 @@ def main() -> None:
     result_root = work / "runtime"
     result_root.mkdir()
     run([
-        "java", "-cp", runtime_cp, "RarMigrationHarness",
+        "java", "-noverify", "-cp", runtime_cp, "RarMigrationHarness",
         str(result_root), str(fixtures / "valid.rar"), str(fixtures / "traversal.rar"),
         str(fixtures / "malformed.rar"), str(fixtures / "encrypted.rar"),
     ])
@@ -130,7 +130,7 @@ def main() -> None:
         f"- APK SHA-256: {hashlib.sha256(a.apk.read_bytes()).hexdigest()}",
         f"- DEX files converted: {len(jars)} ({', '.join(p.name for p in jars)})",
         "- Execution target: exact NSModFiles.add bytecode from the built APK, converted from DEX to JVM class files.",
-        "- Environment: host JVM with Android API stubs; not Android ART/device validation.",
+        "- Environment: host JVM with Android API stubs and verifier disabled because dex2jar does not emit JVM stack-map frames for Android exception handlers; not Android ART/device validation.",
         "- Cases: valid RAR4, path traversal containment, malformed/encrypted RAR rejection and staging cleanup, ZIP regression, RPF regression.",
         "- All six runtime assertions passed.",
         "",
