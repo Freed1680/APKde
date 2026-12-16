@@ -93,6 +93,22 @@ jobs:
           echo "===== $payload option XREFs ====="
           cat "$out/option-xrefs.tsv"
 
+      - name: Export ROS host helper-result flow for e161 and e173
+        run: |
+          set -euo pipefail
+          for payload in e161 e173; do
+            project="native_launcher_assets_engine_${payload}_bin"
+            out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+            mkdir -p "$out"
+            timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
+              -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+              -postScript ExportRosHostResultXrefs.java "$out/ros-host-result-xrefs.tsv" > "analysis/ghidra/${payload}-host-result.log" 2>&1
+            test -s "$out/ros-host-result-xrefs.tsv"
+            test -s "$out/ros-host-result-functions.c"
+            cat "$out/ros-host-result-xrefs.tsv"
+          done
+            analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-result-xrefs.tsv\n            analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-result-functions.c\n            analysis/ghidra/e161-host-result.log\n            analysis/ghidra/launcher/assets/engine/e173.bin/ros-host-result-xrefs.tsv\n            analysis/ghidra/launcher/assets/engine/e173.bin/ros-host-result-functions.c\n            analysis/ghidra/e173-host-result.log
+
       - name: Upload XREF evidence
         uses: actions/upload-artifact@v4
         with:
