@@ -19,10 +19,10 @@ public class ExportRosOptionXrefs extends GhidraScript {
             return;
         }
         String programName = currentProgram.getName();
-        boolean isE173 = programName.contains("e173");
-        String[] targets = isE173
-            ? new String[] {"047b6268", "047b6280", "047a25e8", "03f7c5d0"}
-            : new String[] {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
+        if (!programName.contains("e161")) {
+            throw new Exception("No independently verified ROS option-global addresses for " + programName);
+        }
+        String[] targets = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
         File output = new File(args[0]);
         File parent = output.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
