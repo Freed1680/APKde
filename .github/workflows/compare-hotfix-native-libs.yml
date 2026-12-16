@@ -24,10 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GH_TOKEN: \${{ github.token }}
-      TAG: \${{ inputs.release_tag }}
-      LEGACY_APK: \${{ inputs.legacy_apk }}
-      HOTFIX_APK: \${{ inputs.hotfix_apk }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag }}
+      LEGACY_APK: ${{ inputs.legacy_apk }}
+      HOTFIX_APK: ${{ inputs.hotfix_apk }}
     steps:
       - name: Validate and prepare
         shell: bash
