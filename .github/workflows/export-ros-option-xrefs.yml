@@ -61,9 +61,10 @@ jobs:
           for payload in e161 e173; do
             project="native_launcher_assets_engine_${payload}_bin"
             out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
-            timeout 25m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
+            mkdir -p "$out"
+            timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
               -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-              -postScript ExportNativeReport.java "$out" > "analysis/ghidra/${payload}-xref.log" 2>&1
+              -postScript ExportRosOptionXrefs.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-xref.log" 2>&1
             test -s "$out/option-xrefs.tsv"
             echo "===== $payload option XREFs ====="
             cat "$out/option-xrefs.tsv"
