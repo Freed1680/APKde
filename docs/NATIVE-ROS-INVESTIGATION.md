@@ -1,0 +1,195 @@
+# Launcher / Native ROS investigation notes
+
+**Status date:** 2026-12-16  
+**Source repository:** `Freed1680/APKde`  
+**Primary source of truth:** original `launcher.apk`  
+**APK SHA-256:** `15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80`
+
+This document consolidates the current evidence about the launch-ticket path, server-host configuration, Native Engine ROS-related symbols, and the custom-server integration boundary. It is an investigation record, not an implementation specification. Do not treat unresolved endpoint names or protocol details as established facts.
+
+## 1. Executive summary
+
+1. The launcher obtains a game-launch ticket from the configured GWSC API and passes it to the Native Activity as `GTAV_LAUNCH_TOKEN`; the email is passed as `GTAV_LAUNCH_EMAIL`.
+2. The configured host is currently reused for two distinct purposes:
+   - GWSC API base URL: `https://<host>/gwsc/api...`
+   - Native Engine argument: `-rosHost=<host>`
+3. The custom Worker repository `Xddx1680/gwsc` currently demonstrates only the `/gwsc/api/` route and forwards those requests to the Supabase `gwsc_api` RPC. Its source does not demonstrate ROS transaction endpoints.
+4. The Native Engine payload contains symbols for ROS multiplayer privilege checks, ROS geolocation, and game transaction HTTP tasks such as session start, heartbeat, session restart, catalog and balance.
+5. Exact ROS endpoint paths, HTTP methods, request/response schemas, token expectations, and the runtime call path have **not** yet been recovered. Do not invent endpoints or change the Worker to guessed routes.
+6. The Rockstar Online ban notice is a separate observed symptom. The current static evidence does not establish that a particular ROS request causes that screen, nor does it establish that the notice can or should be bypassed. This work concerns compatibility with a separately operated, authorized custom service.
+
+## 2. Launcher-to-Native launch path
+
+### 2.1 Host selection
+
+Recovered from `LauncherActivity.smali`:
+
+- `chosenServer()` reads `SharedPreferences` key `server`, trims the value, and treats a value equal to `gwsc.defaultHost` (case-insensitive) as empty/default.
+- `serverHost()` returns `gwsc.defaultHost` when the selected host is empty; otherwise it returns the chosen custom host.
+- The server settings dialog provides a host field and persists the custom host through the dialog callback.
+- The dialog also exposes a self-signed-certificate option and a workaround option. Disabling certificate verification is not recommended.
+
+### 2.2 GWSC API client
+
+Recovered from `GwscClient.smali`:
+
+- The API base URL is constructed as `https://<host>/gwsc/api...`.
+- Requests use the launcher session bearer token.
+- The Worker repository `Xddx1680/gwsc` routes `/gwsc/api/` to the Supabase RPC `gwsc_api`.
+- The Worker source currently returns HTTP 404 for paths outside its `/gwsc/api/` route. No ROS route implementation has been demonstrated in that repository.
+
+### 2.3 Game launch ticket and argument construction
+
+Recovered from `LauncherActivity$98.smali`:
+
+- The launcher receives the `/game-launch` response and validates the ticket string against a token-like character/length pattern.
+- It constructs launch arguments including:
+  - `-fuzzyBuild=<build-report>`
+  - `-rosHost=<server-host>`
+  - optional `-rlsslnocert` when the self-signed-certificate workaround is enabled
+  - optional `-StraightIntoFreemode` when the online launch option is enabled
+  - any additional configured argument suffix.
+- It then calls the Native Activity launch path with the ticket as a separate value.
+
+The ticket is not the same thing as the `buildReport`. The build report is generated from the build/certificate identity check and sent with the `/game-launch` request. The returned game-launch ticket is passed separately to the Native Activity.
+
+### 2.4 Native Activity environment
+
+Recovered from `GTAVNativeActivity.smali` around its `onCreate()` setup:
+
+- Launch arguments are exported as `GTAV_EXTRA_ARGS`.
+- The game-launch ticket is exported as `GTAV_LAUNCH_TOKEN`.
+- The account email is exported as `GTAV_LAUNCH_EMAIL`.
+- Other setup values include `GTAV_VULKAN_DRIVER`, `GTAV_GAME_DIR`, and `GTAV_USER_DIR`.
+- Intent extras are removed after the environment values are set.
+
+**Conclusion:** the game-launch ticket does reach the Native Activity environment. Previous uncertainty about whether the ticket was passed should be considered resolved by this Smali evidence. This does not yet prove which Native Engine function consumes it or how it is authenticated against a ROS service.
+
+## 3. Native Engine ROS / multiplayer evidence
+
+### 3.1 Payload identity
+
+Recovered Build ID relationships:
+
+| Payload | Matching packaged library | GNU Build ID |
+|---|---|---|
+| `assets/engine/e161.bin` | `libg161.so` | `40ee2db13beb1504dd8652e743153dff06e46a9d` |
+| `assets/engine/e173.bin` | `libgtav.so` | `46cdde8e7217738c7749f76a787b5c74c9f4ef25` |
+
+### 3.2 Relevant native symbols found in Ghidra ELF analysis
+
+The following symbols are present in the native ELF analysis metadata:
+
+- `network_commands::CommandHaveRosMultiplayerPriv`
+- `lobby_commands::CommandLobbyAutoMultiplayerMenu`
+- `rage::rlRosGetGeolocationInfoTask` methods, including task name, diagnostic channel and service method accessors
+- `rage::rlRosHttpFilter::GetUserAgentString`
+- `SessionStartGameTransactionHttpTask` service endpoint / task metadata methods
+- `HeartBeatGameTransactionHttpTask` service endpoint / task metadata methods
+- `SessionRestartGameTransactionHttpTask` service endpoint / task metadata methods
+- `GetCatalogGameTransactionHttpTask` service endpoint / task metadata methods
+- `GetBalanceGameTransactionHttpTask` service endpoint / task metadata methods
+- `GameTransactionBaseHttpTask` methods for server app name, service name, HTTP verb, HTTPS use and SSL context
+- `UsesGSToken` methods on several transaction task classes
+- `GameTransactionSessionMgr` methods including `TriggerSessionStart` and `TriggerSessionRefresh`
+
+These names are strong evidence that the payload includes ROS-related multiplayer and HTTP transaction code. They are **not** evidence by themselves that each task is reached in the user's current launch mode, nor do they disclose the actual URL, HTTP verb, payload schema or server-side validation rules.
+
+### 3.3 Native entrypoint index
+
+From the e173 function index:
+
+| Function | e173 ELF virtual address | Size |
+|---|---:|---:|
+| `gtavAndroidEngineMain` | `0x007ea064` | 5,148 bytes |
+| `AppendArguments` | `0x007eba64` | 1,084 bytes |
+| `ANativeActivity_onCreate` | `0x007ed1c4` | 2,820 bytes |
+
+The addresses are ELF virtual addresses, not file offsets. The mapped JNI exports and Android entrypoints have matching sizes between e161/e173, and the mapped e173 addresses are e161 + `0x6220` for that mapped group only. Do not apply that delta globally without pairwise evidence.
+
+### 3.4 String-search limitations
+
+The Ghidra pseudocode/string searches performed so far did not find literal matches for several searched terms, including `GTAV_LAUNCH_TOKEN`, `GTAV_LAUNCH_EMAIL`, `rosHost`, `getenv`, `Social Club`, and `Rockstar` in the inspected engine pseudocode. This does **not** prove that the engine ignores these values: strings may be transformed, parsed by another component, or consumed indirectly.
+
+Searches of the native ELF analysis metadata for literal endpoint fragments such as `/gta5`, `/ros`, `session/start`, and selected ROS/cloud host fragments did not reveal endpoint paths. The metadata is primarily a symbol/function analysis index, not a complete endpoint map.
+
+## 4. Backend integration boundary
+
+Current configuration in the inspected branch:
+
+```properties
+SERVER_HOST=gwsc.ytpm123q.workers.dev
+WEB_URL=https://roscaelifer.thevakhovske.eu.org/
+SELF_SIGNED_CERT=1
+```
+
+The same `SERVER_HOST` is currently used by the launcher both for GWSC API requests and as the value of `-rosHost`.
+
+This creates an important architectural concern:
+
+- GWSC authentication/game-launch API and Native Engine ROS transaction services are distinct interfaces.
+- The current Worker source proves the GWSC API forwarding path, but does not prove it implements the ROS service contract expected by the Native Engine.
+- Therefore, a single host value may be insufficient unless the Worker is deliberately extended to proxy/implement both protocols.
+
+**Likely architecture to evaluate (not yet implemented):**
+
+- `GWSC_API_HOST`: launcher login, session and game-launch ticket API.
+- `ROS_SERVICE_HOST`: the separately operated ROS-compatible service passed to the Native Engine via `-rosHost`.
+
+Keep these as separate configuration values unless subsequent source/runtime evidence proves a single gateway correctly serves both protocols. Preserve backwards compatibility when designing any configuration migration.
+
+## 5. Build identity / integrity check context
+
+The launcher integrity verifier in the inspected source checks the packaged native-library set and signing certificate identity. The expected certificate fingerprint found in the decompiled verifier was:
+
+`28b054bc29f9c9ed2810587edee67a3e19df31f5c9c11bf117224903f5096b0b`
+
+The expected native library names included:
+
+- `libgtav.so`
+- `libfzvulkan.so`
+- `libhook_impl.so`
+- `libmain_hook.so`
+- `libfile_redirect_hook.so`
+- `libgsl_alloc_hook.so`
+
+The verifier's build identity report is separate from the game-launch ticket. Any custom-signing changes must preserve native library integrity checks and must be validated against the exact packaged APK. Do not treat a successful launcher start as proof that all Native Engine network services are compatible.
+
+## 6. Evidence status matrix
+
+| Question | Current status | Evidence / limitation |
+|---|---|---|
+| Does launcher choose a configurable host? | **Recovered** | `chosenServer()`, `serverHost()`, preferences and dialog Smali |
+| Is that host used for GWSC API? | **Recovered** | `GwscClient.smali` constructs `https://host/gwsc/api...` |
+| Is the same host passed as `-rosHost`? | **Recovered** | `LauncherActivity$98.smali` argument construction |
+| Does game-launch ticket reach Native Activity? | **Recovered** | `GTAV_LAUNCH_TOKEN` environment setup in `GTAVNativeActivity.smali` |
+| Does native payload contain ROS/multiplayer transaction code? | **Recovered at symbol level** | Native ELF/Ghidra symbol metadata |
+| Which function consumes `GTAV_LAUNCH_TOKEN`? | **Unknown** | Runtime/data-flow consumer not yet traced |
+| Exact ROS endpoint paths and methods? | **Unknown** | No reliable endpoint constants/schema recovered |
+| ROS request/response schemas and token rules? | **Unknown** | Requires function-body/data-flow or authorized service protocol evidence |
+| Does a particular ROS response cause the observed ban notice? | **Unknown** | No causal request/response trace |
+| Does current Worker implement ROS? | **Not demonstrated; current source indicates no** | Worker routes `/gwsc/api/`; other paths return 404 |
+
+## 7. Next investigation steps
+
+1. Inspect the smaller files inside AnalysisReport #28 (artifact `16961146941`) for native string tables, relocation/import data, cross-reference exports and any endpoint-oriented report beyond `native/native-elf-analysis.json`.
+2. Recover and review the pseudocode for `AppendArguments`, the transaction task `GetServiceEndpoint` / `GetServiceMethod` methods, `UseHttps`, `GetSslCtx`, and the session manager trigger functions. The current pseudocode file is roughly 198 MB; the archive reader's per-file read limit has prevented retrieving the whole file directly. This is a tooling/read-size limitation, not evidence that the code is absent.
+3. Trace references to the launch environment values and `-rosHost` through native startup, argument parsing and HTTP service construction.
+4. Compare e161/e173 function bodies and data references before assigning common semantics or offsets.
+5. Obtain the custom service's own documented API contract or inspect its implementation. Do not infer routes from mangled C++ symbol names.
+6. Only after endpoint paths, methods, TLS requirements and request/response schemas are evidenced, design the separate ROS host configuration and implement a compatible service adapter.
+7. Validate with a test account and authorized private service. Keep account restrictions and official-service enforcement separate from private-service compatibility testing.
+
+## 8. Provenance / artifacts
+
+- Original APK: `launcher.apk`, SHA-256 recorded at the top of this document.
+- Native recovery workspace: `native-reconstruction/README.md`, `RECOVERY-STATUS.md`, `ENGINE-ENTRYPOINTS.md`, and `engine-jni-map.tsv`.
+- Ghidra AnalysisReport run #28: artifact `16961146941`, run `49700042302`, commit `6305ea3`.
+- Relevant engine function index addresses: e173 function index in the above AnalysisReport.
+- Launcher host selection: `LauncherActivity.smali`, methods `chosenServer()` and `serverHost()`.
+- Launch arguments and ticket: `LauncherActivity$98.smali`.
+- Native Activity environment setup: `GTAVNativeActivity.smali`, `onCreate()`.
+- GWSC API client: `GwscClient.smali`.
+- Worker implementation: `Xddx1680/gwsc`, `src/index.js`.
+
+All Ghidra pseudocode is decompiler output, not original C/C++ source. Keep the recovered / reconstructed / unknown distinction in all future notes.
