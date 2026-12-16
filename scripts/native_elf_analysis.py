@@ -72,7 +72,7 @@ def main():
     strings_dir.mkdir(parents=True, exist_ok=True)
     for item in records:
         safe_name = item["path"].replace("/", "__") + ".txt"
-        (strings_dir / safe_name).write_text("\\n".join(item["strings"]) + "\\n", encoding="utf-8")
+        (strings_dir / safe_name).write_text("\n".join(item["strings"]) + "\n", encoding="utf-8")
     report = {
         "schema": 1, "mode": "static-elf-inventory",
         "library_count": len(paths), "tools": tools, "libraries": records,
