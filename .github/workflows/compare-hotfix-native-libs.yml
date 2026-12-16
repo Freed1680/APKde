@@ -107,12 +107,11 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import pathlib, struct, subprocess
-          targets = (0x725bfc, 0x103f9d8)
-          pairs = (("e161", "legacy-e161.bin", "hotfix-e161.bin"),
-                   ("e173", "legacy-e173.bin", "hotfix-e173.bin"))
+          pairs = (("e161", "legacy-e161.bin", "hotfix-e161.bin", (0x71f9dc, 0x1037cac)),
+                   ("e173", "legacy-e173.bin", "hotfix-e173.bin", (0x725bfc, 0x103f9d8)))
           root = pathlib.Path("inputs/extracted")
           out = pathlib.Path("reports/engine-patch-targets.txt")
-          def inspect(path):
+          def inspect(path, targets):
               data = path.read_bytes()
               h = struct.unpack_from("<16sHHIQQQIHHHHHH", data, 0)
               if h[2] != 183: raise ValueError(f"{path}: ELF machine is not AArch64 ({h[2]})")
@@ -140,13 +139,14 @@ jobs:
                           break
                   results.append((rva, found))
               return bid, results
-          lines = ["V2 CleanPacks.armNative target-pattern check",
-                   "Targets inferred from direct V2 AArch64 disassembly; mask=0x3a000000 expected=0x28000000.",
+          lines = ["V2 CleanPacks.armNative engine-specific target-pattern check",
+                   "e161 RVAs: 0x71f9dc, 0x1037cac; e173 RVAs: 0x725bfc, 0x103f9d8.",
+                   "Targets transcribed from each corresponding V2 library disassembly; mask=0x3a000000 expected=0x28000000.",
                    "This is a static byte-pattern check, not runtime compatibility proof.", ""]
           all_results = {}
-          for version, old_name, new_name in pairs:
+          for version, old_name, new_name, targets in pairs:
               for name in (old_name, new_name):
-                  bid, results = inspect(root/name)
+                  bid, results = inspect(root/name, targets)
                   all_results[name] = results
                   lines.append(f"{name}: {bid}")
                   for rva, result in results:
