@@ -125,7 +125,7 @@ Additional inspection of artifact `16961146941` established the following:
 - `socialclub` matches in the symbol metadata refer to Social Club menu/photo-related functions; they do not identify a ROS host or endpoint.
 - `native-report.json` did not contain the transaction-task names or endpoint method names searched in this follow-up. The useful transaction-task names remain in the ELF/Ghidra symbol metadata, not a recovered endpoint map.
 
-**Interpretation:** the current evidence supports the existence of transaction-task classes but does not expose their implementations or endpoint values. The incomplete string capture is an additional reason not to treat the endpoint search as exhaustive.
+**Interpretation at the time of this first inspection:** the available snapshot supported the existence of transaction-task classes but did not expose their implementations or endpoint values. The string-truncation limitation described here was subsequently resolved by the complete extraction in §3.6; endpoint absence is still not proven because URLs may be assembled dynamically or supplied by another component.
 
 ### 3.6 Complete string extraction and additional ROS findings
 
