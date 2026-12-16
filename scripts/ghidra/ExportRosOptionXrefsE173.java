@@ -107,7 +107,25 @@ public class ExportRosOptionXrefsE173 extends GhidraScript {
                 }
             }
             println("ROS_OPTION_STRINGS_FOUND " + stringsFound);
-            if (stringsFound == 0) throw new Exception("No defined e173 ROS option strings were found");
+            if (stringsFound != 2) throw new Exception("Expected both e173 ROS option strings; found " + stringsFound);
+
+            // Exact e173 globals recovered from _INIT_126 pseudocode, not a relocated e161 offset.
+            String[] targets = {
+                "047e5448", "047e5450", "047e5460",
+                "047d17c8", "047d17d0", "047d17e0",
+                "03fa5ab0"
+            };
+            for (String value : targets) {
+                Address target = toAddr(value);
+                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                int count = 0;
+                while (refs.hasNext() && !monitor.isCancelled()) {
+                    Reference ref = refs.next();
+                    emit("VERIFIED_GLOBAL_" + value, target, ref);
+                    count++;
+                }
+                println("XREF_TARGET e173.bin " + target + " references=" + count);
+            }
         }
     }
 }
