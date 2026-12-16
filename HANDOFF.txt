@@ -154,3 +154,12 @@
 - ROS XREF workflow run #8 (`49815939957`) is in progress: e161 export completed; dynamic e173 descriptor discovery is running. It uses string discovery, not an assumed global-address delta. Inspect the artifact after completion.
 - Added `scripts/ghidra/ExportRosHostInitHelpers.java` and workflow support to export e161 `FUN_02d21dfc` / `FUN_02d21f40`; this was added after run #8 started, so it requires the next workflow run. Tests for the helper-export workflow change passed.
 - Next: inspect run #8's e173 results, then run the updated workflow to extract the two e161 host-initialization helpers. Continue tracing whether the custom cloud host feeds the service-scoped `rlRosServiceAccessTokenStore` used by GameTransactions.
+
+
+## CONTINUATION UPDATE — e173 option globals recovered (2026-12-16)
+- e173 dynamic scan completed successfully in workflow run #8 (`49815939957`), artifact `17009507959`. It found both option strings and direct `_INIT_126` pseudocode at `0x02d72408`.
+- e173 `rosHost` node is `0x047e5448`, value slot `0x047e5450`, next pointer `0x047e5460`; `rlrosdomainenv` node is `0x047d17c8`, value slot `0x047d17d0`, next pointer `0x047d17e0`; list head is `0x03fa5ab0`. These addresses were read from e173's own initializer, not derived from e161's offset.
+- The first e173 scan found the strings/initializer but did not yet export value-slot/head XREFs. Updated `ExportRosOptionXrefsE173.java` now queries the exact verified addresses and decompiles their reference owners.
+- Updated `docs/NATIVE-ROS-INVESTIGATION.md` to remove the obsolete claim that e173 globals were still unknown and to record the e161/e173 layouts separately.
+- Workflow run #9 (`49816615255`) is now running the updated pipeline: e161 XREFs, exact e161 host-init helpers, then e173 value-slot/list-head XREFs. Tests #247 (`49816459382`) passed for the dynamic e173 exporter.
+- Next: inspect run #9 artifact. It should provide e161 helper bodies and e173 parser/value consumers; only then update the cross-version ROS conclusion.
