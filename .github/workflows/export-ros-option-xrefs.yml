@@ -44,11 +44,11 @@ jobs:
           if [ -z "$ghidra_home" ] || [ ! -x "$ghidra_home/support/analyzeHeadless" ]; then
             asset='ghidra_12.2_PUBLIC_20261016.zip'
             tag='Ghidra_12.2_build'
-            digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
-            case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
+            # SHA-256 published on the official Ghidra 12.2 release page.
+            expected_sha256='2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67'
             mkdir -p tools/ghidra
             gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
-            echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+            echo "$expected_sha256  tools/$asset" | sha256sum -c -
             unzip -q "tools/$asset" -d tools/ghidra
             ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
           fi
