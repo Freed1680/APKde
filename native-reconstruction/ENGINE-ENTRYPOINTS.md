@@ -14,6 +14,6 @@ Source provenance:
 - Primary Ghidra index artifact: AnalysisReport artifact 16796484379 (run 49356896092).
 - Supplemental Ghidra export: AnalysisReport artifact 16916446959 (run 49604199348). It contains `e161.bin` and `e173.bin` pseudocode files (15.7 MB and 17.9 MB respectively) plus separate function indexes. The Android entrypoint and JNI rows are present in both indexes and marked `decompile_status=ok`; this confirms successful decompiler output was recorded for those entries, but does not make that output original source.
 - Smali declarations: CleanSourceProject artifact 16911044348 (run 49605508869), GTAVNativeActivity.smali lines 1010-1062.
-- Source APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80.
+- Source APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744.
 
 The listed functions were marked decompile_status=ok in the prior Ghidra function indexes. Their pseudocode must still be reviewed for decompiler artifacts before use.

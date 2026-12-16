@@ -51,10 +51,20 @@ Local build:
 
 ## Evidence provenance
 
-- Source APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80
+- Source APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744
 - JNI declarations: CleanSourceProject artifact 16911044348, GTAVNativeActivity.smali lines 1010-1062.
 - Engine function indexes and pseudocode: AnalysisReport artifact 16916446959, run 49604199348.
 - Primary cross-version map: engine-jni-map.tsv, based on AnalysisReport artifact 16796484379.
 - Source of truth and recovery policy: RECOVERY-STATUS.md.
 
 Ghidra pseudocode is never labelled original source. Every future module must identify exact evidence, confidence, tests and per-version function mapping.
+
+
+## Reconstructed JNI behavior
+
+Two JNI handlers are now implemented from matching e161/e173 Ghidra pseudocode and verified V2 Smali descriptors:
+
+- `nativeSetDisplayRefreshRate(float)`: no-op in both payload builds.
+- `nativeSetTextInputVisible(boolean)`: no-op in both payload builds.
+
+The implementations are isolated in `reconstructed/GTAVNativeActivityNoopHandlers.cpp`, compiled by the host tests and Android NDK workflow, but are not linked into or substituted for the shipping engine. The other 16 JNI handlers remain declarations until their behavior is reconstructed and tested.

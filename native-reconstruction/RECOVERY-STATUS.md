@@ -1,7 +1,7 @@
 # Native recovery status
 
-Source of truth: original launcher.apk in Freed1680/APKde.
-APK SHA-256: 15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80.
+Source of truth: latest original launcherV2.apk in Freed1680/APKde; launcher.apk is legacy/reference only.
+APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744.
 
 ## Evidence classification
 
@@ -47,3 +47,8 @@ The prior Ghidra indexes contain 18 Java native exports from GTAVNativeActivity,
 - High: directly supported by DEX/ELF metadata, exact Build ID, direct call-site or cross-reference evidence.
 - Medium: supported by multiple independent static signals, but some control/data flow is unresolved.
 - Low: inferred from names, strings, nearby code or similarity only. Must remain explicitly marked as a hypothesis.
+
+## Additional reconstructed JNI handlers (2026-12-16)
+
+- `GTAVNativeActivity.nativeSetDisplayRefreshRate(float)` and `nativeSetTextInputVisible(boolean)` have a four-byte return-only body in both e161.bin and e173.bin Ghidra output. Their V2 Smali descriptors are `(F)V` and `(Z)V`.
+- Implementations are in `reconstructed/GTAVNativeActivityNoopHandlers.cpp`. Confidence: high for the observed no-op behavior in these exact Build ID-matched payloads. These are reconstructed C++ implementations, not original source, and are not linked into the shipping APK.

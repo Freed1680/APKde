@@ -9,3 +9,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(gtav_jni_abi_contract OBJECT tests/gtav_jni_abi_test.cpp)
 target_include_directories(gtav_jni_abi_contract PRIVATE include)
 target_compile_options(gtav_jni_abi_contract PRIVATE -Wall -Wextra -Werror)
+
+
+# High-confidence reconstructed no-op JNI handlers; deliberately not linked into the game APK.
+add_library(gtav_jni_reconstructed_handlers OBJECT reconstructed/GTAVNativeActivityNoopHandlers.cpp)
+target_include_directories(gtav_jni_reconstructed_handlers PRIVATE include)
+target_compile_options(gtav_jni_reconstructed_handlers PRIVATE -Wall -Wextra -Werror)

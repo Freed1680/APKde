@@ -2,7 +2,7 @@
 
 #include <jni.h>
 
-// Recovered from work/launcher/smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali.
+// Recovered from work/launcherV2/smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali.
 // ELF symbols and per-version addresses/sizes: ../engine-jni-map.tsv.
 // All 18 methods are static Java natives, so JNI receives jclass.
 // Declarations only: behavior remains UNKNOWN until reviewed evidence supports it.
