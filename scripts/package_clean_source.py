@@ -27,7 +27,7 @@ def copy_native_reconstruction(project: Path, output: Path):
             copied_indexes += 1
 
             with index.open(encoding="utf-8", errors="replace", newline="") as stream:
-                rows = list(csv.DictReader(stream, delimiter="\\t"))
+                rows = list(csv.DictReader(stream, delimiter="\t"))
             has_file_backed_code = any(
                 int(row.get("body_addresses") or row.get("body_bytes") or 0) > 1 for row in rows
             )
@@ -114,7 +114,7 @@ def copy_native_reconstruction(project: Path, output: Path):
             ])
             lines.extend(f"- {name}" for name in sorted(symbol_only))
         (destination / "GHIDRA-EXPORT-README.md").write_text(
-            "\\n".join(lines) + "\\n", encoding="utf-8"
+            "\n".join(lines) + "\n", encoding="utf-8"
         )
 
     return copied_c, copied_indexes, symbol_only, summaries
@@ -272,7 +272,7 @@ def package(project: Path, output: Path, require_native: bool = False):
         )
         content = content.replace(
             "| `keep/` | Keep list",
-            "| `java-source/` | Java ที่ JADX สร้างกลับจาก DEX เพื่ออ่านประกอบ ไม่ใช่ original source |\n| `native-reconstruction/` | Ghidra pseudocode + function indexes ที่สร้างกลับจาก ELF; ไม่ใช่ C/C++ ต้นฉบับ |\n| `keep/` | Keep list"
+            "| `java-source/` | Java ที่ JADX สร้างกลับจาก DEX เพื่ออ่านประกอบ ไม่ใช่ original source |\n| `native-reconstruction/` | C++/JNI workspace, CMake, tests และ Ghidra pseudocode/indexes พร้อม provenance; ไม่ใช่ source ต้นฉบับ |\n| `keep/` | Keep list"
         )
         readme.write_text(content, encoding="utf-8")
 
@@ -284,14 +284,29 @@ def package(project: Path, output: Path, require_native: bool = False):
         "native_pseudocode_files": native_c,
         "native_function_indexes": native_indexes,
         "native_symbol_only_indexes": symbol_only,
-        "independently_reconstructed_sources": sorted(\n            "native-reconstruction/" + str(path.relative_to(output / "native-reconstruction"))\n            for path in (output / "native-reconstruction" / "reconstructed").rglob("*")\n            if path.is_file() and path.suffix in {".cpp", ".hpp", ".h"}\n        ),\n        "native_reconstruction_build_files": [\n            path for path in (\n                "native-reconstruction/CMakeLists.txt",\n                "native-reconstruction/include/gtav_jni_contract.hpp",\n                "native-reconstruction/README.md",\n            ) if (output / path).is_file()\n        ],\n        "native_reconstruction_tests": sorted(\n            "native-reconstruction/tests/" + path.name\n            for path in (output / "native-reconstruction" / "tests").glob("*") if path.is_file()\n        ),
+        "independently_reconstructed_sources": sorted(
+            "native-reconstruction/" + str(path.relative_to(output / "native-reconstruction"))
+            for path in (output / "native-reconstruction" / "reconstructed").rglob("*")
+            if path.is_file() and path.suffix in {".cpp", ".hpp", ".h"}
+        ),
+        "native_reconstruction_build_files": [
+            path for path in (
+                "native-reconstruction/CMakeLists.txt",
+                "native-reconstruction/include/gtav_jni_contract.hpp",
+                "native-reconstruction/README.md",
+            ) if (output / path).is_file()
+        ],
+        "native_reconstruction_tests": sorted(
+            "native-reconstruction/tests/" + path.name
+            for path in (output / "native-reconstruction" / "tests").glob("*") if path.is_file()
+        ),
         "native_recovery_status": "native-reconstruction/RECOVERY-STATUS.md",
         "engine_entrypoint_map": "native-reconstruction/engine-jni-map.tsv",
         "native_export_summaries": native_summaries,
         "jni_binding_records": jni_binding_count,
         "jni_libraries_analyzed": jni_library_count,
         "raw_analysis_reports": "separate AnalysisReport artifact",
-        "source_authenticity": "Smali is decoded from DEX; Java is reconstructed by JADX; native pseudocode is reconstructed by Ghidra. None is claimed as original source."
+        "source_authenticity": "Smali is decoded from DEX; Java is reconstructed by JADX; Ghidra pseudocode and independently authored C++ modules are reconstructed artifacts. None is claimed as original source."
     }
     (output / "CLEAN-SOURCE-MANIFEST.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
