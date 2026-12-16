@@ -1,4 +1,4 @@
-name: Test RAR Migration Runtime
+name: Test RAR Migration on Android ART
 
 on:
   workflow_dispatch:
@@ -13,9 +13,9 @@ permissions:
   contents: read
 
 jobs:
-  rar-runtime:
+  rar-art:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,12 +31,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$MIGRATION_RUN_ID" =~ ^[0-9]+$ ]]
-          mkdir -p incoming
+          mkdir -p incoming out
           gh run download "$MIGRATION_RUN_ID" --repo "$GITHUB_REPOSITORY" --name RAR-Migrated-APK --dir incoming
           APK=$(find incoming -name RAR-Migrated.apk -print -quit)
           test -n "$APK"
           echo "MIGRATED_APK=$APK" >> "$GITHUB_ENV"
-      - name: Install Android API stubs
+      - name: Install Android SDK, emulator and build tools
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -45,31 +45,74 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install "platforms;android-35"
+          "$SDKMANAGER" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "platform-tools" \
+            "emulator" \
+            "system-images;android-35;google_apis;x86_64"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-      - name: Download dex2jar
+      - name: Prepare emulator-only target APK and instrumentation APK
         run: |
           set -euo pipefail
-          mkdir -p tools
-          curl -fsSL -o tools/dex2jar.zip "https://github.com/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip"
-          unzip -q tools/dex2jar.zip -d tools/dex2jar
-          D2J=$(find tools/dex2jar -name d2j-dex2jar.sh -print -quit)
-          test -n "$D2J"
-          chmod +x "$D2J"
-          echo "DEX2JAR=$D2J" >> "$GITHUB_ENV"
-      - name: Execute migrated DEX against archive fixtures
-        run: |
-          set -euo pipefail
-          python3 scripts/test_rar_migration_jvm.py \
+          SDK_ROOT="$ANDROID_HOME"
+          BT="$SDK_ROOT/build-tools/35.0.0"
+          ANDROID_JAR="$SDK_ROOT/platforms/android-35/android.jar"
+          python3 scripts/prepare_rar_art_test.py \
             --apk "$MIGRATED_APK" \
-            --dex2jar "$DEX2JAR" \
-            --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" \
-            --harness tests/rar/RarMigrationHarness.java \
-            --report out/RAR-JVM-TEST-REPORT.md
-          cat out/RAR-JVM-TEST-REPORT.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+            --output out/target-java-only.apk \
+            --report out/TARGET-APK-PREP.md
+
+          mkdir -p out/test-classes out/test-dex
+          javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
+            -d out/test-classes tests/rar/RarTestInstrumentation.java
+          mapfile -t CLASS_FILES < <(find out/test-classes -name '*.class' -print)
+          "$BT/d8" --min-api 26 --lib "$ANDROID_JAR" \
+            --output out/test-dex "${CLASS_FILES[@]}"
+          test -s out/test-dex/classes.dex
+
+          "$BT/aapt" package -f \
+            -M tests/rar/instrumentation-AndroidManifest.xml \
+            -I "$ANDROID_JAR" \
+            -F out/rar-instrumentation-unsigned.apk
+          (cd out/test-dex && "$BT/aapt" add "$GITHUB_WORKSPACE/out/rar-instrumentation-unsigned.apk" classes.dex)
+
+          keytool -genkeypair -v -keystore out/rar-test.keystore \
+            -storepass android -keypass android -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+          "$BT/zipalign" -f 4 out/target-java-only.apk out/target-aligned.apk
+          "$BT/apksigner" sign --ks out/rar-test.keystore --ks-pass pass:android --key-pass pass:android \
+            --out out/rar-target-test.apk out/target-aligned.apk
+          "$BT/zipalign" -f 4 out/rar-instrumentation-unsigned.apk out/instrumentation-aligned.apk
+          "$BT/apksigner" sign --ks out/rar-test.keystore --ks-pass pass:android --key-pass pass:android \
+            --out out/rar-instrumentation.apk out/instrumentation-aligned.apk
+          "$BT/apksigner" verify --verbose out/rar-target-test.apk
+          "$BT/apksigner" verify --verbose out/rar-instrumentation.apk
+      - name: Run exact migrated DEX code on Android ART
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: RAR-JVM-Runtime-Test-Report
-          path: out/RAR-JVM-TEST-REPORT.md
-          if-no-files-found: error
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r out/rar-target-test.apk
+            adb install -r out/rar-instrumentation.apk
+            adb shell am instrument -w -r com.thegwchr.fuzzy.rartest/com.thegwchr.fuzzy.rartest.RarTestInstrumentation \
+              | tee out/RAR-ART-TEST-RESULTS.txt
+            grep -q "INSTRUMENTATION_CODE: -1" out/RAR-ART-TEST-RESULTS.txt
+            grep -q "passed=6" out/RAR-ART-TEST-RESULTS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RAR-Android-ART-Test-Report
+          path: |
+            out/TARGET-APK-PREP.md
+            out/RAR-ART-TEST-RESULTS.txt
+          if-no-files-found: ignore
           retention-days: 14
