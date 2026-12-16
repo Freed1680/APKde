@@ -163,3 +163,12 @@
 - Updated `docs/NATIVE-ROS-INVESTIGATION.md` to remove the obsolete claim that e173 globals were still unknown and to record the e161/e173 layouts separately.
 - Workflow run #9 (`49816615255`) is now running the updated pipeline: e161 XREFs, exact e161 host-init helpers, then e173 value-slot/list-head XREFs. Tests #247 (`49816459382`) passed for the dynamic e173 exporter.
 - Next: inspect run #9 artifact. It should provide e161 helper bodies and e173 parser/value consumers; only then update the cross-version ROS conclusion.
+
+
+## CONTINUATION UPDATE — original signer identity verified (2026-12-16)
+- Added lightweight workflow `.github/workflows/verify-source-apk-cert.yml`; run #1 (`49817007145`) succeeded and artifact `OriginalApkCertificate` (`17009708591`) contains the exact verification output.
+- The release asset `Input_APK/launcherV2.apk` was verified as SHA-256 `496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744`, signature scheme v2, signer `CN=Clean Project`.
+- Actual signer certificate SHA-256 is `5fbfc74e536ee496606d509464684554e74dd7ab4dfaed53724021ad4667bef0`, exactly matching the V2 `CleanSignature` verifier. This closes the certificate-identity question.
+- This does not reveal the private signing key. The previously generated debug-signed APKs still do not match the official certificate and cannot update the official install. Do not disable `CleanSignature`; do not claim same-package update installability until the matching private key is available.
+- Updated `native-reconstruction/RECOVERY-STATUS.md` and corrected the destination repo in `README.md` to `Tanakorn1680/launcher-source-reconstruction`.
+- Current run #9 (`49816615255`) still exports e173 option-value/list-head XREFs; its artifact has not been published yet.
