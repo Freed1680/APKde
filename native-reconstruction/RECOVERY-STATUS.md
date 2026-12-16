@@ -3,6 +3,14 @@
 Source of truth: latest original launcherV2.apk in Freed1680/APKde; launcher.apk is legacy/reference only.
 APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744.
 
+## Original APK signing identity (2026-12-16)
+
+- Verified the exact release asset `Input_APK/launcherV2.apk` with workflow run `49817007145`, artifact `OriginalApkCertificate` (`17009708591`).
+- Source SHA-256 matched the analysis input exactly: `496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744`.
+- Signature verification passed using APK Signature Scheme v2. Signer subject: `CN=Clean Project`.
+- Signer certificate SHA-256: `5fbfc74e536ee496606d509464684554e74dd7ab4dfaed53724021ad4667bef0`. This exactly matches the fingerprint expected by the V2 `CleanSignature` verifier.
+- The certificate expires 2054-04-25. This proves the original APK signer identity and the verifier fingerprint agree. It does **not** provide the private signing key. No original private key has been located; debug-signed reconstructed APKs therefore cannot be treated as installable updates over the official APK.
+
 ## Evidence classification
 
 ### Recovered
