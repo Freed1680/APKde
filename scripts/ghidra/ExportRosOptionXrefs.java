@@ -35,9 +35,12 @@ public class ExportRosOptionXrefs extends GhidraScript {
             throw new Exception("Cannot create output directory: " + parent);
         }
         Function registryConsumer = currentProgram.getFunctionManager().getFunctionAt(toAddr("02926054"));
-        if (registryConsumer != null) {
-            DecompileResults result = decompiler.decompileFunction(registryConsumer, 90, monitor);
-            try (BufferedWriter functionWriter = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(output, StandardCharsets.UTF_8));
+             BufferedWriter functionWriter = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
+            writer.write("program\\ttarget_address\\tfrom_address\\tfrom_function\\treference_type\\n");
+            functionWriter.write("/* Targeted decompilation of functions referencing ROS option globals. */\\n");
+            if (registryConsumer != null) {
+                DecompileResults result = decompiler.decompileFunction(registryConsumer, 90, monitor);
                 functionWriter.write("/* Direct decompilation at 0x02926054: " + registryConsumer.getName() + " */\\n");
                 if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
                     functionWriter.write(result.getDecompiledFunction().getC());
@@ -47,12 +50,9 @@ public class ExportRosOptionXrefs extends GhidraScript {
                     functionWriter.write("/* DECOMPILE_FAILED: " + (result == null ? "null_result" : result.getErrorMessage()) + " */\\n");
                     println("DECOMPILE_FAILED 02926054");
                 }
+            } else {
+                println("REGISTRY_CONSUMER_NOT_FOUND 02926054");
             }
-        }
-        try (BufferedWriter writer
-            writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
-            try (BufferedWriter functionWriter = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
-            functionWriter.write("/* Targeted decompilation of functions referencing ROS option globals. */\n");
             for (String value : targets) {
                 Address target;
                 try {
@@ -68,22 +68,18 @@ public class ExportRosOptionXrefs extends GhidraScript {
                     Address from = ref.getFromAddress();
                     Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                     String ownerName = owner == null ? "<no_function>" : owner.getName();
-                    writer.write(programName + "\t" + target + "\t" + from + "\t" +
-                        ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
-                        ref.getReferenceType().getName() + "\n");
+                    writer.write(programName + "\\t" + target + "\\t" + from + "\\t" +
+                        ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
+                        ref.getReferenceType().getName() + "\\n");
                     count++;
-                    boolean parserFunction = "03f763b0".equals(value) && owner != null &&
-                        "02926054".equals(owner.getEntryPoint().toString());
-                    boolean optionValueReader = ("047b0050".equals(value) || "0479c3d0".equals(value)) &&
-                        owner != null;
-                    if ((parserFunction || optionValueReader) &&
-                        emitted.add(owner.getEntryPoint().toString())) {
+                    boolean optionValueReader = ("047b0050".equals(value) || "0479c3d0".equals(value)) && owner != null;
+                    if (optionValueReader && emitted.add(owner.getEntryPoint().toString())) {
                         println("DECOMPILE_TARGET " + owner.getEntryPoint() + " " + owner.getName());
                         DecompileResults result = decompiler.decompileFunction(owner, 60, monitor);
                         if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
-                            functionWriter.write("\n/* " + owner.getEntryPoint() + " " + owner.getName() + " */\n");
+                            functionWriter.write("\\n/* " + owner.getEntryPoint() + " " + owner.getName() + " */\\n");
                             functionWriter.write(result.getDecompiledFunction().getC());
-                            functionWriter.write("\n");
+                            functionWriter.write("\\n");
                             println("DECOMPILE_OK " + owner.getEntryPoint());
                         } else {
                             println("DECOMPILE_FAILED " + owner.getEntryPoint() + " " +
@@ -92,7 +88,6 @@ public class ExportRosOptionXrefs extends GhidraScript {
                     }
                 }
                 println("XREF_TARGET " + programName + " " + target + " references=" + count);
-            }
             }
         }
     }
