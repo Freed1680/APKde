@@ -29,6 +29,11 @@ jobs:
       LEGACY_APK: ${{ inputs.legacy_apk }}
       HOTFIX_APK: ${{ inputs.hotfix_apk }}
     steps:
+      - name: Checkout audit scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Validate and prepare
         shell: bash
         run: |
