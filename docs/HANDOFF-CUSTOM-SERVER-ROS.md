@@ -81,7 +81,10 @@
 - **INFERENCE (field interpretation):** buffer ที่ `DAT_047972fc` / `DAT_047cc6fc` เป็นจุดเริ่มของ Access Info data และ `+0x88` เป็น validity byte ตามรูปแบบการอ่านใน pseudocode; ยังไม่ทราบ struct declaration, writer/populator, ความหมายของ state `3`, หรือการเชื่อมกับ ticket. อย่าตีความว่าเป็น token field โดยไม่มีหลักฐาน.
 - **CONFIRMED (e161/e173 `GetServicePath`):** ทั้งสองเวอร์ชันประกอบ path ด้วย format `%s/%d/%s/%s/%s`; อ่าน context pointer จาก `DAT_047afdc0` (e161) หรือ `DAT_047e51c0` (e173), integer ที่ context `+0x10`, และ virtual method results จาก vtable offsets `0x90`, `0xa0`, `0x88`. ความหมายเชิง semantic และค่าจริงของแต่ละ segment ยัง UNKNOWN.
 - **CONFIRMED (e173 rlInit):** pseudocode ใน artifact แสดง `rlInit` ตรวจ `DAT_047e5450` (ค่าที่เกี่ยวกับ rosHost option) แล้วเรียก `FUN_02d42c18()` เพื่อกำหนด `DAT_047d17b8`; ในอีก branch เรียก `FUN_02d42d5c()`. นี่เพิ่มหลักฐานว่า helper-result global ถูกสร้างจาก initialization path ที่มีเงื่อนไข แต่ยังไม่ระบุชนิด object หรือเชื่อมกับ `rlRosServiceAccessTokenStore`.
-- **NEXT:** ตาม writer/populator ของ Access Info fields (`DAT_047972f8`, `DAT_047972fc`, `DAT_04797ba4` ใน e161; `DAT_047cc6f8`, `DAT_047cc6fc`, `DAT_047ccfa4` ใน e173) ด้วย XREF ของ globals และค้นหา constructor/store methods; หา token/validity setter โดยไม่สมมติ field semantics. จากนั้นตาม native consumer ของ `GTAV_LAUNCH_TOKEN` เพื่อดูว่ามี data-flow มาถึง Access Info หรือไม่. คงการแยก transaction hostname จาก RAGE Cloud `-rosHost` ไว้จนกว่าจะพิสูจน์ data-flow โดยตรง.
+- **CONFIRMED (exporter change):** Commit `461615bb3837a10f2f1eaa53212e75fb7b317b01` เพิ่มการ export XREF ของ Access Info globals แยกไฟล์ `ros-access-info-xrefs.tsv` และ decompile function owners ลง `ros-access-info-functions.c` ทั้ง e161/e173; target fields e161 `047972f8`, `047972fc`, `04797ba4`, e173 `047cc6f8`, `047cc6fc`, `047ccfa4`. Repository Tests run #275 (`49870081372`) และ manual Tests #276 (`49870160515`) สำเร็จบน commit นั้น.
+- **IN PROGRESS (export runs):** Manual XREF workflow runs #15 `49870101025` และ #16 `49870205389` เริ่มบน commit `461615b`. ระหว่าง review พบ escaping ของ TSV/pseudocode newline ใน exporter ยังเก็บ backslash literal จึงแก้แล้วใน commit `f90e9371c9e80e89f0de947a7cc92120d79d5a16`; ผล TSV จาก runs #15/#16 ไม่ควรนำไป parse เป็น tab-delimited จนกว่าจะตรวจจริง. Tests run #278 (`49870308911`) บน commit `f90e937` ยัง in progress ณ handoff update.
+- **IN PROGRESS (targeted pseudocode):** Extract ROS Function Pseudocode run #9 (`49870364400`) ใช้ AnalysisReport run `49700042302` เพื่อดึงบริบท Get/Set Access Info, token/env และ transaction methods; ยังไม่มี artifact ณ เวลาอัปเดต.
+- **NEXT:** รอ runs #15/#16 และ #9 ให้จบ, ตรวจ artifact/log ของทุก run, จากนั้น dispatch XREF workflow ใหม่บน commit `f90e937` เพื่อให้ได้ TSV ที่ format ถูก. วิเคราะห์ writer call sites ใน `ros-access-info-functions.c`; ไล่ GTAV_LAUNCH_TOKEN ต่อเมื่อมี call chain เชื่อม. คงการแยก transaction hostname จาก RAGE Cloud `-rosHost` ไว้จนกว่าจะพิสูจน์ data-flow โดยตรง.
 
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
@@ -106,7 +109,10 @@
 ## 6. แหล่งหลักฐานและลิงก์
 
 - Native investigation notes: [docs/NATIVE-ROS-INVESTIGATION.md](NATIVE-ROS-INVESTIGATION.md)
-- Latest XREF artifact run #14 (completed/success; artifact `17020011299`, export discrepancy noted above): https://github.com/Freed1680/APKde/actions/runs/49838949576
+- Latest completed XREF artifact run #14: https://github.com/Freed1680/APKde/actions/runs/49838949576
+- XREF writer export runs #15/#16 (older TSV escaping, inspect only as provisional): https://github.com/Freed1680/APKde/actions/runs/49870101025 and https://github.com/Freed1680/APKde/actions/runs/49870205389
+- Corrected exporter commit: https://github.com/Freed1680/APKde/commit/f90e9371c9e80e89f0de947a7cc92120d79d5a16
+- Targeted ROS pseudocode extraction run #9: https://github.com/Freed1680/APKde/actions/runs/49870364400
 - Previous XREF artifact run #13: https://github.com/Freed1680/APKde/actions/runs/49828491971
 - Source repo: https://github.com/Freed1680/APKde
 - Related Worker repo: https://github.com/Xddx1680/gwsc
