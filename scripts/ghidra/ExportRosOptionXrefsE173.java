@@ -30,7 +30,9 @@ public class ExportRosOptionXrefsE173 extends GhidraScript {
         writer.write(kind + "\t" + target + "\t" + from + "\t" +
             ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
             ref.getReferenceType().getName() + "\n");
-        boolean runtimeConsumer = kind.startsWith("VALUE_SLOT_") || kind.equals("LIST_HEAD_CONSUMER");
+        boolean runtimeConsumer = kind.startsWith("VALUE_SLOT_") || kind.equals("LIST_HEAD_CONSUMER") ||
+            kind.equals("VERIFIED_GLOBAL_047e5450") || kind.equals("VERIFIED_GLOBAL_047d17d0") ||
+            kind.equals("VERIFIED_GLOBAL_03fa5ab0");
         boolean initializer = owner != null &&
             (owner.getName().startsWith("_INIT_") || owner.getName().startsWith("_GLOBAL__sub_I"));
         if (runtimeConsumer && owner != null && !initializer &&
