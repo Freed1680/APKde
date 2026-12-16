@@ -105,7 +105,7 @@ jobs:
           import sys
           from pathlib import Path
           src, out = Path(sys.argv[1]), Path(sys.argv[2])
-          needles = ["AppendArguments", "GetAccessInfoForService", "rlRosServiceAccessTokenStore", "SetAccessInfoForService", "SetAccessInfo", "SetAccessToken", "GetServiceIndex", "GTAV_LAUNCH_TOKEN", "rosHost", "rlrosdomainenv", "DAT_047b0048", "DAT_0479c3c8", "DAT_0479c3e0", "DAT_047e51c0", "SessionStartGameTransactionHttpTask", "HeartBeatGameTransactionHttpTask", "GetServiceEndpoint", "GetServiceMethod", "GetServiceName", "GetServicePath", "GetServerAppName", "GetHttpVerb", "UseHttps", "GetSslCtx", "UsesGSToken", "TriggerSessionStart", "TriggerSessionRefresh"]
+          needles = ["AppendArguments", "GetAccessInfoForService", "rlRosServiceAccessTokenStore", "SetAccessInfoForService", "SetAccessInfo", "SetAccessToken", "GetServiceIndex", "GTAV_LAUNCH_TOKEN", "rosHost", "rlrosdomainenv", "DAT_047b0048", "DAT_047b0058", "DAT_047b0060", "DAT_047b0068", "DAT_0479c3c8", "DAT_0479c3d0", "DAT_0479c3d8", "DAT_0479c3e0", "DAT_0479c3e8", "DAT_03f763b0", "DAT_047e51c0", "SessionStartGameTransactionHttpTask", "HeartBeatGameTransactionHttpTask", "GetServiceEndpoint", "GetServiceMethod", "GetServiceName", "GetServicePath", "GetServerAppName", "GetHttpVerb", "UseHttps", "GetSslCtx", "UsesGSToken", "TriggerSessionStart", "TriggerSessionRefresh"]
           lines = src.read_text(errors="replace").splitlines()
           result = []
           for needle in needles:
