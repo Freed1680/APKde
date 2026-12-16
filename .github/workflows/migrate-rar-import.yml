@@ -1,0 +1,104 @@
+name: Migrate RAR Import into Legacy APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      legacy_run_id:
+        description: "Legacy launcher.apk Analyze Single run ID"
+        required: true
+        default: "49607100021"
+      v2_part_run_id:
+        description: "Run ID containing Java/Smali Part 01"
+        required: true
+        default: "49867436461"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download only legacy source and V2 Java/Smali part
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEGACY_RUN_ID: ${{ inputs.legacy_run_id }}
+          V2_PART_RUN_ID: ${{ inputs.v2_part_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$LEGACY_RUN_ID" =~ ^[0-9]+$ && "$V2_PART_RUN_ID" =~ ^[0-9]+$ ]]
+          mkdir -p incoming/legacy incoming/v2
+          gh run download "$LEGACY_RUN_ID" --repo "$GITHUB_REPOSITORY" --name CleanSourceProject --dir incoming/legacy
+          gh run download "$V2_PART_RUN_ID" --repo "$GITHUB_REPOSITORY" --name APK-Analysis-Part-01-Java-Smali --dir incoming/v2
+          legacy_zip=$(find incoming/legacy -name CleanSourceProject.zip -print -quit)
+          v2_zip=$(find incoming/v2 -name 01-Java-Smali.zip -print -quit)
+          test -n "$legacy_zip" && test -n "$v2_zip"
+          mkdir -p legacy v2
+          unzip -q "$legacy_zip" -d legacy
+          unzip -q "$v2_zip" -d v2
+          test -d legacy/work/launcher
+          test -d v2/work/launcherV2
+      - name: Apply bounded RAR import patch
+        run: |
+          set -euo pipefail
+          python3 scripts/migrate_rar_import.py \
+            --legacy legacy/work/launcher \
+            --v2 v2/work/launcherV2 \
+            --report out/MIGRATION-REPORT.md
+          cat out/MIGRATION-REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Install Apktool and signer
+        run: |
+          set -euo pipefail
+          mkdir -p tools
+          curl -fsSL -o tools/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.2/apktool_3.0.2.jar"
+          gh release download v1.3.0 --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          test -s tools/apktool.jar && test -s tools/uber-apk-signer.jar
+      - name: Build patched legacy APK
+        run: |
+          set -euo pipefail
+          mkdir -p build out
+          for fw in legacy/frameworks/*.apk; do
+            [ -f "$fw" ] && java -jar tools/apktool.jar if "$fw"
+          done
+          java -jar tools/apktool.jar b legacy/work/launcher -o build/RAR-Migrated-unsigned.apk
+          test -s build/RAR-Migrated-unsigned.apk
+      - name: Sign and verify APK
+        run: |
+          set -euo pipefail
+          mkdir -p signed
+          java -jar tools/uber-apk-signer.jar -a build/RAR-Migrated-unsigned.apk -o signed --allowResign
+          apk=$(find signed -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk"
+          python3 scripts/verify_apk.py "$apk" --json out/verify.json
+          cp "$apk" out/RAR-Migrated.apk
+          sha256sum out/RAR-Migrated.apk > out/RAR-Migrated.sha256
+          {
+            echo "## RAR migration build"
+            echo "- Apktool build: passed"
+            echo "- APK signature verification: passed"
+            echo "- APK structure verification: passed"
+            echo "- Device install/runtime: not tested"
+            echo "- Signing key: workflow debug key; not the official private key"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAR-Migrated-APK
+          path: |
+            out/RAR-Migrated.apk
+            out/RAR-Migrated.sha256
+            out/MIGRATION-REPORT.md
+            out/verify.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
