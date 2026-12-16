@@ -344,5 +344,7 @@
 ## CONTINUATION UPDATE — RAR DEX inventory queued (2026-12-17)
 - Added `scripts/compare_rar_dex_classes.py` and `.github/workflows/compare-rar-dex-classes.yml` in commit `6452f0c80a1e8d12835056047e67d1fec9751c21`.
 - The workflow downloads the legacy Run #25 and HOTFIX Run #30 `CleanSourceProject` artifacts on GitHub Actions, opens their nested ZIPs, parses DEX string/type/class definition tables, and compares defined descriptors under `Lcom/thegwchr/fuzzy/Clean` and `Lcom/github/junrar/`. It does not rely on textual Smali search and does not modify either APK.
-- DEX inventory Run #1 ID `49868530945` is queued; Tests Run #271 ID `49868515806` is also queued. No DEX comparison result is available yet.
-- Next single action: inspect both runs; if successful, read `RAR-DEX-Class-Inventory` and use exact class presence/absence to compute the smallest safe RAR import patch. If the parser/test fails, fix that failure before any migration edits.
+- DEX inventory Run #1 ID `49868530945` failed because the Python parser emitted an incorrectly escaped DEX magic literal; Run #2 ID `49868722325` repeated the same parser failure. The failure was in the new analysis script, not in either APK/artifact download.
+- Corrected the byte literals in commit `8529a932fe1509f31253378eecece565159f46a9`; verified the source now checks `b"dex\\n"` and terminates strings at `b"\\0"`. Tests Run #273 (`49868870789`) passed for the preceding diagnostic commit; Tests Run #274 is in progress for the final correction.
+- DEX inventory Run #3 ID `49868931427` is in progress against the same legacy Run #25 and V2 Run #30 artifacts. No class-presence result is available yet.
+- Next single action: inspect Run #3 and Tests #274. If successful, read `RAR-DEX-Class-Inventory` and calculate the minimum Smali dependency closure. If it fails, fix the specific reported parser/format issue before any migration edits.
