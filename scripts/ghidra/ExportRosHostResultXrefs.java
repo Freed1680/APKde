@@ -1,0 +1,103 @@
+// Export the helpers selected by rlInit and XREF consumers of the helper-result handle.
+// Addresses are independently recovered per payload; never infer e173 from an e161 delta.
+// Usage: -postScript ExportRosHostResultXrefs.java <output-tsv>
+import ghidra.app.script.GhidraScript;
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+public class ExportRosHostResultXrefs extends GhidraScript {
+    private DecompInterface decompiler;
+    private BufferedWriter functionWriter;
+    private Set<String> emitted = new LinkedHashSet<>();
+
+    private void decompile(Function function, String label) throws Exception {
+        if (function == null || !emitted.add(function.getEntryPoint().toString())) return;
+        println("RESULT_FLOW_DECOMPILE " + label + " " + function.getEntryPoint() + " " + function.getName());
+        DecompileResults result = decompiler.decompileFunction(function, 60, monitor);
+        if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+            functionWriter.write("\n/* " + label + " " + function.getEntryPoint() + " " + function.getName() + " */\n");
+            functionWriter.write(result.getDecompiledFunction().getC());
+            functionWriter.write("\n");
+            println("RESULT_FLOW_DECOMPILE_OK " + function.getEntryPoint());
+        } else {
+            String error = result == null ? "null_result" : result.getErrorMessage();
+            functionWriter.write("\n/* RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + ": " + error + " */\n");
+            println("RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + " " + error);
+        }
+    }
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) throw new Exception("Missing output TSV path");
+        String programName = currentProgram.getName();
+        String[] helperAddresses;
+        String resultGlobal;
+        if (programName.contains("e161")) {
+            helperAddresses = new String[] {"02d21dfc", "02d21f40"};
+            resultGlobal = "0479c3b8";
+        } else if (programName.contains("e173")) {
+            helperAddresses = new String[] {"02d42c18", "02d42d5c"};
+            resultGlobal = "047d17b8";
+        } else {
+            throw new Exception("No independently verified ROS helper addresses for " + programName);
+        }
+
+        File output = new File(args[0]);
+        File parent = output.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new Exception("Cannot create output directory: " + parent);
+        }
+        File functionOutput = new File(parent, "ros-host-result-functions.c");
+        decompiler = new DecompInterface();
+        decompiler.openProgram(currentProgram);
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(output, StandardCharsets.UTF_8));
+             BufferedWriter funcs = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
+            functionWriter.write("/* rlInit helper bodies and helper-result global XREF consumers; Ghidra pseudocode, not original source. */\n");
+
+            for (String value : helperAddresses) {
+                Address address = toAddr(value);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    println("HOST_INIT_HELPER_MISSING " + value);
+                } else {
+                    decompile(function, "HOST_INIT_HELPER");
+                }
+            }
+
+            Address target = toAddr(resultGlobal);
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+            int count = 0;
+            while (refs.hasNext() && !monitor.isCancelled()) {
+                Reference ref = refs.next();
+                Address from = ref.getFromAddress();
+                Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                String ownerName = owner == null ? "<no_function>" : owner.getName();
+                writer.write(programName + "\t" + target + "\t" + from + "\t" +
+                    ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                    ref.getReferenceType().getName() + "\n");
+                count++;
+                if (owner != null && !owner.getName().startsWith("_INIT_") &&
+                    !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                    decompile(owner, "HELPER_RESULT_CONSUMER");
+                }
+            }
+            println("HELPER_RESULT_GLOBAL " + resultGlobal + " references=" + count);
+            if (count == 0) throw new Exception("No references found for verified helper-result global " + resultGlobal);
+        }
+    }
+}
