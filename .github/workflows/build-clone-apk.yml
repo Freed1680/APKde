@@ -1,0 +1,152 @@
+name: Build Side-by-Side launcherV2 Clone
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Run containing the validated CleanSourceProject artifact"
+        required: true
+        type: string
+        default: "49766254894"
+      artifact_id:
+        description: "Exact CleanSourceProject artifact ID"
+        required: true
+        type: string
+        default: "16983248189"
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  APKTOOL_VERSION: "3.0.2"
+  SIGNER_VERSION: "1.3.0"
+  CLONE_PACKAGE: "com.thegwchr.fuzxy"
+
+jobs:
+  build-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate source artifact identifiers
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid source run ID"; exit 1; }
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid artifact ID"; exit 1; }
+
+      - name: Download validated CleanSourceProject
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+          path: incoming
+
+      - name: Unpack and verify source project
+        run: |
+          set -euo pipefail
+          archive="$(find incoming -type f -name 'CleanSourceProject.zip' -print -quit)"
+          test -n "$archive" || { find incoming -maxdepth 3 -type f -print; echo "::error::CleanSourceProject.zip missing"; exit 1; }
+          mkdir -p source
+          unzip -q "$archive" -d source
+          test -f source/work/launcherV2/AndroidManifest.xml
+          test -f source/work/launcherV2/assets/gwsc.properties
+          test -f source/work/launcherV2/lib/arm64-v8a/libshv.so
+          test -f source/CLEAN-SOURCE-MANIFEST.json
+
+      - name: Test and apply side-by-side package patch
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_patch_clone_package.py' -v
+          python3 scripts/patch_clone_package.py --project source --report package-patch-report.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r = json.loads(Path("package-patch-report.json").read_text())
+          assert r["application_id"] == "com.thegwchr.fuzxy"
+          assert r["manifest_package_verified"] and r["resource_lookup_patched"]
+          assert r["custom_server_config"]["preserved"]
+          assert sum(x["replaced"] for x in r["native_library_paths"].values()) == 28
+          print("Package identity patch verified; Custom Server config preserved.")
+          PY
+
+      - name: Download pinned Android build tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p tools
+          curl -fsSL -o tools/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          test -s tools/apktool.jar
+          test -s tools/uber-apk-signer.jar
+
+      - name: Build clone APK
+        run: |
+          set -euo pipefail
+          mkdir -p build output
+          java -jar tools/apktool.jar b source/work/launcherV2 -o build/launcherV2-clone-unsigned.apk
+
+      - name: Sign clone APK with temporary debug key
+        run: |
+          set -euo pipefail
+          java -jar tools/uber-apk-signer.jar -a build -o output --allowResign
+          apk="$(find output -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          mv "$apk" output/launcherV2-clone-com.thegwchr.fuzxy.apk
+
+      - name: Verify APK package, signature, native paths and Custom Server config
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_apk.py output/launcherV2-clone-com.thegwchr.fuzxy.apk
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          sys.path.insert(0, "analyzer")
+          from apkanalyzer.axml import parse_manifest
+
+          apk = Path("output/launcherV2-clone-com.thegwchr.fuzxy.apk")
+          report = json.loads(Path("package-patch-report.json").read_text())
+          with zipfile.ZipFile(apk) as z:
+              manifest = parse_manifest(z.read("AndroidManifest.xml"))
+              assert manifest["package"] == "com.thegwchr.fuzxy", manifest.get("package")
+              config = z.read("assets/gwsc.properties")
+              assert hashlib.sha256(config).hexdigest() == report["custom_server_config"]["sha256"]
+              for rel in report["native_library_paths"]:
+                  data = z.read(rel)
+                  assert b"com.thegwchr.fuzzy" not in data, f"Old package path remains in {rel}"
+          print("Verified package:", manifest["package"])
+          print("Verified Custom Server config SHA-256:", hashlib.sha256(config).hexdigest())
+          PY
+
+      - name: Publish private build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcherV2-clone-com.thegwchr.fuzxy
+          path: |
+            output/launcherV2-clone-com.thegwchr.fuzxy.apk
+            package-patch-report.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Build summary
+        run: |
+          {
+            echo "## Side-by-side launcherV2 clone"
+            echo "- Application ID: $CLONE_PACKAGE"
+            echo "- Source CleanSourceProject artifact: ${{ inputs.artifact_id }}"
+            echo "- Package patch and APK verification: passed"
+            echo "- Custom Server config hash: $(python3 -c 'import json; print(json.load(open("package-patch-report.json"))["custom_server_config"]["sha256"])')"
+            echo "- Delivery: private Actions artifact only; no public Release"
+          } >> "$GITHUB_STEP_SUMMARY"
