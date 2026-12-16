@@ -184,6 +184,12 @@
 - Next: inspect Run #12 output when complete; add a targeted XREF export for e161 `DAT_0479c3b8` and dynamically identify the e173 equivalent from its own `rlInit` pseudocode. Trace these values toward `rlRosServiceAccessTokenStore::GetAccessInfoForService` without applying guessed address deltas.
 
 
+## UPDATE — APK source inventory for V.2.6 HOTFIX migration (2026-12-16)
+- Checked repository releases and current non-expired Actions artifacts after recording the changelog. Releases currently listed: `Input_APK` (assets: `base.apk`, `launcher.apk`, `launcherV2.apk`), `v2` (SimCity/XAPK assets), and `v1` (older debug/app assets). No asset is identified as a GTA V Clean Project V.2.6 HOTFIX APK.
+- Therefore the only confirmed latest GTA V source available in this repository remains `Input_APK/launcherV2.apk` (70.2 MB, SHA-256 recorded above). Do not assume it is the V.2.6 HOTFIX build based solely on the supplied release notes.
+- Current Actions artifact listing is dominated by native/ROS analysis and test artifacts; no new V.2.6 HOTFIX APK or decoded project artifact was identified in the latest 30 non-expired artifacts.
+- Migration status: requirements captured; actual hotfix source APK not yet present/identified; no feature-level source comparison or port has been performed. Next step is to compare the old base APK with the actual HOTFIX APK once its binary is available. Until then, only prepare trace targets and avoid speculative edits.
+
 ## CONTINUATION UPDATE — GTA V Clean Project V.2.6 HOTFIX feature-migration input (2026-12-16)
 - User supplied the official V.2.6 HOTFIX changelog as a new feature/bug-fix reference for the separate APK Feature Migration workstream. Treat this changelog as requirements/evidence of intended behavior only; it is NOT proof that any listed change is present in the currently analyzed `launcherV2.apk`.
 - Migration objective remains: use the legacy APK as the base and selectively port verified V.2.6 HOTFIX changes that are unrelated to signature verification. Preserve `CleanSignature` and all signature-verification behavior; do not remove, bypass, rename, or weaken it. Preserve the original package identity and existing app/game data behavior.
