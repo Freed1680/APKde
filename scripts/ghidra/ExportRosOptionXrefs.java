@@ -34,7 +34,22 @@ public class ExportRosOptionXrefs extends GhidraScript {
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new Exception("Cannot create output directory: " + parent);
         }
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(output, StandardCharsets.UTF_8))) {
+        Function registryConsumer = currentProgram.getFunctionManager().getFunctionAt(toAddr("02926054"));
+        if (registryConsumer != null) {
+            DecompileResults result = decompiler.decompileFunction(registryConsumer, 90, monitor);
+            try (BufferedWriter functionWriter = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
+                functionWriter.write("/* Direct decompilation at 0x02926054: " + registryConsumer.getName() + " */\\n");
+                if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                    functionWriter.write(result.getDecompiledFunction().getC());
+                    functionWriter.write("\\n");
+                    println("DECOMPILE_OK 02926054 " + registryConsumer.getName());
+                } else {
+                    functionWriter.write("/* DECOMPILE_FAILED: " + (result == null ? "null_result" : result.getErrorMessage()) + " */\\n");
+                    println("DECOMPILE_FAILED 02926054");
+                }
+            }
+        }
+        try (BufferedWriter writer
             writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
             try (BufferedWriter functionWriter = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
             functionWriter.write("/* Targeted decompilation of functions referencing ROS option globals. */\n");
