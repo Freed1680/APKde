@@ -1,6 +1,8 @@
 // Ghidra headless post-script: export incoming references to ROS option globals only.
 // Usage: -postScript ExportRosOptionXrefs.java <output-tsv>
 import ghidra.app.script.GhidraScript;
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.symbol.Reference;
@@ -24,12 +26,18 @@ public class ExportRosOptionXrefs extends GhidraScript {
         }
         String[] targets = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
         File output = new File(args[0]);
+        File functionOutput = new File(output.getParentFile(), "option-xref-functions.c");
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.openProgram(currentProgram);
+        java.util.Set<String> emitted = new java.util.LinkedHashSet<>();
         File parent = output.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new Exception("Cannot create output directory: " + parent);
         }
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(output, StandardCharsets.UTF_8))) {
             writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
+            try (BufferedWriter functionWriter = new BufferedWriter(new FileWriter(functionOutput, StandardCharsets.UTF_8))) {
+            functionWriter.write("/* Targeted decompilation of functions referencing ROS option globals. */\n");
             for (String value : targets) {
                 Address target;
                 try {
@@ -49,8 +57,17 @@ public class ExportRosOptionXrefs extends GhidraScript {
                         ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
                         ref.getReferenceType().getName() + "\n");
                     count++;
+                    if ("03f763b0".equals(value) && owner != null && emitted.add(owner.getEntryPoint().toString())) {
+                        DecompileResults result = decompiler.decompileFunction(owner, 30, monitor);
+                        if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                            functionWriter.write("\n/* " + owner.getEntryPoint() + " " + owner.getName() + " */\n");
+                            functionWriter.write(result.getDecompiledFunction().getC());
+                            functionWriter.write("\n");
+                        }
+                    }
                 }
                 println("XREF_TARGET " + programName + " " + target + " references=" + count);
+            }
             }
         }
     }
