@@ -142,6 +142,25 @@
 - Current follow-up XREF run #7 (`49815184636`) exports references to both value slots and decompiles any direct readers. Inspect its artifact before drawing conclusions. The e173 data-global addresses remain unverified; do not apply the selected JNI/entrypoint `0x6220` delta to these globals.
 - Tests run #242 (`49815166122`) passed after the option-value XREF changes. Native reconstruction run #19 (`49814724434`) passed the arm64-v8a build.
 - Correct import destination remains private repo `Tanakorn1680/launcher-source-reconstruction` under account `tanakorn1680`, not the separate `Freed1680/launcher-source-reconstruction`. No import to the correct destination has been completed. Its old clone workflow changes the package and disables signature verification; do not run it for this same-package/signature-preserving target.
+
+
+## UPDATE — Partitioned Run #30 analysis completed (2026-12-17)
+- User's intended workflow is implemented and completed successfully. Do not describe it as merely queued/in progress.
+- Split workflow Run #1 `49867436461` completed/success using source Run #30 `49741649306`, artifact `CleanSourceProject`. The runner downloaded and unpacked the large source artifact itself; the chat did not download the full ZIP.
+- Seven independent part artifacts and one index were created (all expire 2026-12-30):
+  - Part index id `17032483049` (7.2 KB)
+  - Part 01 Java/Smali id `17033007185` (10.2 MB)
+  - Part 02 Manifest/Resources id `17032038443` (82.5 MB)
+  - Part 03 Native Libraries id `17031958537` (4.7 MB)
+  - Part 04 Engine e161 id `17031707611` (452.5 MB)
+  - Part 05 Engine e173 id `17031494062` (450.4 MB)
+  - Part 06 Reports/Indexes id `17032578001` (1.2 MB)
+  - Part 07 Other id `17032982355` (4.1 MB)
+- Tests #269 (`49867383218`) and #270 (`49867424120`) both passed after the workflow and classification-priority changes.
+- Opened Part 01's nested `01-Java-Smali.zip` and searched it directly. It contains 1,074 candidate files. V2 `CleanMods.smali` and `CleanModFiles.smali` are present under `work/launcherV2/smali_classes5/com/thegwchr/fuzzy/`; `junrar` classes are also present (search returned 6,194 matches across 108 files). This confirms targeted access without downloading the whole 245 MB source archive.
+- Important limitation: Part 04/05 remain very large (~450 MB each), so native engine output needs a second-level split by payload/function ranges before convenient inspection. Java/Smali Part 01 is already small enough for focused work.
+- RAR import has NOT yet been migrated into the legacy base APK; do not mark it complete. Direct V2 Smali confirms `.rar` handling in `CleanModFiles.add`: stage `in.rar`, call `extractRar`, then map staged paths and place files.
+- Next action: use Part 01 to enumerate the exact V2 RAR import class closure and compare only those descriptors/files against the legacy APK workspace, then create the minimal migration patch and build it.
 - Latest strict CleanSourceProject artifact remains `17007427858`. Repackaging/source analysis is not proof of runtime behavior. No reconstructed engine code is integrated into the shipping APK and no device gameplay validation has been performed.
 - Next: inspect run #7 XREF artifact; follow any readers from the two option-value slots into the ROS service access-info store. Then refresh the destination repo build design only after the original APK certificate/signing-key constraints are established.
 
