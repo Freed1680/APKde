@@ -6,6 +6,7 @@ import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import java.io.BufferedWriter;
@@ -76,6 +77,24 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     println("HOST_INIT_HELPER_MISSING " + value);
                 } else {
                     decompile(function, "HOST_INIT_HELPER");
+                }
+            }
+
+            // Export transaction URL/access-info methods by their recovered symbol names.
+            // These methods distinguish service-scoped Access Info from the -rosHost URL path.
+            String[] transactionNameHints = new String[] {
+                "GetAccessInfoForService", "GetUrlHostName", "rlRosServiceAccessTokenStore",
+                "GetServicePath", "GetServiceName", "UsesGSToken", "UseHttps"
+            };
+            FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
+            while (allFunctions.hasNext() && !monitor.isCancelled()) {
+                Function function = allFunctions.next();
+                String functionName = function.getName();
+                for (String hint : transactionNameHints) {
+                    if (functionName.contains(hint)) {
+                        decompile(function, "ROS_TRANSACTION_METHOD");
+                        break;
+                    }
                 }
             }
 
