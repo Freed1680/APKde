@@ -45,8 +45,13 @@ def inspect(path, root):
     rc, out, err = run(["strings", "-a", "-n", "5", str(path)])
     vals = out.splitlines()
     result["strings_count"] = len(vals)
-    result["strings"] = vals[:3000]
-    result["strings_truncated"] = len(vals) > 3000
+    # Main GTA engine companion libraries contain >16k strings. The old 3k
+    # ceiling silently omitted most candidate endpoint/configuration literals.
+    # Keep a generous hard cap to bound artifact growth while capturing all
+    # strings observed in the current e161/e173 companion libraries.
+    max_strings = 25000
+    result["strings"] = vals[:max_strings]
+    result["strings_truncated"] = len(vals) > max_strings
     return result
 
 def main():
@@ -76,7 +81,7 @@ def main():
     for item in records:
         lines += [f"## {item['path']}", f"- Size: {item['size']} bytes", f"- SHA-256: `{item['sha256']}`",
                   f"- JNI exports: {len(item['jni_exports'])}", f"- Dynamic exports: {len(item['exported_symbols'])}",
-                  f"- Dynamic imports: {len(item['imported_symbols'])}", f"- Strings captured: {min(item['strings_count'], 3000)} / {item['strings_count']}", ""]
+                  f"- Dynamic imports: {len(item['imported_symbols'])}", f"- Strings captured: {min(item['strings_count'], 25000)} / {item['strings_count']}", ""]
     lines += ["## Limitations", *[f"- {x}" for x in report["limitations"]], ""]
     (outdir / "NATIVE-ELF-ANALYSIS.md").write_text("\n".join(lines), encoding="utf-8")
     print(json.dumps({"library_count": len(paths), "tools": tools, "output": str(outdir)}, indent=2))
