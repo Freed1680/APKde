@@ -50,7 +50,7 @@ The prior Ghidra indexes contain 18 Java native exports from GTAVNativeActivity,
 
 ## Additional reconstructed JNI handlers (2026-12-16)
 
-- `GTAVNativeActivity.nativeSetDisplayRefreshRate(float)` and `nativeSetTextInputVisible(boolean)` have a four-byte return-only body in both e161.bin and e173.bin Ghidra output. Their V2 Smali descriptors are `(F)V` and `(Z)V`.
+- `GTAVNativeActivity.nativeSetDisplayRefreshRate(float)` and `nativeSetTextInputVisible(boolean)` have a four-byte return-only body in both e161.bin and e173.bin Ghidra output. Their V2 Smali descriptors are `(F)V` and `(Z)V`. Direct byte comparison between Run #28 and Run #29 payloads confirms the four instruction bytes are identical in both versions: `4a0540f9` for `nativeSetDisplayRefreshRate` and `68003837` for `nativeSetTextInputVisible`.
 - Implementations are in `reconstructed/GTAVNativeActivityNoopHandlers.cpp`. Confidence: high for the observed no-op behavior in these exact Build ID-matched payloads. These are reconstructed C++ implementations, not original source, and are not linked into the shipping APK.
 
 
