@@ -70,4 +70,15 @@ V2 `CleanAppStart` adds the ordered startup/migration integration recorded above
 
 ### Migration consequence
 
+### Native library evidence and risk
+
+V2 static ELF report identifies:
+- libclean161.so: 42,048 bytes, SHA-256 23c9228cceaa56d8bf6357a95a40ba7871a316745c0a716ab14664e13c1a07ce.
+- libcleanmem.so: 42,080 bytes, SHA-256 9f3f82bc53959e506fbe2fe0a77467c072823a015a4b73f359d2524430abfcc0.
+- Each is AArch64 ELF DYN, stripped, with 26 dynamic exports and 26 dynamic imports. The only declared shared-library dependencies are libdl.so and libc.so; JNI entry points are exported directly from the clean libraries.
+- The import set includes dl_iterate_phdr, mprotect, memfd_create, getauxval, sysconf, pthread creation/detach/mutex functions, file I/O and string/memory routines. This is consistent with a runtime memory-inspection/patching component; exact patch targets and semantics remain unknown until disassembly/XREF tracing.
+- The exported JNI functions include the six CleanEntities methods and CleanPacks.armNative; remaining exports belong to CleanMemory, CleanFreeCam, CleanSpeedo, CleanNitro, and CleanGraphics.
+
+The clean native libraries do not declare a direct DT_NEEDED dependency on libg161.so or libgtav.so, but their behavior is expected to inspect/modify engine memory. Therefore, absence of a linker dependency does not prove compatibility with legacy e161/e173 payloads. Verify function signatures, expected byte patterns, offsets, and version branches before reusing them against the base payload. Native ELF metadata is not recovered C/C++ source and does not prove runtime success.
+
 The smallest coherent trainer/player migration is not a Java class copy. It requires `CleanEntities` + `CleanPlayer` + `CleanKit` + trainer/menu integration, both engine-specific `libclean*` libraries, their engine payload compatibility, and the application startup wiring. The old JNI libraries do not supply the new native symbols. Before implementing this slice, inspect the actual native bodies and their imported symbols/call sites, then verify that the V2 clean libraries are compatible with the legacy APK's bundled e161/e173 payloads. That compatibility is not established by matching library names or Build IDs alone.
