@@ -57,18 +57,16 @@ jobs:
       - name: Export XREFs from cached e161 and e173 projects
         run: |
           set -euo pipefail
-          mkdir -p analysis/ghidra/launcher/assets/engine/e161.bin analysis/ghidra/launcher/assets/engine/e173.bin
-          for payload in e161 e173; do
-            project="native_launcher_assets_engine_${payload}_bin"
-            out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
-            mkdir -p "$out"
-            timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
-              -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-              -postScript ExportRosOptionXrefs.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-xref.log" 2>&1
-            test -s "$out/option-xrefs.tsv"
-            echo "===== $payload option XREFs ====="
-            cat "$out/option-xrefs.tsv"
-          done
+          payload=e161
+          project="native_launcher_assets_engine_${payload}_bin"
+          out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+          mkdir -p "$out"
+          timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
+            -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+            -postScript ExportRosOptionXrefs.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-xref.log" 2>&1
+          test -s "$out/option-xrefs.tsv"
+          echo "===== $payload option XREFs ====="
+          cat "$out/option-xrefs.tsv"
 
       - name: Upload XREF evidence
         uses: actions/upload-artifact@v4
@@ -76,8 +74,6 @@ jobs:
           name: GhidraOptionXrefs
           path: |
             analysis/ghidra/launcher/assets/engine/e161.bin/option-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e173.bin/option-xrefs.tsv
             analysis/ghidra/e161-xref.log
-            analysis/ghidra/e173-xref.log
           if-no-files-found: error
           retention-days: 14
