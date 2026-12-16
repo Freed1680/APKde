@@ -100,11 +100,11 @@ int main() {
     assert(result.bytes_written == std::string("verified-pipeline-seed").size());
 
     // The observed engine skips replacement when the existing file has the same size.
-    write_file(result.seed_path, "xxxxxxxxxxxxxxxxxxxxx");
+    write_file(result.seed_path, std::string(22, 'x'));
     result = apkde::bootstrap::prepare_android_engine_paths(
         game_dir.string(), user_dir.string(), &provider);
     assert(result.seed_status == SeedStatus::ExistingSameSize);
-    assert(read_file(result.seed_path) == "xxxxxxxxxxxxxxxxxxxxx");
+    assert(read_file(result.seed_path) == std::string(22, 'x'));
 
     // Existing GTAV_VULKAN_CACHE_PATH is preserved because the native code uses setenv(..., 0).
     const auto alternate_cache = root / "alternate-cache";

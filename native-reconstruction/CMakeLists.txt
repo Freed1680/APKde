@@ -15,3 +15,15 @@ target_compile_options(gtav_jni_abi_contract PRIVATE -Wall -Wextra -Werror)
 add_library(gtav_jni_reconstructed_handlers OBJECT reconstructed/GTAVNativeActivityNoopHandlers.cpp)
 target_include_directories(gtav_jni_reconstructed_handlers PRIVATE include)
 target_compile_options(gtav_jni_reconstructed_handlers PRIVATE -Wall -Wextra -Werror)
+
+# Reconstructed Android path/shader-seed bootstrap helper. It remains separate
+# from the proprietary engine and is not linked into the shipping APK.
+add_library(gtav_android_bootstrap OBJECT reconstructed/AndroidEngineBootstrap.cpp)
+target_include_directories(gtav_android_bootstrap PRIVATE include)
+target_compile_options(gtav_android_bootstrap PRIVATE -Wall -Wextra -Werror)
+
+if(ANDROID)
+    add_library(gtav_android_asset_provider OBJECT reconstructed/AndroidAssetProvider.cpp)
+    target_include_directories(gtav_android_asset_provider PRIVATE include)
+    target_compile_options(gtav_android_asset_provider PRIVATE -Wall -Wextra -Werror)
+endif()

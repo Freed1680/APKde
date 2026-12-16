@@ -41,6 +41,11 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -I native-reconstruction/include -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/linux" native-reconstruction/reconstructed/GTAVNativeActivityNoopHandlers.cpp native-reconstruction/tests/gtav_noop_handlers_test.cpp -o /tmp/gtav-noop-handlers-test
           /tmp/gtav-noop-handlers-test
 
+      - name: Compile and test reconstructed Android bootstrap
+        run: |
+          g++ -std=c++17 -D_GNU_SOURCE -Wall -Wextra -Werror -I native-reconstruction/include native-reconstruction/reconstructed/AndroidEngineBootstrap.cpp native-reconstruction/tests/android_engine_bootstrap_test.cpp -o /tmp/android-engine-bootstrap-test
+          /tmp/android-engine-bootstrap-test
+
       - name: Upload test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
