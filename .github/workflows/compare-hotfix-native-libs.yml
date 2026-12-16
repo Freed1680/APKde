@@ -66,6 +66,11 @@ jobs:
           extract_one "$LEGACY_APK" libnsm161.so legacy-1.61
           extract_one "$HOTFIX_APK" libcleanmem.so hotfix-1.73
           extract_one "$HOTFIX_APK" libclean161.so hotfix-1.61
+          unzip -p "inputs/$LEGACY_APK" assets/engine/e161.bin > inputs/extracted/legacy-e161.bin
+          unzip -p "inputs/$LEGACY_APK" assets/engine/e173.bin > inputs/extracted/legacy-e173.bin
+          unzip -p "inputs/$HOTFIX_APK" assets/engine/e161.bin > inputs/extracted/hotfix-e161.bin
+          unzip -p "inputs/$HOTFIX_APK" assets/engine/e173.bin > inputs/extracted/hotfix-e173.bin
+          for f in inputs/extracted/*-e161.bin inputs/extracted/*-e173.bin; do test -s "$f"; done
 
       - name: Export ELF metadata, JNI ABI, relocations and disassembly
         shell: bash
@@ -95,6 +100,72 @@ jobs:
             echo 'Disassembly is AArch64 GNU objdump output; it is not source code.'
             echo 'Compare JNI exports, imports, relocations, Build IDs, sections, code and strings before reusing a HOTFIX library with legacy engine payloads.'
           } > reports/README.txt
+
+      - name: Check native patch targets against both engine payload versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, struct, subprocess
+          targets = (0x725bfc, 0x103f9d8)
+          pairs = (("e161", "legacy-e161.bin", "hotfix-e161.bin"),
+                   ("e173", "legacy-e173.bin", "hotfix-e173.bin"))
+          root = pathlib.Path("inputs/extracted")
+          out = pathlib.Path("reports/engine-patch-targets.txt")
+          def inspect(path):
+              data = path.read_bytes()
+              h = struct.unpack_from("<16sHHIQQQIHHHHHH", data, 0)
+              if h[2] != 183: raise ValueError(f"{path}: ELF machine is not AArch64 ({h[2]})")
+              phoff, phentsize, phnum = h[5], h[9], h[10]
+              segs = []
+              for i in range(phnum):
+                  p = struct.unpack_from("<IIQQQQQQ", data, phoff + i * phentsize)
+                  if p[0] == 1:
+                      segs.append({"flags":p[1], "off":p[2], "vaddr":p[3], "filesz":p[5]})
+              min_vaddr = min(s["vaddr"] for s in segs)
+              bid = subprocess.check_output(["aarch64-linux-gnu-readelf","-n",str(path)], text=True)
+              bid = next((x.strip() for x in bid.splitlines() if "Build ID:" in x), "Build ID: unavailable")
+              results = []
+              for rva in targets:
+                  candidates = (("load-bias+RVA", rva), ("min-vaddr+RVA", min_vaddr+rva))
+                  found = None
+                  for mode, addr in candidates:
+                      seg = next((s for s in segs if s["vaddr"] <= addr and addr+16 <= s["vaddr"]+s["filesz"]), None)
+                      if seg:
+                          off = seg["off"] + addr - seg["vaddr"]
+                          b = data[off:off+16]
+                          words = struct.unpack("<4I", b)
+                          mask_ok = all((w & 0x3a000000) == 0x28000000 for w in words)
+                          found = (mode, addr, off, bool(seg["flags"] & 1), b.hex(), words, mask_ok)
+                          break
+                  results.append((rva, found))
+              return bid, results
+          lines = ["V2 CleanPacks.armNative target-pattern check",
+                   "Targets inferred from direct V2 AArch64 disassembly; mask=0x3a000000 expected=0x28000000.",
+                   "This is a static byte-pattern check, not runtime compatibility proof.", ""]
+          all_results = {}
+          for version, old_name, new_name in pairs:
+              for name in (old_name, new_name):
+                  bid, results = inspect(root/name)
+                  all_results[name] = results
+                  lines.append(f"{name}: {bid}")
+                  for rva, result in results:
+                      if result is None:
+                          lines.append(f"  RVA 0x{rva:x}: NOT MAPPED into a file-backed PT_LOAD segment")
+                      else:
+                          mode, addr, off, executable, hx, words, ok = result
+                          lines.append(f"  RVA 0x{rva:x}: {mode} vaddr=0x{addr:x} fileoff=0x{off:x} executable={executable} bytes={hx} words=" + ",".join(f"0x{x:08x}" for x in words) + f" mask_match={ok}")
+                  lines.append("")
+              lines.append(f"{version} byte equality:")
+              for rva, old_result in all_results[old_name]:
+                  new_result = dict(all_results[new_name]).get(rva)
+                  old_bytes = old_result[1][4] if old_result and old_result[1] else None
+                  new_bytes = new_result[1][4] if new_result and new_result[1] else None
+                  lines.append(f"  RVA 0x{rva:x}: exact_bytes_equal={old_bytes == new_bytes}; legacy_mask_match={old_result[1][6] if old_result and old_result[1] else None}; hotfix_mask_match={new_result[6] if new_result else None}")
+              lines.append("")
+          out.write_text("\n".join(lines) + "\n")
+          print(out.read_text())
+          PY
 
       - name: Upload comparison evidence
         if: always()
