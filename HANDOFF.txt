@@ -1,6 +1,5 @@
-*** สถานะล่าสุด: ผู้ใช้ทดสอบ MergedSingle-fixed.apk แล้ว ใช้ได้ เกมเปิดได้ งานจบ ***
-สาเหตุที่แก้ได้จริง: resources.arsc แบบ sparse ที่ APKEditor เขียนตอนรวม มือถืออ่านไม่ถูก -> Firebase หา google_app_id ไม่เจอ
-แก้ด้วยแปลงเป็นแบบปกติ (workflow Fix Merged APK). ข้อความที่ว่า "ยังไม่ทดสอบ" ด้านล่างล้าสมัยแล้ว
+*** หมายเหตุ: บรรทัดประวัติ SimCity/MergedSingle ด้านล่างเป็นงานเก่า ไม่ใช่สถานะงาน APKde ปัจจุบัน ***
+สถานะงานปัจจุบันให้อ้างอิงหัวข้อ CONTINUATION UPDATE ล่าสุดท้ายไฟล์ และตรวจ GitHub Actions/artifact ก่อนสรุปผลเสมอ
 
 เป้าหมายปลายทางเพิ่มเติม: Reconstructed Clean Source Repository
 - อย่าจบงานที่ ModifiedProject.zip หรือ decompile สำเร็จ; ใช้ผล decompile เป็นหลักฐานตั้งต้นเพื่อสร้าง clean source project ที่พัฒนาต่อได้
@@ -337,5 +336,13 @@
 - User clarified the required workflow: do not avoid downloading Run #30; make the workflow do the heavy download/extraction on GitHub Actions, then divide analysis outputs into independently searchable Parts so only the relevant Part needs to be opened or downloaded.
 - Added `.github/workflows/split-analysis-parts.yml` and `scripts/split_analysis_parts.py` (initial commit `de4c3090bd6cb798af6334b1648f075d735471be`; category-priority correction `38f9d40358870ae5444a6716887225545386ad5c`). The workflow accepts a source run ID and artifact name, downloads the source artifact inside the runner, safely extracts the nested CleanSourceProject archive, creates separate ZIP artifacts and a compact part index.
 - Output partitions: Java/Smali; Manifest/Resources; Native Libraries; Engine e161; Engine e173; Reports/Indexes; Other/unclassified. Engine partitions are matched before broad asset/report buckets so engine pseudocode does not get swallowed by generic asset classification.
-- Dispatched against Run #30 `49741649306`, artifact `CleanSourceProject`; new split workflow Run #1 ID `49867436461` is queued at the time of this update. No claim yet that partitioning succeeded; inspect the run, logs and all seven artifacts before using the index.
-- Next single action: verify Run #1 completes, correct any classification/extraction issues found, then use the part index to retrieve only the RAR-import Java/Smali dependency slice. This workflow does not modify either source APK or CleanSignature.
+- Dispatched against Run #30 `49741649306`, artifact `CleanSourceProject`; split workflow Run #1 ID `49867436461` completed successfully. Seven artifacts were created: index `17032483049`; Part 01 Java/Smali `17033007185` (10.2 MB); Part 02 Manifest/Resources `17032038443` (82.5 MB); Part 03 Native Libraries `17031958537` (4.7 MB); Part 04 Engine e161 `17031707611` (452.5 MB); Part 05 Engine e173 `17031494062` (450.4 MB); Part 06 Reports/Indexes `17032578001` (1.2 MB); Part 07 Other `17032982355` (4.1 MB). Engine parts remain large; do not download them for the RAR task.
+- Part 01 was opened directly. V2 has `CleanMods.smali`, `CleanModFiles.smali`, and `com/github/junrar` classes. Legacy source artifact Run #25 `49607100021`, artifact `16913035293`, has no matching textual Smali/source hits in the previous scan, but its DEX binaries were skipped; therefore absence from legacy DEX is not yet established.
+- Next: run the targeted DEX class inventory workflow and use its report to establish exact legacy/V2 class overlap before calculating the minimal Smali migration closure. The partition workflow did not modify either source APK or CleanSignature.
+
+
+## CONTINUATION UPDATE — RAR DEX inventory queued (2026-12-17)
+- Added `scripts/compare_rar_dex_classes.py` and `.github/workflows/compare-rar-dex-classes.yml` in commit `6452f0c80a1e8d12835056047e67d1fec9751c21`.
+- The workflow downloads the legacy Run #25 and HOTFIX Run #30 `CleanSourceProject` artifacts on GitHub Actions, opens their nested ZIPs, parses DEX string/type/class definition tables, and compares defined descriptors under `Lcom/thegwchr/fuzzy/Clean` and `Lcom/github/junrar/`. It does not rely on textual Smali search and does not modify either APK.
+- DEX inventory Run #1 ID `49868530945` is queued; Tests Run #271 ID `49868515806` is also queued. No DEX comparison result is available yet.
+- Next single action: inspect both runs; if successful, read `RAR-DEX-Class-Inventory` and use exact class presence/absence to compute the smallest safe RAR import patch. If the parser/test fails, fix that failure before any migration edits.
