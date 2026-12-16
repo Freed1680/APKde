@@ -130,8 +130,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(accessInfoXrefOutput, StandardCharsets.UTF_8));
              BufferedWriter funcs = new BufferedWriter(new FileWriter(accessInfoFunctionOutput, StandardCharsets.UTF_8))) {
             functionWriter = funcs;
-            writer.write("program\\ttarget_address\\tfrom_address\\tfrom_function\\treference_type\\n");
-            functionWriter.write("/* XREF owners of service-scoped Access Info fields; Ghidra pseudocode, not original source. */\\n");
+            writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
+            functionWriter.write("/* XREF owners of service-scoped Access Info fields; Ghidra pseudocode, not original source. */\n");
             for (String value : accessInfoGlobals) {
                 Address target = toAddr(value);
                 ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
@@ -142,9 +142,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     Address from = ref.getFromAddress();
                     Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                     String ownerName = owner == null ? "<no_function>" : owner.getName();
-                    writer.write(programName + "\\t" + target + "\\t" + from + "\\t" +
-                        ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
-                        ref.getReferenceType().getName() + "\\n");
+                    writer.write(programName + "\t" + target + "\t" + from + "\t" +
+                        ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                        ref.getReferenceType().getName() + "\n");
                     count++;
                     if (owner != null && !owner.getName().startsWith("_INIT_") &&
                         !owner.getName().startsWith("_GLOBAL__sub_I")) {
