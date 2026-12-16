@@ -74,8 +74,11 @@
 - **CONFIRMED:** e161 helper FUN_02d21dfc และ FUN_02d21f40 ถูก decompile แล้ว; ทั้งคู่ล็อก mutex, ตรวจ state global, สร้าง object/descriptor ผ่าน FUN_02e7bbd0 โดยเขียน constants 0x10303 และ 0x1010303 ตามลำดับ. ยังไม่ทราบ type/ความหมายของ object เหล่านี้.
 - **CONFIRMED (consumer sample, e161/e173):** e161 consumer FUN_02d7b314 สร้าง rlHttpTask, ประกอบ URL ผ่าน FUN_02d8c014 (เส้นทาง rosHost) แล้วเก็บ DAT_0479c3b8 ลง field this+0x738 ก่อนตั้ง ticket/groupId และ enqueue task. e173 UploadSingleplayerSave ทำรูปแบบคล้ายกัน: ประกอบ request ผ่าน virtual URL builder, เก็บ DAT_047d17b8 ลง this+0x738, สร้าง multipart/form-data ที่มี field ticket และส่ง task. สิ่งนี้ยืนยันว่า helper-result global ถูกใช้เป็น context/config field ของ HTTP task อย่างน้อยในเส้นทาง save/migration; **ไม่ได้ยืนยันว่า global นี้คือ rlRosServiceAccessTokenStore หรือเป็น transaction hostname store**.
 - **CONFIRMED:** e161 และ e173 rlInit ตั้ง environment selector แยกต่างหาก: e161 DAT_0338c0cc, e173 DAT_033aea0c โดยใช้ table lookup หลังเรียก FUN_02d4b198 / FUN_02d6bfb4. ยังไม่รู้ความหมายของค่าภายในทั้งหมด.
-- **IN PROGRESS:** เพิ่มการ export pseudocode ของ symbol methods GetAccessInfoForService, GetUrlHostName, rlRosServiceAccessTokenStore, GetServicePath, GetServiceName, UsesGSToken และ UseHttps ใน script ExportRosHostResultXrefs.java. Commit 94d84aa; workflow run #14 id 49838949576 กำลังทำงาน.
-- **NEXT:** ตรวจ artifact จาก run #14 เพื่อยืนยัน pseudocode ของ Access Info methods โดยตรง. จากนั้นตาม constructor/writer ของ Access Info store และแยกเส้นทาง host ของ transaction ออกจาก RAGE Cloud URL. ตรวจ selector DAT_0338c0cc / DAT_033aea0c แยกต่างหาก.
+- **CONFIRMED:** การแก้ `scripts/ghidra/ExportRosHostResultXrefs.java` เพื่อค้นหา transaction method symbols อยู่ใน commit `94d84aaac8b4e4c73b6b40b595195f51d571b189`; workflow run #14 id `49838949576` จบ `completed/success` และ artifact `GhidraOptionXrefs` id `17020011299` ถูกอัปโหลดสำเร็จ (203.1 KB; SHA256 `e01487ef9687ed3a8c694794493efdbf0d7e5440f344bb46b1fa60cc99105b65`).
+- **CONFIRMED (log only):** e161 decompile log แสดง `GetServiceName` @ `027b2db4`, `GetUrlHostName` @ `027b2dd8`, `GetServicePath` @ `027b2ee8` และอีกคู่ @ `027b707c` / `027b7180` เป็น `RESULT_FLOW_DECOMPILE_OK`; e173 แสดง `GetServiceName` @ `027d0ecc`, `GetUrlHostName` @ `027d0ef0`, `GetServicePath` @ `027d1000` และอีกคู่ @ `027d5194` / `027d5298` เป็น `RESULT_FLOW_DECOMPILE_OK`.
+- **BLOCKER / UNKNOWN:** ไฟล์ `ros-host-result-functions.c` ใน artifact ยังไม่แสดงเนื้อหา `ROS_TRANSACTION_METHOD` ตามที่ log รายงาน (ตรวจไฟล์ทั้งสองเวอร์ชันแล้ว; เนื้อหาส่วนท้ายยังเป็น helper-result consumers และ `rlInit`). คำค้น `GetAccessInfoForService`, `rlRosServiceAccessTokenStore`, `UsesGSToken`, `UseHttps` ไม่พบในไฟล์ที่ค้นได้. ดังนั้น run #14 ยังไม่ให้ pseudocode ที่ใช้ยืนยันรายละเอียด Access Info/token ได้ แม้ workflow สำเร็จ. ต้องแก้ exporter ให้ส่งออกเมธอดเหล่านี้ไปไฟล์เฉพาะ/ตรวจ writer และ artifact path ก่อนวิเคราะห์ต่อ.
+- **CONFIRMED (e173 rlInit):** pseudocode ใน artifact แสดง `rlInit` ตรวจ `DAT_047e5450` (ค่าที่เกี่ยวกับ rosHost option) แล้วเรียก `FUN_02d42c18()` เพื่อกำหนด `DAT_047d17b8`; ในอีก branch เรียก `FUN_02d42d5c()`. นี่เพิ่มหลักฐานว่า helper-result global ถูกสร้างจาก initialization path ที่มีเงื่อนไข แต่ยังไม่ระบุชนิด object หรือเชื่อมกับ `rlRosServiceAccessTokenStore`.
+- **NEXT:** แก้ exporter ให้บันทึก pseudocode transaction methods ลงไฟล์แยกพร้อมตรวจจำนวนเมธอด/ชื่อ/address ที่ส่งออกใน log และ artifact; จากนั้นหา constructor/writer ของ Access Info store และ call sites ของ `GetAccessInfoForService`. คงการแยก transaction hostname จาก RAGE Cloud `-rosHost` ไว้จนกว่าจะพิสูจน์ data-flow โดยตรง.
 
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
@@ -100,7 +103,7 @@
 ## 6. แหล่งหลักฐานและลิงก์
 
 - Native investigation notes: [docs/NATIVE-ROS-INVESTIGATION.md](NATIVE-ROS-INVESTIGATION.md)
-- Latest XREF artifact run #14 (in progress at last update): https://github.com/Freed1680/APKde/actions/runs/49838949576
+- Latest XREF artifact run #14 (completed/success; artifact `17020011299`, export discrepancy noted above): https://github.com/Freed1680/APKde/actions/runs/49838949576
 - Previous XREF artifact run #13: https://github.com/Freed1680/APKde/actions/runs/49828491971
 - Source repo: https://github.com/Freed1680/APKde
 - Related Worker repo: https://github.com/Xddx1680/gwsc
