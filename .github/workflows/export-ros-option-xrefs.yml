@@ -74,6 +74,7 @@ jobs:
           name: GhidraOptionXrefs
           path: |
             analysis/ghidra/launcher/assets/engine/e161.bin/option-xrefs.tsv
+            analysis/ghidra/launcher/assets/engine/e161.bin/option-xref-functions.c
             analysis/ghidra/e161-xref.log
           if-no-files-found: error
           retention-days: 14
