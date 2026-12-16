@@ -192,6 +192,22 @@ jobs:
             --engine-version 1.73 \
             --output reports/cleanentities-engine-calls-e173.tsv
 
+      - name: Audit CleanSpeedo hook tables against legacy payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/check_clean_speedo_hook.py
+          python3 scripts/check_clean_speedo_hook.py \
+            --legacy-engine inputs/extracted/legacy-e161.bin \
+            --hotfix-engine inputs/extracted/hotfix-e161.bin \
+            --engine-version 1.61 \
+            --output reports/cleanspeedo-hook-e161.txt
+          python3 scripts/check_clean_speedo_hook.py \
+            --legacy-engine inputs/extracted/legacy-e173.bin \
+            --hotfix-engine inputs/extracted/hotfix-e173.bin \
+            --engine-version 1.73 \
+            --output reports/cleanspeedo-hook-e173.txt
+
       - name: Upload comparison evidence
         if: always()
         uses: actions/upload-artifact@v4
