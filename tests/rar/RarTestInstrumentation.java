@@ -58,14 +58,12 @@ public final class RarTestInstrumentation extends Instrumentation {
             byte[] malformed = Arrays.copyOf(valid, Math.max(20, valid.length / 2));
             byte[] encrypted = Base64.decode(ENCRYPTED_RAR, Base64.DEFAULT);
 
-            runCase("valid RAR import", () -> testRar(target, "valid-rar", valid));
-            runCase("path traversal containment", () -> testTraversal(target, traversal));
-            runCase("malformed RAR rejected and staging cleaned",
-                    () -> expectFailure(target, "malformed-rar", "broken.rar", malformed));
-            runCase("encrypted RAR rejected and staging cleaned",
-                    () -> expectFailure(target, "encrypted-rar", "encrypted.rar", encrypted));
-            runCase("ZIP regression", () -> testZip(target));
-            runCase("RPF regression", () -> testRpf(target));
+            runCase("valid RAR import", new TestBody() { public void run() throws Exception { testRar(target, "valid-rar", valid); } });
+            runCase("path traversal containment", new TestBody() { public void run() throws Exception { testTraversal(target, traversal); } });
+            runCase("malformed RAR rejected and staging cleaned", new TestBody() { public void run() throws Exception { expectFailure(target, "malformed-rar", "broken.rar", malformed); } });
+            runCase("encrypted RAR rejected and staging cleaned", new TestBody() { public void run() throws Exception { expectFailure(target, "encrypted-rar", "encrypted.rar", encrypted); } });
+            runCase("ZIP regression", new TestBody() { public void run() throws Exception { testZip(target); } });
+            runCase("RPF regression", new TestBody() { public void run() throws Exception { testRpf(target); } });
         } catch (Throwable t) {
             failed++;
             report.append("FAIL instrumentation setup: ").append(stack(t)).append('\n');
