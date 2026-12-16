@@ -1,0 +1,113 @@
+name: Extract ROS Function Pseudocode
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id containing AnalysisReport artifact'
+        required: true
+        default: '49700042302'
+      artifact_name:
+        description: 'Actions artifact containing AnalysisReport.zip'
+        required: true
+        default: 'AnalysisReport'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and unpack Ghidra report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          ART: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked extracted
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$ART" -D incoming
+          outer=$(find incoming -type f -name 'AnalysisReport.zip' -print -quit)
+          [ -n "$outer" ] || { echo "::error::AnalysisReport.zip not found"; exit 1; }
+          unzip -q "$outer" -d unpacked
+          inner=$(find unpacked -type f -name 'AnalysisReport.zip' -print -quit)
+          if [ -n "$inner" ]; then
+            mkdir -p report
+            unzip -q "$inner" -d report
+          else
+            report=unpacked
+          fi
+          if [ -z "${report:-}" ]; then report=unpacked; fi
+          echo "REPORT_DIR=$GITHUB_WORKSPACE/$report" >> "$GITHUB_ENV"
+
+      - name: Extract targeted e173 function bodies
+        run: |
+          set -euo pipefail
+          src="$REPORT_DIR/ghidra/launcher/assets/engine/e173.bin/functions-and-pseudocode.c"
+          [ -s "$src" ] || { echo "::error::Ghidra pseudocode file not found"; find "$REPORT_DIR" -maxdepth 5 -type f | head -50; exit 1; }
+          python3 - "$src" extracted <<'PY'
+          import re, sys
+          from pathlib import Path
+          src, out = Path(sys.argv[1]), Path(sys.argv[2])
+          patterns = [
+              "AppendArguments",
+              "GetAccessInfoForService",
+              "SessionStartGameTransactionHttpTask",
+              "HeartBeatGameTransactionHttpTask",
+              "SessionRestartGameTransactionHttpTask",
+              "GetCatalogGameTransactionHttpTask",
+              "GetBalanceGameTransactionHttpTask",
+              "GetServiceEndpoint",
+              "GetServiceMethod",
+              "UseHttps",
+              "GetSslCtx",
+              "TriggerSessionStart",
+              "TriggerSessionRefresh",
+          ]
+          text = src.read_text(errors="replace")
+          lines = text.splitlines()
+          results = []
+          for needle in patterns:
+              hits = [i for i, line in enumerate(lines) if needle in line]
+              results.append(f"## {needle} — {len(hits)} hit(s)")
+              for i in hits[:12]:
+                  lo, hi = max(0, i-8), min(len(lines), i+220)
+                  results.append(f"\n### lines {lo+1}-{hi}")
+                  results.extend(f"{n+1}: {lines[n]}" for n in range(lo, hi))
+          (out / "e173-ros-function-hits.txt").write_text("\n".join(results), encoding="utf-8")
+          print(f"Scanned {len(lines)} pseudocode lines; wrote {len(results)} output lines")
+          PY
+
+      - name: Extract targeted e161 function bodies
+        run: |
+          set -euo pipefail
+          src="$REPORT_DIR/ghidra/launcher/assets/engine/e161.bin/functions-and-pseudocode.c"
+          [ -s "$src" ] || { echo "::error::e161 pseudocode file not found"; exit 1; }
+          python3 - "$src" extracted <<'PY'
+          import sys
+          from pathlib import Path
+          src, out = Path(sys.argv[1]), Path(sys.argv[2])
+          needles = ["AppendArguments", "GetAccessInfoForService", "SessionStartGameTransactionHttpTask", "HeartBeatGameTransactionHttpTask", "GetServiceEndpoint", "GetServiceMethod", "UseHttps", "GetSslCtx", "TriggerSessionStart", "TriggerSessionRefresh"]
+          lines = src.read_text(errors="replace").splitlines()
+          result = []
+          for needle in needles:
+              hits = [i for i, line in enumerate(lines) if needle in line]
+              result.append(f"## {needle} — {len(hits)} hit(s)")
+              for i in hits[:8]:
+                  lo, hi = max(0, i-8), min(len(lines), i+220)
+                  result.extend([f"\n### lines {lo+1}-{hi}"] + [f"{n+1}: {lines[n]}" for n in range(lo, hi)])
+          (out / "e161-ros-function-hits.txt").write_text("\n".join(result), encoding="utf-8")
+          print(f"Scanned {len(lines)} pseudocode lines; wrote {len(result)} output lines")
+          PY
+
+      - name: Upload targeted pseudocode excerpts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROSFunctionPseudocode
+          path: extracted
+          retention-days: 14
