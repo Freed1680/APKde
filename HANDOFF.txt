@@ -144,3 +144,13 @@
 - Correct import destination remains private repo `Tanakorn1680/launcher-source-reconstruction` under account `tanakorn1680`, not the separate `Freed1680/launcher-source-reconstruction`. No import to the correct destination has been completed. Its old clone workflow changes the package and disables signature verification; do not run it for this same-package/signature-preserving target.
 - Latest strict CleanSourceProject artifact remains `17007427858`. Repackaging/source analysis is not proof of runtime behavior. No reconstructed engine code is integrated into the shipping APK and no device gameplay validation has been performed.
 - Next: inspect run #7 XREF artifact; follow any readers from the two option-value slots into the ROS service access-info store. Then refresh the destination repo build design only after the original APK certificate/signing-key constraints are established.
+
+
+## CONTINUATION UPDATE — ROS host value consumers traced (2026-12-16)
+- e161 option-value XREF artifact `17008926333` from run #7 (`49815184636`) identifies direct readers of `DAT_047b0050` (`rosHost` value): `rlInit`, `CreateCompleteUrl`, `CreateUrl`, `FUN_02d8c014`, and `FUN_02d87508`.
+- `CreateCompleteUrl` and `CreateUrl` use the parsed host and fall back to `roscaelifer.thevakhovske.eu.org` when it is null/empty. `CreateCompleteUrl` constructs HTTPS cloud URLs with title-ID and `cloudservices` components. In `rlInit`, a non-empty custom host with the override gate clear selects `FUN_02d21dfc()`; otherwise the default path `FUN_02d21f40()` is used. The two helper bodies still need inspection before describing their exact network behavior.
+- `FUN_02d4b198` reads `rlrosdomainenv` and recognizes `rage`, `dev`, `cert`, `prod`, `cert2`, and `ci-rage`; these map to internal constants and then into `DAT_0338c0cc`. The meaning of each constant/default is not yet identified.
+- Tests #242 (`49815166122`), #243 (`49815884947`), #244 (`49815930301`), #245 (`49816016117`), and #246 (`49816055467`) completed successfully.
+- ROS XREF workflow run #8 (`49815939957`) is in progress: e161 export completed; dynamic e173 descriptor discovery is running. It uses string discovery, not an assumed global-address delta. Inspect the artifact after completion.
+- Added `scripts/ghidra/ExportRosHostInitHelpers.java` and workflow support to export e161 `FUN_02d21dfc` / `FUN_02d21f40`; this was added after run #8 started, so it requires the next workflow run. Tests for the helper-export workflow change passed.
+- Next: inspect run #8's e173 results, then run the updated workflow to extract the two e161 host-initialization helpers. Continue tracing whether the custom cloud host feeds the service-scoped `rlRosServiceAccessTokenStore` used by GameTransactions.
