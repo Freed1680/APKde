@@ -71,8 +71,13 @@ def main():
     strings_dir = outdir / "strings"
     strings_dir.mkdir(parents=True, exist_ok=True)
     for item in records:
-        safe_name = item["path"].replace("/", "__") + ".txt"
-        (strings_dir / safe_name).write_text("\n".join(item["strings"]) + "\n", encoding="utf-8")
+        safe_name = item["path"].replace("/", "__")
+        chunk_size = 4000
+        values = item["strings"]
+        for chunk_index in range(0, len(values), chunk_size):
+            chunk = values[chunk_index:chunk_index + chunk_size]
+            chunk_name = f"{safe_name}.part{chunk_index // chunk_size + 1:02d}.txt"
+            (strings_dir / chunk_name).write_text("\n".join(chunk) + "\n", encoding="utf-8")
     report = {
         "schema": 1, "mode": "static-elf-inventory",
         "library_count": len(paths), "tools": tools, "libraries": records,
