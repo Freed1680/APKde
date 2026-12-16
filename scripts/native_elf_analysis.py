@@ -66,6 +66,13 @@ def main():
     paths = sorted(p for p in libdir.rglob("*") if p.is_file() and p.suffix == ".so") if libdir.is_dir() else []
     tools = {name: shutil.which(name) for name in ("readelf", "nm", "strings")}
     records = [inspect(p, root) for p in paths] if all(tools.values()) else []
+    # Keep per-library plain-text copies so archive search tools can inspect
+    # large inventories without skipping a multi-megabyte JSON document.
+    strings_dir = outdir / "strings"
+    strings_dir.mkdir(parents=True, exist_ok=True)
+    for item in records:
+        safe_name = item["path"].replace("/", "__") + ".txt"
+        (strings_dir / safe_name).write_text("\\n".join(item["strings"]) + "\\n", encoding="utf-8")
     report = {
         "schema": 1, "mode": "static-elf-inventory",
         "library_count": len(paths), "tools": tools, "libraries": records,
