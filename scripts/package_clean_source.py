@@ -218,16 +218,25 @@ def package(project: Path, output: Path, require_native: bool = False):
     native_c, native_indexes, symbol_only, native_summaries = copy_native_reconstruction(project, output)
     jni_binding_count, jni_library_count = copy_jni_binding_report(project, output / "native-reconstruction")
     if require_native:
+        apktool_roots = sorted((project / "work").glob("*/apktool.yml"))
+        if len(apktool_roots) != 1:
+            raise SystemExit(
+                f"Expected exactly one Apktool source root for native validation; found {len(apktool_roots)}"
+            )
+        source_name = apktool_roots[0].parent.name
+        ghidra_root = project / "analysis" / "ghidra" / source_name / "assets" / "engine"
         for payload in ("e161.bin", "e173.bin"):
-            root = project / "analysis" / "ghidra" / "launcher" / "assets" / "engine" / payload
+            root = ghidra_root / payload
             if not (root / "ghidra.exit").is_file() or (root / "ghidra.exit").read_text().strip() != "0":
-                raise SystemExit(f"Required Ghidra run failed for {payload}")
+                raise SystemExit(
+                    f"Required Ghidra run failed for {payload} under source project {source_name}"
+                )
             index = root / "function-index.tsv"
             source = root / "functions-and-pseudocode.c"
             if not index.is_file() or not source.is_file() or source.stat().st_size < 1000:
                 raise SystemExit(f"Required Ghidra pseudocode missing for {payload}")
             with index.open(encoding="utf-8", errors="replace", newline="") as stream:
-                rows = list(csv.DictReader(stream, delimiter="\t"))
+                rows = list(csv.DictReader(stream, delimiter="\\t"))
             meaningful = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
             decompiled = sum(
                 int(row.get("body_addresses") or 0) > 1 and row.get("decompile_status") == "ok"

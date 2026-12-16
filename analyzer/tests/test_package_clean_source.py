@@ -42,6 +42,26 @@ class CleanSourcePackageTests(unittest.TestCase):
             stored = json.loads((output / "CLEAN-SOURCE-MANIFEST.json").read_text(encoding="utf-8"))
             self.assertEqual(stored["native_pseudocode_files"], 0)
 
+    def add_v2_ghidra_output(self, project: Path):
+        for payload in ("e161.bin", "e173.bin"):
+            root = project / "analysis" / "ghidra" / "launcherV2" / "assets" / "engine" / payload
+            root.mkdir(parents=True)
+            (root / "ghidra.exit").write_text("0\\n", encoding="utf-8")
+            rows = ["name\\tbody_addresses\\tdecompile_status"]
+            rows.extend(f"FUN_{i:04x}\\t2\\tok" for i in range(101))
+            (root / "function-index.tsv").write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            (root / "functions-and-pseudocode.c").write_text("/* recovered pseudocode */\\n" + ("x" * 1100), encoding="utf-8")
+
+    def test_require_native_accepts_launcher_v2_ghidra_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = self.make_modified_project(root)
+            self.add_v2_ghidra_output(project)
+            manifest = package_clean_source.package(project, root / "CleanSourceProject", require_native=True)
+            self.assertEqual(manifest["native_pseudocode_files"], 2)
+            self.assertEqual(manifest["native_function_indexes"], 2)
+            self.assertTrue((root / "CleanSourceProject" / "native-reconstruction" / "GHIDRA-EXPORT-README.md").is_file())
+
     def test_require_native_still_rejects_missing_engine_pseudocode(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
