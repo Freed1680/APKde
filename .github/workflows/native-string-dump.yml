@@ -1,0 +1,69 @@
+name: Native String Dump
+
+# Re-run the static ELF string inventory from an existing ModifiedProject artifact.
+# This avoids re-running JADX/Ghidra/build and verifies the expanded string cap.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id containing the ModifiedProject artifact'
+        required: true
+        default: '49700042302'
+      artifact_name:
+        description: 'Actions artifact containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  strings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download existing project artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          ART: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked native-strings
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$ART" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found in artifact"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          libdir=$(find unpacked -type d -path '*/lib/arm64-v8a' -print -quit)
+          [ -n "$libdir" ] || { echo "::error::arm64-v8a native library directory not found"; exit 1; }
+          echo "PROJECT_DIR=$(dirname "$(dirname "$libdir")")" >> "$GITHUB_ENV"
+
+      - name: Extract complete native ELF strings
+        run: |
+          set -euo pipefail
+          python3 scripts/native_elf_analysis.py --project "$PROJECT_DIR" --out native-strings
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("native-strings/native-elf-analysis.json").read_text())
+          targets = {"libg161.so", "libgtav.so"}
+          found = {Path(x["path"]).name: x for x in report["libraries"] if Path(x["path"]).name in targets}
+          for name in sorted(targets):
+              if name not in found:
+                  raise SystemExit(f"Missing expected engine companion library: {name}")
+              item = found[name]
+              print(f"{name}: {item['strings_count']} strings; captured={len(item['strings'])}; truncated={item['strings_truncated']}")
+              if item["strings_truncated"]:
+                  raise SystemExit(f"String cap still truncates {name}; increase max_strings")
+          PY
+
+      - name: Upload expanded native string inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: NativeStringDump
+          path: native-strings
+          retention-days: 14
