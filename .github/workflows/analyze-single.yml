@@ -368,6 +368,7 @@ jobs:
           key: ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-${{ github.run_id }}
           restore-keys: |
             ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-
+            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-
 
       - name: Ghidra headless analysis for native libraries and engine ELF payloads
         if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
