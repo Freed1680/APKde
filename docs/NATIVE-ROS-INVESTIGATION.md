@@ -183,6 +183,22 @@ The same pseudocode extraction confirms the engine's `NULLGameTransactionHttpTas
 
 A second extraction run was queued after expanding the workflow to include `GetServiceName`, `GetServicePath`, `GetServerAppName`, `GetHttpVerb`, `UseHttps`, and `UsesGSToken`; its artifact is pending at the time of this note.
 - GWSC authentication/game-launch API and Native Engine ROS transaction services are distinct interfaces.
+
+### 3.8 Recovered GameTransactions service path and host lookup (e173)
+
+The expanded pseudocode extraction (workflow run `49744511734`, artifact `16973706819`) reveals additional concrete behavior:
+
+- `GameTransactionBaseHttpTask::GetServiceName()` returns `GameTransactions.asmx`.
+- `GameTransactionBaseHttpTask::GetServerAppName()` returns `GamePlayServices`.
+- `GameTransactionBaseHttpTask::ContentType()` returns `Content-Type: application/text\\r\\n`.
+- `GameTransactionBaseHttpTask::GetServicePath(char*, unsigned int)` formats a path using the template `%s/%d/%s/%s/%s`. Its inputs include a global string at `DAT_047e51c0`, a 32-bit value at offset `+0x10`, and three virtual-method return values (vtable offsets `0x90`, `0xa0`, and `0x88`). The pseudocode excerpt alone does not safely identify every virtual slot's semantic name, so this note does not assign the returned components speculatively.
+- `GameTransactionBaseHttpTask::GetUrlHostName()` consults `rage::rlRosServiceAccessTokenStore::GetAccessInfoForService(int)` using a per-task service index (`this + 0x7c0`). It copies a hostname only when the access-info structure passes internal validity checks; otherwise it returns no host. This is direct evidence that the transaction host is tied to service-scoped ROS access information. It is not yet proof that the `-rosHost` argument directly populates this store.
+- `NULLGameTransactionHttpTask::GetServicePath()` constructs the literal `gametransactions/null`; this is a distinct NULL-task path and must not be confused with the normal GameTransactions service path.
+- `GameTransactionBaseHttpTask::Configure()` stores the service index, serializes task data through `RsonWriter`, obtains SSL context state, and invokes virtual configuration/URL-related methods. This is consistent with the RSON transaction protocol found in §3.6.
+
+**Important architecture update:** the native transaction subsystem is not simply posting to `https://<rosHost>/<operation>`. It has a service-scoped hostname lookup, a GameTransactions service name, a server-app name, a versioned multi-component service path, and task-specific operation names. The full final URL still requires identifying the three virtual components and the global prefix/version values, then tracing how service access info is populated from the launch flow.
+
+The expanded extraction artifact is generated from e173/e161 pseudocode, but its `e173-ros-function-hits.txt` was the source for the facts above. The output also confirms the e173 `GetServiceEndpoint()` values listed in §3.7.
 - The current Worker source proves the GWSC API forwarding path, but does not prove it implements the ROS service contract expected by the Native Engine.
 - Therefore, a single host value may be insufficient unless the Worker is deliberately extended to proxy/implement both protocols.
 
