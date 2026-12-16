@@ -64,8 +64,13 @@ jobs:
               "GetBalanceGameTransactionHttpTask",
               "GetServiceEndpoint",
               "GetServiceMethod",
+              "GetServiceName",
+              "GetServicePath",
+              "GetServerAppName",
+              "GetHttpVerb",
               "UseHttps",
               "GetSslCtx",
+              "UsesGSToken",
               "TriggerSessionStart",
               "TriggerSessionRefresh",
           ]
@@ -92,7 +97,7 @@ jobs:
           import sys
           from pathlib import Path
           src, out = Path(sys.argv[1]), Path(sys.argv[2])
-          needles = ["AppendArguments", "GetAccessInfoForService", "SessionStartGameTransactionHttpTask", "HeartBeatGameTransactionHttpTask", "GetServiceEndpoint", "GetServiceMethod", "UseHttps", "GetSslCtx", "TriggerSessionStart", "TriggerSessionRefresh"]
+          needles = ["AppendArguments", "GetAccessInfoForService", "SessionStartGameTransactionHttpTask", "HeartBeatGameTransactionHttpTask", "GetServiceEndpoint", "GetServiceMethod", "GetServiceName", "GetServicePath", "GetServerAppName", "GetHttpVerb", "UseHttps", "GetSslCtx", "UsesGSToken", "TriggerSessionStart", "TriggerSessionRefresh"]
           lines = src.read_text(errors="replace").splitlines()
           result = []
           for needle in needles:
