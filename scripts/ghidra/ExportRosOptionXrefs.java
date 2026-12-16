@@ -24,7 +24,7 @@ public class ExportRosOptionXrefs extends GhidraScript {
         if (!programName.contains("e161")) {
             throw new Exception("No independently verified ROS option-global addresses for " + programName);
         }
-        String[] targets = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
+        String[] targets = {"047b0048", "047b0050", "047b0060", "0479c3c8", "0479c3d0", "03f763b0"};
         File output = new File(args[0]);
         File functionOutput = new File(output.getParentFile(), "option-xref-functions.c");
         DecompInterface decompiler = new DecompInterface();
@@ -57,8 +57,11 @@ public class ExportRosOptionXrefs extends GhidraScript {
                         ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
                         ref.getReferenceType().getName() + "\n");
                     count++;
-                    if ("03f763b0".equals(value) && owner != null &&
-                        "02926054".equals(owner.getEntryPoint().toString()) &&
+                    boolean parserFunction = "03f763b0".equals(value) && owner != null &&
+                        "02926054".equals(owner.getEntryPoint().toString());
+                    boolean optionValueReader = ("047b0050".equals(value) || "0479c3d0".equals(value)) &&
+                        owner != null;
+                    if ((parserFunction || optionValueReader) &&
                         emitted.add(owner.getEntryPoint().toString())) {
                         println("DECOMPILE_TARGET " + owner.getEntryPoint() + " " + owner.getName());
                         DecompileResults result = decompiler.decompileFunction(owner, 60, monitor);
