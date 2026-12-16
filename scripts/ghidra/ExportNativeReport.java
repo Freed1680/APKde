@@ -123,7 +123,7 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         // These addresses are specific to the currently analyzed e161 build.
         String[] optionAddresses = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
         try (BufferedWriter refsOut = new BufferedWriter(new FileWriter(xrefs, StandardCharsets.UTF_8))) {
-            refsOut.write("program\\ttarget_address\\tfrom_address\\tfrom_function\\treference_type\\n");
+            refsOut.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
             for (String value : optionAddresses) {
                 Address target;
                 try { target = toAddr(value); }
@@ -134,9 +134,9 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
                     Address from = ref.getFromAddress();
                     Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                     String ownerName = owner == null ? "<no_function>" : owner.getName();
-                    refsOut.write(programName + "\\t" + target + "\\t" + from + "\\t" +
-                        ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
-                        ref.getReferenceType().getName() + "\\n");
+                    refsOut.write(programName + "\t" + target + "\t" + from + "\t" +
+                        ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                        ref.getReferenceType().getName() + "\n");
                 }
             }
         }
