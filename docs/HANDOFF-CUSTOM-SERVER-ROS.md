@@ -55,7 +55,7 @@
 - **CONFIRMED:** GetServicePath() ประกอบ path แบบ dynamic จาก global/field/virtual method results; ยังไม่ทราบความหมายและลำดับเชิง semantic ของทุก segment.
 - **CONFIRMED:** GetUrlHostName() เรียก rage::rlRosServiceAccessTokenStore::GetAccessInfoForService(serviceIndex) และใช้ hostname จาก Access Info เมื่อข้อมูล valid. นี่เป็นเส้นทาง host ของ transaction ที่แยกจากการอ่าน rosHost slot.
 - **CONFIRMED:** Transaction task endpoint method names ที่พบ: SessionStart, SessionRestart, UpdateData (heartbeat), GetCatalog, GetBalance. เป็น operation names ไม่ใช่ URL เต็ม.
-- **UNKNOWN:** ใครเป็น writer/populator ของ rage::rlRosServiceAccessTokenStore, Access Info มาจาก ticket หรือ response ใด, token format, service indices, full endpoint, HTTP verb mapping และ request/response schemas.
+- **UNKNOWN:** ใครเป็น writer/populator ของ rage::rlRosServiceAccessTokenStore, Access Info มาจาก ticket หรือ response ใด, token format, service indices, full endpoint, HTTP verb mapping และ request/response schemas. global helper-result DAT_0479c3b8 / DAT_047d17b8 ยังไม่ควรระบุว่าเป็น store นี้; consumer sample ที่พบเป็น context field ของ HTTP task ในเส้นทาง save/migration.
 - **UNKNOWN:** UsesGSToken, UseHttps และ GTAV_LAUNCH_TOKEN native consumer path ยังต้องกู้เพิ่ม.
 - ห้ามสรุปจากชื่อ NETWORK_HAVE_ROS_BANNED_PRIV ว่าเป็นตัวสร้าง ban notice; เป็นชื่อ privilege query เท่านั้น.
 
@@ -72,7 +72,10 @@
 - **CONFIRMED:** e161 rlInit เขียน global DAT_0479c3b8 (write refs at 0x02d43ca4, 0x02d43ccc); e173 rlInit เขียน DAT_047d17b8 (write refs at 0x02d64ac0, 0x02d64ae8).
 - **CONFIRMED:** ทั้งสอง global มี read references จำนวนมาก รวมถึง Configure, GetSslCtx, transaction-related functions และ save/transaction functions. จึงเป็นข้อมูลสำคัญที่ถูกใช้กว้างใน runtime; แต่ XREF list เพียงอย่างเดียวยังไม่บอก struct layout หรือว่า global นี้เป็น ROS Access Info store.
 - **CONFIRMED:** e161 helper FUN_02d21dfc และ FUN_02d21f40 ถูก decompile แล้ว; ทั้งคู่ล็อก mutex, ตรวจ state global, สร้าง object/descriptor ผ่าน FUN_02e7bbd0 โดยเขียน constants 0x10303 และ 0x1010303 ตามลำดับ. ยังไม่ทราบ type/ความหมายของ object เหล่านี้.
-- **NEXT:** อ่าน pseudocode รอบ write/read ของ DAT_0479c3b8 / DAT_047d17b8, เทียบ e161/e173, แล้วตาม call/data-flow จาก object ที่ helper คืนค่าไปยัง rlRosServiceAccessTokenStore. ตรวจ selector DAT_0338c0cc แยกต่างหาก.
+- **CONFIRMED (consumer sample, e161/e173):** e161 consumer FUN_02d7b314 สร้าง rlHttpTask, ประกอบ URL ผ่าน FUN_02d8c014 (เส้นทาง rosHost) แล้วเก็บ DAT_0479c3b8 ลง field this+0x738 ก่อนตั้ง ticket/groupId และ enqueue task. e173 UploadSingleplayerSave ทำรูปแบบคล้ายกัน: ประกอบ request ผ่าน virtual URL builder, เก็บ DAT_047d17b8 ลง this+0x738, สร้าง multipart/form-data ที่มี field ticket และส่ง task. สิ่งนี้ยืนยันว่า helper-result global ถูกใช้เป็น context/config field ของ HTTP task อย่างน้อยในเส้นทาง save/migration; **ไม่ได้ยืนยันว่า global นี้คือ rlRosServiceAccessTokenStore หรือเป็น transaction hostname store**.
+- **CONFIRMED:** e161 และ e173 rlInit ตั้ง environment selector แยกต่างหาก: e161 DAT_0338c0cc, e173 DAT_033aea0c โดยใช้ table lookup หลังเรียก FUN_02d4b198 / FUN_02d6bfb4. ยังไม่รู้ความหมายของค่าภายในทั้งหมด.
+- **IN PROGRESS:** เพิ่มการ export pseudocode ของ symbol methods GetAccessInfoForService, GetUrlHostName, rlRosServiceAccessTokenStore, GetServicePath, GetServiceName, UsesGSToken และ UseHttps ใน script ExportRosHostResultXrefs.java. Commit 94d84aa; workflow run #14 id 49838949576 กำลังทำงาน.
+- **NEXT:** ตรวจ artifact จาก run #14 เพื่อยืนยัน pseudocode ของ Access Info methods โดยตรง. จากนั้นตาม constructor/writer ของ Access Info store และแยกเส้นทาง host ของ transaction ออกจาก RAGE Cloud URL. ตรวจ selector DAT_0338c0cc / DAT_033aea0c แยกต่างหาก.
 
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
@@ -85,9 +88,10 @@
 
 ## 5. งานถัดไปตามลำดับ
 
-1. ใช้ artifact 17013952765 อ่าน ros-host-result-functions.c รอบฟังก์ชัน rlInit และ call sites ที่อ่าน global; ระบุ writers, readers, field offsets, object types และ cross-version mapping.
-2. ตาม object ที่คืนจาก FUN_02d21dfc / FUN_02d21f40 ไปยัง call FUN_02e7d008 และ memory region ที่เกี่ยวข้อง; ห้ามตั้งชื่อ object เป็น AccessInfo จนกว่าจะมีหลักฐาน.
-3. หา constructor/writer ของ rlRosServiceAccessTokenStore และทุก call site ของ GetAccessInfoForService; ค้นหา path ที่เติม hostname/token/validity.
+1. ตรวจผล workflow run #14 (id 49838949576) ซึ่งเพิ่ม pseudocode export สำหรับ GetAccessInfoForService / GetUrlHostName และ transaction methods.
+2. หา constructor/writer ของ rlRosServiceAccessTokenStore และทุก call site ของ GetAccessInfoForService; ค้นหา path ที่เติม hostname/token/validity.
+3. ใช้ pseudocode ที่ export มาเทียบ e161/e173 เพื่อระบุ service index, field offsets และ cross-version mapping. อย่าเรียก DAT_0479c3b8 / DAT_047d17b8 ว่า AccessInfo store โดยไม่มีหลักฐาน.
+4. ตรวจ helper-result context field this+0x738 เพิ่มเติมเฉพาะเพื่อยืนยันขอบเขตการใช้งาน; อย่าสับสนกับ transaction hostname.
 4. ไล่จาก GTAV_LAUNCH_TOKEN environment access (getenv/environment wrapper) ไปยัง parser/consumer และดูว่ามีการสร้าง Access Info หรือไม่.
 5. แยก RAGE Cloud URL path กับ transaction URL path; พิสูจน์ host selection ของแต่ละเส้นทางจาก data-flow.
 6. เมื่อกู้ contract ได้แล้ว ค่อยออกแบบแยก config GWSC_API_HOST และ ROS_SERVICE_HOST และ implement Worker/API ที่จำเป็น. อย่าเปลี่ยน config architecture หรือ deploy guessed endpoint ก่อนข้อ 1–5.
@@ -96,7 +100,8 @@
 ## 6. แหล่งหลักฐานและลิงก์
 
 - Native investigation notes: [docs/NATIVE-ROS-INVESTIGATION.md](NATIVE-ROS-INVESTIGATION.md)
-- Latest XREF artifact run #13: https://github.com/Freed1680/APKde/actions/runs/49828491971
+- Latest XREF artifact run #14 (in progress at last update): https://github.com/Freed1680/APKde/actions/runs/49838949576
+- Previous XREF artifact run #13: https://github.com/Freed1680/APKde/actions/runs/49828491971
 - Source repo: https://github.com/Freed1680/APKde
 - Related Worker repo: https://github.com/Xddx1680/gwsc
 - Older option parser artifact run #12: https://github.com/Freed1680/APKde/actions/runs/49827616143
