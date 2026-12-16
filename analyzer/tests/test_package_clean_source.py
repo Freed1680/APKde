@@ -12,9 +12,9 @@ import package_clean_source
 class CleanSourcePackageTests(unittest.TestCase):
     def make_modified_project(self, root: Path) -> Path:
         project = root / "ModifiedProject"
-        (project / "work" / "launcher").mkdir(parents=True)
+        (project / "work" / "launcherV2").mkdir(parents=True)
         (project / ".github" / "workflows").mkdir(parents=True)
-        (project / "work" / "launcher" / "apktool.yml").write_text("version: 2\n", encoding="utf-8")
+        (project / "work" / "launcherV2" / "apktool.yml").write_text("version: 2\n", encoding="utf-8")
         (project / ".github" / "workflows" / "build.yml").write_text("name: build\n", encoding="utf-8")
         return project
 
