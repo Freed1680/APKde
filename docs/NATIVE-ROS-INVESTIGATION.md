@@ -195,7 +195,7 @@ The expanded pseudocode extraction (workflow run `49744511734`, artifact `169737
 - `GameTransactionBaseHttpTask::GetUrlHostName()` consults `rage::rlRosServiceAccessTokenStore::GetAccessInfoForService(int)` using a per-task service index (`this + 0x7c0`). It copies a hostname only when the access-info structure passes internal validity checks; otherwise it returns no host. This is direct evidence that the transaction host is tied to service-scoped ROS access information. It is not yet proof that the `-rosHost` argument directly populates this store.
 - `NULLGameTransactionHttpTask::GetServicePath()` constructs the literal `gametransactions/null`; this is a distinct NULL-task path and must not be confused with the normal GameTransactions service path.
 - `GameTransactionBaseHttpTask::Configure()` stores the service index, serializes task data through `RsonWriter`, obtains SSL context state, and invokes virtual configuration/URL-related methods. This is consistent with the RSON transaction protocol found in §3.6.
-- The e173 Android startup routine calls `getenv("GTAV_EXTRA_ARGS")` and passes the result to `(anonymous namespace)::AppendArguments(char const*, vector<string>&)` at `0x007eba64`. The helper ignores null/empty input, tokenizes whitespace/control separators, skips `#` comments through newline, and tracks double-quote grouping. This confirms the native engine parses the launcher's environment-provided arguments, but does not prove a `-rosHost` handler or that the option populates `rlRosServiceAccessTokenStore`.
+- The e173 Ghidra pseudocode shows a startup routine calling `getenv("GTAV_EXTRA_ARGS")` and passing the result to `(anonymous namespace)::AppendArguments(char const*, vector<string>&)` at `0x007eba64`. The helper ignores null/empty input, tokenizes whitespace/control separators, skips `#` comments through newline, and tracks double-quote grouping. **Cross-check caveat:** the complete NativeStringDump contains `GTAV_EXTRA_ARGS` in `libs61.so` and `libshv.so`, but not in the extracted `libgtav.so` string inventory (16,395/16,395 strings). Until the Ghidra data reference and exact binary provenance are reconciled, treat this as a strong pseudocode lead rather than a fully closed proof that `libgtav.so` reads that environment key. It does not prove a `-rosHost` handler or that the option populates `rlRosServiceAccessTokenStore`.
 
 **Important architecture update:** the native transaction subsystem is not simply posting to `https://<rosHost>/<operation>`. It has a service-scoped hostname lookup, a GameTransactions service name, a server-app name, a versioned multi-component service path, and task-specific operation names. The full final URL still requires identifying the three virtual components and the global prefix/version values, then tracing how service access info is populated from the launch flow.
 
@@ -246,7 +246,7 @@ The verifier's build identity report is separate from the game-launch ticket. An
 | Is the same host passed as `-rosHost`? | **Recovered** | `LauncherActivity$98.smali` argument construction |
 | Does game-launch ticket reach Native Activity? | **Recovered** | `GTAV_LAUNCH_TOKEN` environment setup in `GTAVNativeActivity.smali` |
 | Does native payload contain ROS/multiplayer transaction code? | **Recovered at symbol level** | Native ELF/Ghidra symbol metadata |
-| Is `GTAV_EXTRA_ARGS` parsed by Native Engine? | **Recovered** | e173 startup calls `getenv` and passes it to `(anonymous namespace)::AppendArguments` |
+| Does e173 pseudocode show `GTAV_EXTRA_ARGS` passed to `AppendArguments`? | **Provisional** | Direct decompiler pseudocode, but the literal appears in `libs61.so` / `libshv.so` string inventories and is absent from the complete `libgtav.so` inventory; reconcile data reference/provenance |
 | Does `AppendArguments` prove `-rosHost` populates ROS Access Info? | **Unknown** | Parser is recovered, but option consumer/store population is not |
 | Which function consumes `GTAV_LAUNCH_TOKEN`? | **Unknown** | Runtime/data-flow consumer not yet traced |
 | Exact ROS endpoint paths and methods? | **Unknown** | No reliable endpoint constants/schema recovered |
@@ -257,7 +257,7 @@ The verifier's build identity report is separate from the game-launch ticket. An
 ## 7. Next investigation steps
 
 1. Use the complete `NativeStringDump` artifact `16972648479` (run `49743687628`) as the current static-string baseline; both target companion libraries passed the no-truncation check.
-2. Recover the consumer of the parsed native argument vector and identify the actual `-rosHost` option handler; `AppendArguments` itself is now documented in §3.8.
+2. Reconcile the `GTAV_EXTRA_ARGS` string/data reference against the exact e173 input binary, then recover the parsed-vector consumer and identify the actual `-rosHost` option handler.
 3. Trace references to `GTAV_LAUNCH_TOKEN` and determine whether/how it is associated with service-scoped ROS access information; do not assume it is itself a GSToken.
 4. Map the three `GetServicePath()` virtual slots and recover the global path prefix/version values.
 5. Trace `UseHttps()` / `UsesGSToken()` implementations and map `GetHttpVerb()` value `2` through the HTTP layer enum conversion.
