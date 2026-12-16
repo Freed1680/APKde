@@ -21,12 +21,9 @@ RAR_BRANCH = r'''
     invoke-direct {v1, v2, v5}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     .line 168
     invoke-static {p2, v1, v2}, Lcom/thegwchr/fuzzy/NSModFiles;->copy(Ljava/io/InputStream;Ljava/io/File;Ljava/io/File;)V
-    :try_start_rar
     new-instance p2, Lcom/thegwchr/fuzzy/NSModFiles$$ExternalSyntheticLambda3;
     invoke-direct {p2}, Lcom/thegwchr/fuzzy/NSModFiles$$ExternalSyntheticLambda3;-><init>()V
     invoke-static {v1, v2, p2, v3}, Lcom/thegwchr/fuzzy/NSModFiles;->extractRar(Ljava/io/File;Ljava/io/File;Ljava/util/function/Predicate;Lcom/thegwchr/fuzzy/NSModFiles$Result;)V
-    :try_end_rar
-    .catchall {:try_start_rar .. :try_end_rar} :catchall_rar
     .line 169
     invoke-virtual {v1}, Ljava/io/File;->toPath()Ljava/nio/file/Path;
     move-result-object p2
@@ -63,12 +60,7 @@ RAR_BRANCH = r'''
     :cond_rar_empty
     new-instance p0, Lcom/thegwchr/fuzzy/NSModFiles$Refused;
     const/4 p2, 0x1
-    invoke-direct {p0, p2, p1}, Lcom/thegwchr/fuzzy/NSModFiles$Refused;-><init>(ILjava/lang/String;)V
-    throw p0
-    :catchall_rar
-    move-exception p0
-    invoke-virtual {v1}, Ljava/io/File;->toPath()Ljava/nio/file/Path;
-    move-result-object p1
+    :cond_rar_not
     invoke-static {p1}, Ljava/nio/file/Files;->deleteIfExists(Ljava/nio/file/Path;)Z
     throw p0
     :cond_rar_not
