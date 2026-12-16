@@ -17,3 +17,8 @@ Source provenance:
 - Source APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744.
 
 The listed functions were marked decompile_status=ok in the prior Ghidra function indexes. Their pseudocode must still be reviewed for decompiler artifacts before use.
+
+
+## V2 payload caveat
+
+The Ghidra indexes listed above were generated from the earlier `launcher.apk` payloads. The later `launcherV2.apk` payloads have the same GNU Build IDs and identical program-header layouts, but are not byte-identical: each executable PT_LOAD segment differs by 26 bytes, in `FUN_0307131c` (e161) and `FUN_030933d4` (e173). The 18 mapped JNI entrypoints are outside those changed ranges, but this map is a structural reference, not a complete V2 decompilation. Run #30 is the authoritative direct V2 Ghidra analysis.

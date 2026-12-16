@@ -53,7 +53,7 @@ Local build:
 
 - Source APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744
 - JNI declarations: V2 CleanSourceProject artifact 16968471776, work/launcherV2/smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali lines 1010-1062.
-- Engine function indexes and pseudocode: AnalysisReport artifact 16961146941, run 49700042302; both payload Build IDs were independently verified in launcherV2.apk.
+- Reference Ghidra indexes and pseudocode: AnalysisReport artifact 16961146941, run 49700042302 (launcher.apk). Build IDs match V2, but bytewise comparison found 26 executable-segment bytes changed in one function per payload. Treat this report as reference only until Run #30 completes direct launcherV2 analysis; see RECOVERY-STATUS.md.
 - Primary cross-version map: engine-jni-map.tsv, based on AnalysisReport artifact 16796484379; the mapped e161/e173 Build IDs match launcherV2.apk exactly.
 - Source of truth and recovery policy: RECOVERY-STATUS.md.
 
