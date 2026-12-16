@@ -46,11 +46,11 @@ class CleanSourcePackageTests(unittest.TestCase):
         for payload in ("e161.bin", "e173.bin"):
             root = project / "analysis" / "ghidra" / "launcherV2" / "assets" / "engine" / payload
             root.mkdir(parents=True)
-            (root / "ghidra.exit").write_text("0\\n", encoding="utf-8")
-            rows = ["name\\tbody_addresses\\tdecompile_status"]
-            rows.extend(f"FUN_{i:04x}\\t2\\tok" for i in range(101))
-            (root / "function-index.tsv").write_text("\\n".join(rows) + "\\n", encoding="utf-8")
-            (root / "functions-and-pseudocode.c").write_text("/* recovered pseudocode */\\n" + ("x" * 1100), encoding="utf-8")
+            (root / "ghidra.exit").write_text("0\n", encoding="utf-8")
+            rows = ["name\tbody_addresses\tdecompile_status"]
+            rows.extend(f"FUN_{i:04x}\t2\tok" for i in range(101))
+            (root / "function-index.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+            (root / "functions-and-pseudocode.c").write_text("/* recovered pseudocode */\n" + ("x" * 1100), encoding="utf-8")
 
     def test_require_native_accepts_launcher_v2_ghidra_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
