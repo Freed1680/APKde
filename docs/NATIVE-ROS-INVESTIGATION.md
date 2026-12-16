@@ -126,6 +126,30 @@ Additional inspection of artifact `16961146941` established the following:
 - `native-report.json` did not contain the transaction-task names or endpoint method names searched in this follow-up. The useful transaction-task names remain in the ELF/Ghidra symbol metadata, not a recovered endpoint map.
 
 **Interpretation:** the current evidence supports the existence of transaction-task classes but does not expose their implementations or endpoint values. The incomplete string capture is an additional reason not to treat the endpoint search as exhaustive.
+
+### 3.6 Complete string extraction and additional ROS findings
+
+A focused workflow re-ran `scripts/native_elf_analysis.py` against the existing `ModifiedProject` artifact (no Ghidra pass and no APK rebuild). The workflow validated complete string capture for both target libraries:
+
+| Library | Strings found | Captured | Truncated |
+|---|---:|---:|---|
+| `libg161.so` | 16,136 | 16,136 | No |
+| `libgtav.so` | 16,395 | 16,395 | No |
+
+The resulting `NativeStringDump` artifact is `16972648479` (workflow run `49743687628`). Strings are exported into per-library text chunks to support targeted searches.
+
+New symbol/string evidence from the complete e161/e173 companion-library string sets:
+
+- Script wrapper names include `NETWORK_HAVE_ROS_CREATE_TICKET_PRIV`, `NETWORK_HAVE_ROS_MULTIPLAYER_PRIV`, `NETWORK_HAVE_ROS_LEADERBOARD_WRITE_PRIV`, `NETWORK_HAVE_ROS_BANNED_PRIV`, and `NETWORK_HAVE_ROS_SOCIAL_CLUB_PRIV`.
+- `rage::rlRosServiceAccessTokenStore::GetAccessInfoForService` is present, together with an `InvalidAccessInfo` static object. This is evidence of a service-scoped ROS access-token store, but it does not disclose how the ticket from `GTAV_LAUNCH_TOKEN` maps into that store.
+- `UsesGSToken` methods are present on `HeartBeatGameTransactionHttpTask`, `BaseSessionGameTransactionHttpTask`, `GetCatalogGameTransactionHttpTask`, and `GetBalanceGameTransactionHttpTask`.
+- `GameTransactionBaseHttpTask` exposes `UseHttps` and `GetSslCtx` methods.
+- Session and transaction task symbols include `ProcessSuccess` handlers that consume `rage::RsonReader`; serialization methods include `Serialize(rage::RsonWriter&)`. This indicates an RSON-based request/response processing layer.
+- A template instantiation for `rlTaskBase::Configure<HeartBeatGameTransactionHttpTask>` includes `SessionStartResponseData` and `TelemetryNonce` in its type signature. This suggests the heartbeat task is configured with session-start response data/telemetry state, but the exact fields and runtime sequence remain unverified.
+
+The full string search still found no service URL or obvious route constants: no `http://`, no game-service `https://` URLs (the HTTPS hits are compiler provenance), and no `/services/`, `/api/`, `/session`, `session/start`, `prod.ros`, `ros.` or `rosHost` strings in the 15-library inventory. The endpoint search is now materially stronger for the two main game companion libraries because their string lists are complete, but it is not a proof that no endpoint is assembled dynamically or stored in a different binary/resource.
+
+**Important interpretation:** `NETWORK_HAVE_ROS_BANNED_PRIV` is a named game privilege query, not proof that the user's account is banned or that it caused the displayed ban notice. No request/response or UI call chain has been traced from this symbol to that notice. Do not patch or suppress the privilege result; continue with legitimate service compatibility and authorization behavior.
 ## 4. Backend integration boundary
 
 Current configuration in the inspected branch:
@@ -185,14 +209,15 @@ The verifier's build identity report is separate from the game-launch ticket. An
 
 ## 7. Next investigation steps
 
-1. Re-run the native ELF inventory after commit `5760df4` and verify `strings_truncated=false` for `libg161.so` and `libgtav.so`; only then repeat endpoint/configuration searches against the expanded string sets.
-2. Recover and review the pseudocode for `AppendArguments`, the transaction task `GetServiceEndpoint` / `GetServiceMethod` methods, `UseHttps`, `GetSslCtx`, and the session manager trigger functions. The current pseudocode file is roughly 198 MB; the archive reader's per-file read limit has prevented retrieving the whole file directly. This is a tooling/read-size limitation, not evidence that the code is absent.
+1. Use the complete `NativeStringDump` artifact `16972648479` (run `49743687628`) as the current static-string baseline; both target companion libraries passed the no-truncation check.
+2. Recover and review the pseudocode for `AppendArguments`, the transaction task `GetServiceEndpoint` / `GetServiceMethod` methods, `UseHttps`, `GetSslCtx`, `rlRosServiceAccessTokenStore::GetAccessInfoForService`, and the session manager trigger functions. The current pseudocode file is roughly 198 MB; the archive reader's per-file read limit has prevented retrieving the whole file directly. This is a tooling/read-size limitation, not evidence that the code is absent.
 3. Trace references to the launch environment values and `-rosHost` through native startup, argument parsing and HTTP service construction.
-4. Inspect smaller AnalysisReport files for relocations, imports, cross-references or function-level data that can connect the transaction-task symbols to constants.
-5. Compare e161/e173 function bodies and data references before assigning common semantics or offsets.
-6. Obtain the custom service's own documented API contract or inspect its implementation. Do not infer routes from mangled C++ symbol names.
-7. Only after endpoint paths, methods, TLS requirements and request/response schemas are evidenced, design the separate ROS host configuration and implement a compatible service adapter.
-8. Validate with a test account and authorized private service. Keep account restrictions and official-service enforcement separate from private-service compatibility testing.
+4. Determine how the launcher game-launch ticket is exchanged for or associated with the service-scoped ROS/GSToken access info; do not assume the launcher ticket is itself a GSToken.
+5. Inspect smaller AnalysisReport files for relocations, imports, cross-references or function-level data that can connect the transaction-task symbols to constants.
+6. Compare e161/e173 function bodies and data references before assigning common semantics or offsets.
+7. Obtain the custom service's own documented API contract or inspect its implementation. Do not infer routes from mangled C++ symbol names.
+8. Only after endpoint paths, methods, TLS requirements and request/response schemas are evidenced, design the separate ROS host configuration and implement a compatible service adapter.
+9. Validate with a test account and authorized private service. Keep account restrictions and official-service enforcement separate from private-service compatibility testing.
 
 ## 8. Provenance / artifacts
 
