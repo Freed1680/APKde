@@ -57,7 +57,6 @@ jobs:
           test -n "$D2J"
           chmod +x "$D2J"
           echo "DEX2JAR=$D2J" >> "$GITHUB_ENV"
-          sdkmanager "platforms;android-35"
       - name: Execute migrated DEX against archive fixtures
         run: |
           set -euo pipefail
