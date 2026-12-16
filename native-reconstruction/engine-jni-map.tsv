@@ -1,13 +1,13 @@
 kind	name	java_class	java_signature	e161_elf_va	e161_size	e173_elf_va	e173_size	delta_va	index_status	evidence
-engine_entry	gtavAndroidUserDir	-	-	0x007e3bec	112	0x007e9e0c	112	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidSetAssetManager	-	-	0x007e3c74	464	0x007e9e94	464	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidEngineMain	-	-	0x007e3e44	5148	0x007ea064	5148	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidFolder	-	-	0x007e5770	64	0x007eb990	64	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidPath	-	-	0x007e57b0	148	0x007eb9d0	148	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidReportMissingPack	-	-	0x007e6c0c	368	0x007ece2c	368	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidExitToLauncher	-	-	0x007e6d7c	256	0x007ecf9c	256	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-engine_entry	gtavAndroidOpenStore	-	-	0x007e6e7c	296	0x007ed09c	296	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
-android_entry	ANativeActivity_onCreate	android.app.NativeActivity	-	0x007e6fa4	2820	0x007ed1c4	2820	0x6220	ok	Ghidra function indexes from AnalysisReport artifact 16796484379
+engine_entry	gtavAndroidUserDir	-	-	0x007e3bec	112	0x007e9e0c	112	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidSetAssetManager	-	-	0x007e3c74	464	0x007e9e94	464	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidEngineMain	-	-	0x007e3e44	5148	0x007ea064	5148	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidFolder	-	-	0x007e5770	64	0x007eb990	64	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidPath	-	-	0x007e57b0	148	0x007eb9d0	148	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidReportMissingPack	-	-	0x007e6c0c	368	0x007ece2c	368	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidExitToLauncher	-	-	0x007e6d7c	256	0x007ecf9c	256	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+engine_entry	gtavAndroidOpenStore	-	-	0x007e6e7c	296	0x007ed09c	296	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
+android_entry	ANativeActivity_onCreate	android.app.NativeActivity	-	0x007e6fa4	2820	0x007ed1c4	2820	0x6220	ok	Direct launcherV2 Ghidra indexes in CleanSourceProject artifact 17006176743 (source run 49741649306)
 jni_export	nativeWantsPointerCapture	com.thegwchr.fuzzy.GTAVNativeActivity	()Z	0x007e7b18	104	0x007edd38	104	0x6220	ok	Ghidra symbol name + exact Smali native declaration
 jni_export	nativeBackKey	com.thegwchr.fuzzy.GTAVNativeActivity	(Z)V	0x007e7b80	136	0x007edda0	136	0x6220	ok	Ghidra symbol name + exact Smali native declaration
 jni_export	nativeSetRefreshRates	com.thegwchr.fuzzy.GTAVNativeActivity	([F)V	0x007e7c08	200	0x007ede28	200	0x6220	ok	Ghidra symbol name + exact Smali native declaration
