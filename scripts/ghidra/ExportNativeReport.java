@@ -4,6 +4,9 @@ import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
 import java.io.BufferedWriter;
 import java.io.BufferedReader;
 import java.io.File;
@@ -28,6 +31,7 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         String programName = currentProgram.getName();
         File report = new File(outDir, "functions-and-pseudocode.c");
         File index = new File(outDir, "function-index.tsv");
+        File xrefs = new File(outDir, "option-xrefs.tsv");
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);
         int total = 0;
@@ -114,6 +118,27 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
             listing.flush();
         } finally {
             decompiler.dispose();
+        }
+        // Export incoming references for the ROS option descriptor and option-list globals.
+        // These addresses are specific to the currently analyzed e161 build.
+        String[] optionAddresses = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
+        try (BufferedWriter refsOut = new BufferedWriter(new FileWriter(xrefs, StandardCharsets.UTF_8))) {
+            refsOut.write("program\\ttarget_address\\tfrom_address\\tfrom_function\\treference_type\\n");
+            for (String value : optionAddresses) {
+                Address target;
+                try { target = toAddr(value); }
+                catch (Exception ex) { continue; }
+                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                while (refs.hasNext() && !monitor.isCancelled()) {
+                    Reference ref = refs.next();
+                    Address from = ref.getFromAddress();
+                    Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                    String ownerName = owner == null ? "<no_function>" : owner.getName();
+                    refsOut.write(programName + "\\t" + target + "\\t" + from + "\\t" +
+                        ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
+                        ref.getReferenceType().getName() + "\\n");
+                }
+            }
         }
         println("GHIDRA_EXPORT program=" + programName + " functions_seen=" + total +
             " decompiled=" + decompiled + " failed=" + failed + " no_instruction_body=" + noBody +
