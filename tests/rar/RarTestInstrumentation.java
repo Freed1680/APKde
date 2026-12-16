@@ -156,7 +156,7 @@ public final class RarTestInstrumentation extends Instrumentation {
 
     private void testTraversal(Context target, byte[] rar) throws Exception {
         File root = testRoot(target, "path-traversal");
-        File outside = new File(root.getParentFile(), "common.rpf");
+        File outside = new File(new File(root, ".ns"), "common.rpf");
         if (outside.exists() && !outside.delete()) throw new AssertionError("Cannot clear outside sentinel");
         Object result = invokeAdd(root, "traversal.rar", rar);
         assertTrue(importedFiles(result).contains("common.rpf"), "Traversal-normalized RAR was not imported");
