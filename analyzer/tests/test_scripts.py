@@ -303,6 +303,8 @@ class WorkflowFileTests(unittest.TestCase):
             '"$ghidra_project_root"', 'ghidra_project_root="$GITHUB_WORKSPACE/ghidra-projects"', "assets/engine/*.bin",
             "engine-payload-build-ids.tsv", "Missing meaningful Ghidra output", "Validated {payload}", "--require-native", "contents: read", "cp -a jadx-source/sources/.",
             "actions/cache@v4", "ghidra-projects", "-process", "-noanalysis",
+            "tools/uber-apk-signer.jar", "Reusing cached Ghidra installation", "rea-main/node_modules",
+            "rea-main/.turbo", "steps.rea-cache.outputs.cache-hit", "Reusing cached REA node_modules"
             "zip -qr9 \"$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip\" sources",
             "Resources, assets, manifest and native libraries are kept there once",
         ):
