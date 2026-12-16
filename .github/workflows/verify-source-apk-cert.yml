@@ -1,0 +1,59 @@
+name: Verify Original APK Certificate
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the source APK
+        required: true
+        default: Input_APK
+      apk_file:
+        description: Exact source APK asset name
+        required: true
+        default: launcherV2.apk
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      APK_FILE: ${{ inputs.apk_file }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download exact source APK and pinned verifier
+        run: |
+          set -euo pipefail
+          mkdir -p tools inputs logs
+          gh release download v1.3.0 --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK_FILE" --dir inputs --clobber
+          test -s "inputs/$APK_FILE"
+          sha256sum "inputs/$APK_FILE" | tee logs/source.sha256
+          stat -c '%n %s bytes' "inputs/$APK_FILE" | tee logs/source.size
+
+      - name: Verify APK signatures and print signer certificate
+        run: |
+          set -euo pipefail
+          java -jar tools/uber-apk-signer.jar --onlyVerify -a "inputs/$APK_FILE" 2>&1 | tee logs/signature-verification.txt
+          grep -Ei 'signer|certificate|sha-?256|verified|signature' logs/signature-verification.txt || true
+
+      - name: Upload source certificate evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: OriginalApkCertificate
+          path: logs/
+          if-no-files-found: error
+          retention-days: 14
