@@ -1,0 +1,105 @@
+name: Compare HOTFIX Native Libraries
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag containing both APKs'
+        required: true
+        default: 'Input_APK'
+      legacy_apk:
+        description: 'Legacy/base APK asset'
+        required: true
+        default: 'launcher.apk'
+      hotfix_apk:
+        description: 'V2.6 HOTFIX APK asset'
+        required: true
+        default: 'launcherV2.apk'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: \${{ github.token }}
+      TAG: \${{ inputs.release_tag }}
+      LEGACY_APK: \${{ inputs.legacy_apk }}
+      HOTFIX_APK: \${{ inputs.hotfix_apk }}
+    steps:
+      - name: Validate and prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in "$LEGACY_APK" "$HOTFIX_APK"; do
+            case "$f" in ''|*/*|*\\*|*..*|*[!A-Za-z0-9._+-]*) echo "::error::Invalid APK asset name: $f"; exit 1;; esac
+          done
+          case "$TAG" in ''|*[!A-Za-z0-9._-]*) echo "::error::Invalid release tag"; exit 1;; esac
+          sudo apt-get update -qq
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          mkdir -p inputs/extracted reports
+
+      - name: Download both source APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$LEGACY_APK" --dir inputs
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$HOTFIX_APK" --dir inputs
+          sha256sum "inputs/$LEGACY_APK" "inputs/$HOTFIX_APK" | tee reports/apk-sha256.txt
+
+      - name: Extract exact native library pairs
+        shell: bash
+        run: |
+          set -euo pipefail
+          extract_one() {
+            local apk="$1" lib="$2" label="$3"
+            local entry="lib/arm64-v8a/$lib"
+            local out="inputs/extracted/$label-$lib"
+            unzip -p "inputs/$apk" "$entry" > "$out"
+            test -s "$out"
+            echo "$label $entry $(stat -c %s "$out") bytes" >> reports/extracted-libraries.txt
+            sha256sum "$out" >> reports/native-sha256.txt
+          }
+          extract_one "$LEGACY_APK" libnsmem.so legacy-1.73
+          extract_one "$LEGACY_APK" libnsm161.so legacy-1.61
+          extract_one "$HOTFIX_APK" libcleanmem.so hotfix-1.73
+          extract_one "$HOTFIX_APK" libclean161.so hotfix-1.61
+
+      - name: Export ELF metadata, JNI ABI, relocations and disassembly
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in inputs/extracted/*; do
+            name=$(basename "$f")
+            out="reports/$name"
+            mkdir -p "$out"
+            aarch64-linux-gnu-readelf -hW "$f" > "$out/elf-header.txt"
+            aarch64-linux-gnu-readelf -lW "$f" > "$out/program-headers.txt"
+            aarch64-linux-gnu-readelf -SW "$f" > "$out/sections.txt"
+            aarch64-linux-gnu-readelf -dW "$f" > "$out/dynamic-dependencies.txt"
+            aarch64-linux-gnu-readelf --dyn-syms -W "$f" > "$out/dynamic-symbols.txt"
+            aarch64-linux-gnu-readelf -rW "$f" > "$out/relocations.txt"
+            aarch64-linux-gnu-objdump -d -C -M no-aliases "$f" > "$out/disassembly.txt"
+            aarch64-linux-gnu-objdump -s -j .rodata "$f" > "$out/rodata.txt" 2>/dev/null || true
+            strings -a -n 5 "$f" > "$out/strings.txt"
+          done
+          {
+            echo '# Native library comparison'
+            echo
+            echo 'Legacy 1.73 vs HOTFIX 1.73: libnsmem.so / libcleanmem.so'
+            echo 'Legacy 1.61 vs HOTFIX 1.61: libnsm161.so / libclean161.so'
+            echo
+            echo 'All four binaries are extracted unchanged from the two named source APKs.'
+            echo 'Disassembly is AArch64 GNU objdump output; it is not source code.'
+            echo 'Compare JNI exports, imports, relocations, Build IDs, sections, code and strings before reusing a HOTFIX library with legacy engine payloads.'
+          } > reports/README.txt
+
+      - name: Upload comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NativeMigrationCompare
+          path: reports/
+          retention-days: 14
