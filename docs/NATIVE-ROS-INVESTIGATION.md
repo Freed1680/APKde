@@ -109,7 +109,7 @@ The addresses are ELF virtual addresses, not file offsets. The mapped JNI export
 
 ### 3.4 String-search limitations
 
-The Ghidra pseudocode/string searches performed so far did not find literal matches for several searched terms, including `GTAV_LAUNCH_TOKEN`, `GTAV_LAUNCH_EMAIL`, `rosHost`, `getenv`, `Social Club`, and `Rockstar` in the inspected engine pseudocode. This does **not** prove that the engine ignores these values: strings may be transformed, parsed by another component, or consumed indirectly.
+Earlier broad pseudocode searches did not find literal matches for several terms. A later targeted extraction (Actions run `49758551557`, artifact `16979778335`) did recover `rosHost` and `rlrosdomainenv` in the e161 initializer `FUN_0316f4c4` (ELF VA `0x0316f4c4`). The initializer assigns the literal names `rosHost` at `DAT_047b0048` and `rlrosdomainenv` at `DAT_0479c3c8`, alongside `fuzzyBuild` registration state. This establishes that both names are part of a native option/configuration registration structure. It does not yet reveal the option parser's consumer, defaults, whether `rlrosdomainenv` is a command-line option or nested configuration field, or any write into `rlRosServiceAccessTokenStore`. `GTAV_LAUNCH_TOKEN` remains unlocated in the native consumer path. This does **not** prove that the engine ignores these values: strings may be transformed, parsed by another component, or consumed indirectly.
 
 Searches of the native ELF analysis metadata for literal endpoint fragments such as `/gta5`, `/ros`, `session/start`, and selected ROS/cloud host fragments did not reveal endpoint paths. The metadata is primarily a symbol/function analysis index, not a complete endpoint map.
 
@@ -199,7 +199,15 @@ The expanded pseudocode extraction (workflow run `49744511734`, artifact `169737
 
 **Important architecture update:** the native transaction subsystem is not simply posting to `https://<rosHost>/<operation>`. It has a service-scoped hostname lookup, a GameTransactions service name, a server-app name, a versioned multi-component service path, and task-specific operation names. The full final URL still requires identifying the three virtual components and the global prefix/version values, then tracing how service access info is populated from the launch flow.
 
-The expanded extraction artifact is generated from e173/e161 pseudocode, but its `e173-ros-function-hits.txt` was the source for the facts above. The output also confirms the e173 `GetServiceEndpoint()` values listed in §3.7.
+### 3.8 Native option registration: `rosHost` (e161)
+
+Targeted extraction of the full initializer context found `FUN_0316f4c4` at ELF VA `0x0316f4c4`. In its pseudocode, the function assigns `DAT_047b0048 = "rosHost"` and `DAT_0479c3c8 = "rlrosdomainenv"`, and wires these structures into a registration context alongside `fuzzyBuild`. This is stronger than a string-only hit: the literals are placed into option/configuration descriptor structures during initialization.
+
+What this proves: the Native Engine has native option/configuration registration entries named `rosHost` and `rlrosdomainenv`.
+
+What this does not prove: how command-line parsing consumes the entries, their default values or flags, whether `rlrosdomainenv` is a nested field or separate option, or whether the resulting `rosHost` value is copied into `rlRosServiceAccessTokenStore`. The next reverse-engineering step is to trace references to the descriptor addresses (`DAT_047b0048`, `DAT_0479c3c8`, and related descriptor fields) into the option parser/consumer, then connect that consumer to the service access-info store. Do not yet treat `-rosHost` as a confirmed direct override of the transaction hostname.
+
+The expanded extraction artifacts are generated from e173/e161 pseudocode. For the option-registration finding, use `ROSFunctionPseudocode` artifact `16979778335` from Actions run `49758551557`; the relevant e161 context is `FUN_0316f4c4` at ELF VA `0x0316f4c4` (around pseudocode lines 5,995,793–5,995,849). The earlier e173 `e173-ros-function-hits.txt` remains the source for transaction findings and confirms the `GetServiceEndpoint()` values listed in §3.7.
 - The current Worker source proves the GWSC API forwarding path, but does not prove it implements the ROS service contract expected by the Native Engine.
 - Therefore, a single host value may be insufficient unless the Worker is deliberately extended to proxy/implement both protocols.
 
