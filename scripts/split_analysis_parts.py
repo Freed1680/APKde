@@ -9,22 +9,23 @@ import shutil
 import zipfile
 
 PARTS = {
-    "01-Java-Smali": ("Java/JADX source, DEX and Smali classes", (
-        "*/sources/*", "*/smali/*", "*/smali_classes*/*", "*/classes*.dex",
-        "*/work/*/smali/*", "*/work/*/smali_classes*/*", "*/work/*/classes*.dex",
-    )),
-    "02-Manifest-Resources": ("Manifest, resources, assets and Android packaging metadata", (
-        "*/AndroidManifest.xml", "*/res/*", "*/resources.arsc", "*/assets/*",
-        "*/apktool.yml", "*/original/*", "*/unknown/*",
-    )),
-    "03-Native-Libraries": ("JNI libraries, ELF metadata, symbols and native reports", (
-        "*/lib/*", "*/analysis/native/*", "*/native/*", "*/jni/*",
-    )),
+    # Engine-specific reports must be claimed before broad analysis/assets buckets.
     "04-Engine-e161": ("Engine 1.61 payload analysis and pseudocode", (
         "*/e161.bin/*", "*/e161/*", "*/engine/e161.bin",
     )),
     "05-Engine-e173": ("Engine 1.73 payload analysis and pseudocode", (
         "*/e173.bin/*", "*/e173/*", "*/engine/e173.bin",
+    )),
+    "01-Java-Smali": ("Java/JADX source, DEX and Smali classes", (
+        "*/sources/*", "*/smali/*", "*/smali_classes*/*", "*/classes*.dex",
+        "*/work/*/smali/*", "*/work/*/smali_classes*/*", "*/work/*/classes*.dex",
+    )),
+    "03-Native-Libraries": ("JNI libraries, ELF metadata, symbols and native reports", (
+        "*/lib/*", "*/analysis/native/*", "*/native/*", "*/jni/*",
+    )),
+    "02-Manifest-Resources": ("Manifest, resources, assets and Android packaging metadata", (
+        "*/AndroidManifest.xml", "*/res/*", "*/resources.arsc", "*/assets/*",
+        "*/apktool.yml", "*/original/*", "*/unknown/*",
     )),
     "06-Reports-Indexes": ("Indexes, manifests, summaries, logs and remaining analysis metadata", (
         "*/manifest.json", "*/summary.md", "*/README*", "*/function-index.tsv",
