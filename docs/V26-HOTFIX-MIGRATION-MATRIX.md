@@ -75,9 +75,9 @@ V2 `CleanAppStart` adds the ordered startup/migration integration recorded above
 V2 static ELF report identifies:
 - libclean161.so: 42,048 bytes, SHA-256 23c9228cceaa56d8bf6357a95a40ba7871a316745c0a716ab14664e13c1a07ce.
 - libcleanmem.so: 42,080 bytes, SHA-256 9f3f82bc53959e506fbe2fe0a77467c072823a015a4b73f359d2524430abfcc0.
-- Each is AArch64 ELF DYN, stripped, with 26 dynamic exports and 26 dynamic imports. The only declared shared-library dependencies are libdl.so and libc.so; JNI entry points are exported directly from the clean libraries.
-- The import set includes dl_iterate_phdr, mprotect, memfd_create, getauxval, sysconf, pthread creation/detach/mutex functions, file I/O and string/memory routines. This is consistent with a runtime memory-inspection/patching component; exact patch targets and semantics remain unknown until disassembly/XREF tracing.
-- The exported JNI functions include the six CleanEntities methods and CleanPacks.armNative; remaining exports belong to CleanMemory, CleanFreeCam, CleanSpeedo, CleanNitro, and CleanGraphics.
+- Each is AArch64 ELF DYN, stripped, with 26 dynamic exports and 26 dynamic imports. The only declared shared-library dependencies are libdl.so and libc.so; JNI entry points are exported directly from the clean libraries. Direct comparison artifact 17024905088 verifies the legacy libraries are 18,760 bytes each with 16 JNI exports / 15 imports, while V2 libraries are 42,080 bytes (libcleanmem.so) and 42,048 bytes (libclean161.so) with 26 JNI exports / 26 imports.
+- V2 adds six CleanEntities JNI exports (answer/list/places/post/vehicleNow/wardrobeNow), CleanPacks.armNative, and CleanFreeCam.dof/hud/fov; legacy exposes the older NS-prefixed owners instead. Both clean libraries still depend only on libdl.so and libc.so.
+- Direct AArch64 disassembly confirms CleanPacks.armNative starts a worker thread, discovers a loaded module through dl_iterate_phdr, waits/retries, and changes memory protection through mprotect before calling patch helper routines. This is evidence of runtime engine-memory patching, not a generic JNI wrapper. Exact patch byte patterns and compatibility with legacy e161/e173 payloads remain unverified.
 
 The clean native libraries do not declare a direct DT_NEEDED dependency on libg161.so or libgtav.so, but their behavior is expected to inspect/modify engine memory. Therefore, absence of a linker dependency does not prove compatibility with legacy e161/e173 payloads. Verify function signatures, expected byte patterns, offsets, and version branches before reusing them against the base payload. Native ELF metadata is not recovered C/C++ source and does not prove runtime success.
 
@@ -85,4 +85,4 @@ The smallest coherent trainer/player migration is not a Java class copy. It requ
 
 ## Native library comparison gate (added 2026-12-16)
 
-Before selecting the trainer/player vertical slice, compare the four arm64 libraries directly from the source APKs using .github/workflows/compare-hotfix-native-libs.yml. The workflow records exact hashes, Build IDs, ELF sections/dependencies, JNI dynamic exports/imports, relocations, AArch64 disassembly, read-only data, and strings. It is read-only and does not modify APK contents. Reuse of V2 libcleanmem.so / libclean161.so against legacy engine payloads remains unproven until the report is examined.
+The four-library comparison is complete (Run #2 49849574875, artifact 17024905088). Reuse of V2 libcleanmem.so / libclean161.so against legacy engine payloads remains unproven. Next gate: trace the patch helper's target offsets and expected bytes, then compare them against both exact engine payloads before any native library is copied into the base APK.
