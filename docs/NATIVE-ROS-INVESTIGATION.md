@@ -246,6 +246,8 @@ The verifier's build identity report is separate from the game-launch ticket. An
 | Is the same host passed as `-rosHost`? | **Recovered** | `LauncherActivity$98.smali` argument construction |
 | Does game-launch ticket reach Native Activity? | **Recovered** | `GTAV_LAUNCH_TOKEN` environment setup in `GTAVNativeActivity.smali` |
 | Does native payload contain ROS/multiplayer transaction code? | **Recovered at symbol level** | Native ELF/Ghidra symbol metadata |
+| Is `GTAV_EXTRA_ARGS` parsed by Native Engine? | **Recovered** | e173 startup calls `getenv` and passes it to `(anonymous namespace)::AppendArguments` |
+| Does `AppendArguments` prove `-rosHost` populates ROS Access Info? | **Unknown** | Parser is recovered, but option consumer/store population is not |
 | Which function consumes `GTAV_LAUNCH_TOKEN`? | **Unknown** | Runtime/data-flow consumer not yet traced |
 | Exact ROS endpoint paths and methods? | **Unknown** | No reliable endpoint constants/schema recovered |
 | ROS request/response schemas and token rules? | **Unknown** | Requires function-body/data-flow or authorized service protocol evidence |
@@ -255,8 +257,10 @@ The verifier's build identity report is separate from the game-launch ticket. An
 ## 7. Next investigation steps
 
 1. Use the complete `NativeStringDump` artifact `16972648479` (run `49743687628`) as the current static-string baseline; both target companion libraries passed the no-truncation check.
-2. Recover and review the pseudocode for `AppendArguments`, the transaction task `GetServiceEndpoint` / `GetServiceMethod` methods, `UseHttps`, `GetSslCtx`, `rlRosServiceAccessTokenStore::GetAccessInfoForService`, and the session manager trigger functions. The current pseudocode file is roughly 198 MB; the archive reader's per-file read limit has prevented retrieving the whole file directly. This is a tooling/read-size limitation, not evidence that the code is absent.
-3. Trace references to the launch environment values and `-rosHost` through native startup, argument parsing and HTTP service construction.
+2. Recover the consumer of the parsed native argument vector and identify the actual `-rosHost` option handler; `AppendArguments` itself is now documented in §3.8.
+3. Trace references to `GTAV_LAUNCH_TOKEN` and determine whether/how it is associated with service-scoped ROS access information; do not assume it is itself a GSToken.
+4. Map the three `GetServicePath()` virtual slots and recover the global path prefix/version values.
+5. Trace `UseHttps()` / `UsesGSToken()` implementations and map `GetHttpVerb()` value `2` through the HTTP layer enum conversion.
 4. Determine how the launcher game-launch ticket is exchanged for or associated with the service-scoped ROS/GSToken access info; do not assume the launcher ticket is itself a GSToken.
 5. Inspect smaller AnalysisReport files for relocations, imports, cross-references or function-level data that can connect the transaction-task symbols to constants.
 6. Compare e161/e173 function bodies and data references before assigning common semantics or offsets.
