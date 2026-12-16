@@ -120,6 +120,7 @@ Additional inspection of artifact `16961146941` established the following:
 
 - `AnalysisReport.zip` contains 57 files and approximately 416 MB unpacked. The native ELF inventory is `native/native-elf-analysis.json` (about 765 KB); the symbol-only summary is not a complete native string dump.
 - The inventory covers 15 shared libraries. For the two main game payload libraries, the recorded string extraction is explicitly truncated: `libg161.so` captured 3,000 of 16,136 strings, and `libgtav.so` captured 3,000 of 16,395 strings. Consequently, a no-hit search in this JSON cannot establish that a URL or route constant is absent from either engine binary.
+- Follow-up source inspection located the truncation in `scripts/native_elf_analysis.py`: it sliced `strings` output to the first 3,000 entries. That cap has now been raised to 25,000 (commit `5760df4`), which should include all strings observed in the current two engine companion libraries. **This change has not yet been run against the APK**, so no new full string dump is claimed.
 - Searches of the available inventory for `http://`, `/services/`, `/api/`, `/session`, `/multiplayer`, `prod.ros`, `ros.`, and related endpoint fragments did not reveal service URLs or route constants. The `https://` matches were Android compiler/toolchain provenance strings, not game service URLs.
 - `socialclub` matches in the symbol metadata refer to Social Club menu/photo-related functions; they do not identify a ROS host or endpoint.
 - `native-report.json` did not contain the transaction-task names or endpoint method names searched in this follow-up. The useful transaction-task names remain in the ELF/Ghidra symbol metadata, not a recovered endpoint map.
@@ -184,7 +185,7 @@ The verifier's build identity report is separate from the game-launch ticket. An
 
 ## 7. Next investigation steps
 
-1. Obtain a complete string extraction for `libg161.so` and `libgtav.so`; the current inventory captures only the first 3,000 strings from each main payload.
+1. Re-run the native ELF inventory after commit `5760df4` and verify `strings_truncated=false` for `libg161.so` and `libgtav.so`; only then repeat endpoint/configuration searches against the expanded string sets.
 2. Recover and review the pseudocode for `AppendArguments`, the transaction task `GetServiceEndpoint` / `GetServiceMethod` methods, `UseHttps`, `GetSslCtx`, and the session manager trigger functions. The current pseudocode file is roughly 198 MB; the archive reader's per-file read limit has prevented retrieving the whole file directly. This is a tooling/read-size limitation, not evidence that the code is absent.
 3. Trace references to the launch environment values and `-rosHost` through native startup, argument parsing and HTTP service construction.
 4. Inspect smaller AnalysisReport files for relocations, imports, cross-references or function-level data that can connect the transaction-task symbols to constants.
