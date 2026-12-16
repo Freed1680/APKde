@@ -225,6 +225,7 @@ The verifier's build identity report is separate from the game-launch ticket. An
 - Original APK: `launcher.apk`, SHA-256 recorded at the top of this document.
 - Native recovery workspace: `native-reconstruction/README.md`, `RECOVERY-STATUS.md`, `ENGINE-ENTRYPOINTS.md`, and `engine-jni-map.tsv`.
 - Ghidra AnalysisReport run #28: artifact `16961146941`, run `49700042302`, commit `6305ea3`.
+- Complete native ELF string inventory: artifact `16972648479`, workflow run `49743687628`, commit `1a02236`; extraction code and focused workflow are in `scripts/native_elf_analysis.py` and `.github/workflows/native-string-dump.yml`.
 - Relevant engine function index addresses: e173 function index in the above AnalysisReport.
 - Launcher host selection: `LauncherActivity.smali`, methods `chosenServer()` and `serverHost()`.
 - Launch arguments and ticket: `LauncherActivity$98.smali`.
