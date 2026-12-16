@@ -22,7 +22,11 @@ jobs:
           test -d "$ANDROID_HOME/cmdline-tools"
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -n "$SDKMANAGER"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Configure arm64-v8a ABI contract
         run: |
