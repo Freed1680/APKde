@@ -11,7 +11,7 @@ This is a conservative C++ / Android NDK reconstruction workspace. It is not a r
 
 ## Current deliverable
 
-include/gtav_jni_contract.hpp declares all 18 static native methods of com.thegwchr.fuzzy.GTAVNativeActivity using exact descriptors recovered from the V2 APK Smali. tests/gtav_jni_abi_test.cpp checks the declaration types at compile time. reconstructed/GTAVNativeActivityNoopHandlers.cpp implements two methods whose bodies are no-op in both Build ID-matched engine payloads; the other 16 remain declarations only.
+include/gtav_jni_contract.hpp declares all 18 static native methods of com.thegwchr.fuzzy.GTAVNativeActivity using exact descriptors recovered from the V2 APK Smali. tests/gtav_jni_abi_test.cpp checks the declaration types at compile time. reconstructed/GTAVNativeActivityNoopHandlers.cpp implements two methods whose bodies are no-op in both Build ID-matched engine payloads; the other 16 remain declarations only. reconstructed/AndroidEngineBootstrap.cpp isolates the verified directory/environment/shader-seed setup from gtavAndroidEngineMain; AndroidAssetProvider.cpp adapts APK streaming assets.
 
 The reconstructed handler object is compiled for host tests and Android NDK validation, but is not linked into the shipping APK or substituted for the original engine.
 
@@ -34,13 +34,14 @@ engine-jni-map.tsv is the authoritative per-version mapping:
 | e161/e173 address and size pairs | RECOVERED | Ghidra indexes; matching sizes and fixed delta for this mapped group |
 | JNI declaration header | RECONSTRUCTED | Authored declarations match recovered descriptors |
 | JNI handler behavior | PARTIAL | Two high-confidence no-op handlers reconstructed; remaining 16 still unknown |
+| Android path/shader bootstrap | PARTIAL | Evidence-backed helper host-tested and NDK-compiled; not linked into game |
 | ANativeActivity lifecycle replacement | UNKNOWN | Entrypoint is mapped; lifecycle behavior is not reconstructed or runtime-tested |
-| Full game engine | UNKNOWN | Most engine functions remain deferred or incompletely decompiled |
+| Full game engine | UNKNOWN | Direct V2 pseudocode covers ~41k functions per payload, but most are not semantically reconstructed or integrated |
 | Rust modules | NOT STARTED | No independently verified module yet justifies a Rust/C ABI boundary |
 
 ## Build verification
 
-The Native Reconstruction ABI / NDK Build workflow compiles the declaration contract and reconstructed no-op handler object for arm64-v8a using a pinned Android NDK. This verifies compilation and ABI-header compatibility only. It does not link a shared engine library, integrate the handlers into an APK, or prove runtime compatibility.
+The Native Reconstruction ABI / NDK Build workflow compiles the declaration contract, no-op JNI handlers, Android bootstrap helper, and Android AAsset adapter for arm64-v8a using a pinned Android NDK. Tests run #222 and NDK run #13 passed. The bootstrap helper also has host tests for directory creation, environment-variable semantics, asset streaming, same-size seed handling and failure paths. This verifies isolated module compilation/tests only; nothing is linked into a shared game engine or APK, and runtime compatibility is not proven.
 
 Local build:
 
@@ -53,8 +54,8 @@ Local build:
 
 - Source APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744
 - JNI declarations: V2 CleanSourceProject artifact 16968471776, work/launcherV2/smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali lines 1010-1062.
-- Reference Ghidra indexes and pseudocode: AnalysisReport artifact 16961146941, run 49700042302 (launcher.apk). Build IDs match V2, but bytewise comparison found 26 executable-segment bytes changed in one function per payload. Treat this report as reference only until Run #30 completes direct launcherV2 analysis; see RECOVERY-STATUS.md.
-- Primary cross-version map: engine-jni-map.tsv, based on AnalysisReport artifact 16796484379; the mapped e161/e173 Build IDs match launcherV2.apk exactly.
+- Primary direct V2 Ghidra pseudocode and indexes: CleanSourceProject artifact 17006176743 (Repackage run 49809672448; source Analyze Single APK run 49741649306).
+- Legacy launcher.apk Ghidra exports are comparison-only; direct V2 indexes are now authoritative. The e161/e173 JNI map is in engine-jni-map.tsv.
 - Source of truth and recovery policy: RECOVERY-STATUS.md.
 
 Ghidra pseudocode is never labelled original source. Every future module must identify exact evidence, confidence, tests and per-version function mapping.
