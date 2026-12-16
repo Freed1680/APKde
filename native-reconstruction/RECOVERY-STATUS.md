@@ -64,3 +64,16 @@ The launcherV2 payloads share GNU Build IDs with the earlier launcher.apk payloa
 | e173.bin | ca0aedc70d0de424fc232fa64da4d80ca824526a1e75ec3733b05f610b774e35 | 84aba54f079ea7bc8d1412a2df488c09f92572ae052da96df099936ef2afb1f6 | 46cdde8e7217738c7749f76a787b5c74c9f4ef25 |
 
 Program-header layouts and load-segment sizes match. The executable PT_LOAD segment differs by 26 bytes in each payload. Those changes fall inside the 336-byte functions `FUN_0307131c` (e161) and `FUN_030933d4` (e173). e161 also has 13 changed bytes in its read-only PT_LOAD segment. Therefore Build ID equality alone is not sufficient to treat prior pseudocode as an exact V2 decompilation. The earlier Ghidra report remains useful reference material, but Run #30 must analyze launcherV2 directly; the strict repackage workflow now verifies both Build IDs and exact V2 payload SHA-256 values.
+
+
+## Android engine startup bootstrap reconstruction (2026-12-16)
+
+- Direct V2 Ghidra output identifies `gtavAndroidEngineMain` at e161 ELF VA `0x007e3e44` (5,148 bytes) and e173 VA `0x007ea064` (same size). The function pseudocode shows Android path and shader-cache initialization before the remaining RAGE startup logic.
+- Reconstructed helper files:
+  - `include/android_engine_bootstrap.hpp`
+  - `reconstructed/AndroidEngineBootstrap.cpp`
+  - `reconstructed/AndroidAssetProvider.cpp`
+  - `tests/android_engine_bootstrap_test.cpp`
+- Observed operations captured by the helper: ensure game/user directories with mode 0775; set `GTAV_SAVE_DIR`; create `<user-data>/shader-cache`; set `GTAV_VULKAN_CACHE_PATH` only if absent; stream APK asset `pipeline-seed.list` to `grcore-pipelines.bin.list.seed` in 64 KiB chunks via a `.tmp` file and rename; skip the copy when an existing seed file has the same length.
+- Confidence: high for the listed operations because they are explicit in the V2 pseudocode. The helper is deliberately narrower and safer than the original full function (it returns on invalid directory setup), and it does not reproduce log redirection, benchmark parsing, argv construction, or proprietary RAGE initialization.
+- The helper is isolated from the shipping engine and is not linked into the APK. Host tests and the Android NDK compile are pending; do not claim validation until the new Actions runs complete.
