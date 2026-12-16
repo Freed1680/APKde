@@ -42,3 +42,32 @@ Do not start broad file copying. First close three dependency gaps:
 - resolve the three changelog-specific unknowns: fixed 12 trainer vehicle cap, empty-pants/overlapping wardrobe handling, and staged snow transition.
 
 After that, select one isolated vertical slice with a complete Java + JNI/native + resources + startup/data dependency closure and build a controlled migration patch. Keep `CleanSignature` untouched.
+
+## Follow-up: exact JNI and manifest comparison (2026-12-16)
+
+### JNI surface confirmed
+
+The V2 `keep/jni-symbols.txt` records the following new exports in **both** `libclean161.so` and `libcleanmem.so` (arm64-v8a):
+
+| Java native owner | Methods |
+|---|---|
+| `CleanEntities` | `answer()`, `list(int[])`, `places(float[])`, `post(int,int,int,int,int,float,float,float,float,float,float,String,String)`, `vehicleNow(int[])`, `wardrobeNow(int[])` |
+| `CleanPacks` | `armNative(String,int,int)` |
+
+The legacy `keep/jni-symbols.txt` instead exports the older `NSFreeCam`, `NSGraphics`, `NSMemory`, `NSNitro`, and `NSSpeedo` methods through `libnsmem.so` and `libnsm161.so`; it has no matching `CleanEntities` or `CleanPacks.armNative` entries. The Java declarations and symbol names are confirmed, but the full C/C++ implementations and their engine-side semantics are not yet mapped. These are hard native dependencies, not safe Java-only additions.
+
+### Engine-specific library selection
+
+V2 `CleanEngine.lib("cleanmem")` returns `clean161` when the selected game engine is 1.61, and `cleanmem` for 1.73. The manifest uses `GTAVNativeActivity` with `gtavs` and `GTAVNativeActivity161` with `g161s`. Therefore the migration must preserve the matching 1.61/1.73 native-library pair and activity routing; loading only one clean library is insufficient.
+
+### Manifest delta
+
+The decoded V2 and legacy manifests keep the same package `com.thegwchr.fuzzy`, launcher/game activities, services, permissions, and game-library metadata. The verified application-class change is:
+- legacy: `com.thegwchr.fuzzy.NSRefreshHost`
+- V2: `com.thegwchr.fuzzy.CleanAppStart`
+
+V2 `CleanAppStart` adds the ordered startup/migration integration recorded above. Do not simply replace the manifest application class without migrating and auditing the lifecycle implementation and its dependencies. No additional permission or component delta was observed in these decoded manifests.
+
+### Migration consequence
+
+The smallest coherent trainer/player migration is not a Java class copy. It requires `CleanEntities` + `CleanPlayer` + `CleanKit` + trainer/menu integration, both engine-specific `libclean*` libraries, their engine payload compatibility, and the application startup wiring. The old JNI libraries do not supply the new native symbols. Before implementing this slice, inspect the actual native bodies and their imported symbols/call sites, then verify that the V2 clean libraries are compatible with the legacy APK's bundled e161/e173 payloads. That compatibility is not established by matching library names or Build IDs alone.
