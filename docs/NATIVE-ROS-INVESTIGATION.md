@@ -181,7 +181,7 @@ These are **operation-name path components**, not complete URLs. The common serv
 
 The same pseudocode extraction confirms the engine's `NULLGameTransactionHttpTask::GetSslCtx()` returns a global SSL context pointer. That does not establish whether certificate verification is enabled/disabled or whether the game transaction tasks use the same SSL context; TLS behavior remains to be traced.
 
-A second extraction run was queued after expanding the workflow to include `GetServiceName`, `GetServicePath`, `GetServerAppName`, `GetHttpVerb`, `UseHttps`, and `UsesGSToken`; its artifact is pending at the time of this note.
+The expanded extraction completed successfully (workflow run `49744511734`, artifact `16973706819`). It recovered the service name, server-app name, service-path builder and numeric HTTP verb documented in §§3.8–3.9. It did not recover a `UseHttps()` implementation or a `UsesGSToken()` body in the selected excerpts; the method names remain evidenced by ELF symbols, while their runtime values/behavior are still unknown.
 - GWSC authentication/game-launch API and Native Engine ROS transaction services are distinct interfaces.
 
 ### 3.8 Recovered GameTransactions service path and host lookup (e173)
