@@ -2,8 +2,8 @@
 
 **Status date:** 2026-12-16  
 **Source repository:** `Freed1680/APKde`  
-**Primary source of truth:** original `launcher.apk`  
-**APK SHA-256:** `15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80`
+**Primary source of truth:** latest original `launcherV2.apk`; `launcher.apk` is legacy/reference only.  
+**APK SHA-256:** `496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744`
 
 This document consolidates the current evidence about the launch-ticket path, server-host configuration, Native Engine ROS-related symbols, and the custom-server integration boundary. It is an investigation record, not an implementation specification. Do not treat unresolved endpoint names or protocol details as established facts.
 
@@ -327,3 +327,47 @@ The e161 value slot `DAT_0479c3d0` is read by `FUN_02d4b198` at `0x02d4b198`. It
 ### 9.4 Next data-flow target
 
 The next trace should follow the `rlInit` result global `DAT_0479c3b8` (and independently discovered e173 equivalent `DAT_047d17b8`) and the selector output `DAT_0338c0cc`, then identify any writer into `rlRosServiceAccessTokenStore`. Keep the cloud URL host path distinct from the transaction task's service-scoped Access Info hostname path until a direct data-flow edge connects them. The launcher-provided `GTAV_LAUNCH_TOKEN` consumer also remains unlocated.
+
+## 10. Direct launcherV2 confirmation and GameTransactions Access Info (2026-12-16)
+
+### 10.1 Source-version verification
+
+Run #30's direct launcherV2 CleanSourceProject artifact 16983850293 contains the V2 engine pseudocode files:
+- e161: native-reconstruction/launcherV2/assets/engine/e161.bin/functions-and-pseudocode.c
+- e173: native-reconstruction/launcherV2/assets/engine/e173.bin/functions-and-pseudocode.c
+
+The following ROS-related functions are present in these exact V2 pseudocode files, not only in the earlier legacy/reference export:
+- e161: rlInit at 0x02d43ac4, custom-host helpers FUN_02d21dfc and FUN_02d21f40, GameTransactionBaseHttpTask::GetUrlHostName at 0x027b2dd8, and cloud/transaction consumers including FUN_02d7b314.
+- e173: rlInit at 0x02d648e0, custom-host helpers FUN_02d42c18 and FUN_02d42d5c, and GameTransactionBaseHttpTask::GetUrlHostName at 0x027d0ef0.
+
+The direct V2 e161 rlInit stores the selected helper result in DAT_0479c3b8, then passes it to FUN_02e7d008 while processing a fixed 0x3d2a-byte region; failure calls FUN_02e7ce7c. The V2 e173 equivalent stores the helper result in DAT_047d17b8, passes it to FUN_02e9f0c0 while processing the same 0x3d2a-byte region, and uses FUN_02e9ef34 on failure. The helper pairs use the same mutex/readiness/thread-interface/allocation pattern and distinguish the same object constants 0x10303 and 0x1010303. The exact helper-object type and the full semantics of the large initialization/read functions remain unknown.
+
+Direct V2 pseudocode also shows DAT_047d17b8 being supplied to netHttpRequest::Init and used by numerous rage::rlCloud operations. This supports describing it as a cloud/network context handle created during rlInit, not as a proven access token or service hostname.
+
+### 10.2 GameTransactions hostname lookup
+
+The successful targeted XREF export run #14 (49838949576), artifact 17020011299, decompiled the transaction methods in both engine versions. The same methods and access-info pattern are independently present in Run #30's direct V2 pseudocode:
+
+- GameTransactionBaseHttpTask::GetServiceName() returns GameTransactions.asmx.
+- GetServerAppName() returns GamePlayServices.
+- ContentType() returns Content-Type: application/text followed by CRLF.
+- GetUrlHostName() uses the task's service index at this + 0x7c0 to select a service-scoped Access Info record. The selected record is accepted only when its stored service index matches, its state field equals 3, and two required character/validity fields are non-zero. It then copies the hostname field (at record offset +0x88) into the caller's buffer; otherwise it returns no host.
+- The e161 method uses globals around DAT_047972f8 / DAT_047972fc; e173 uses its own globals around DAT_047cc6f8 / DAT_047cc6fc. Do not carry e161 global addresses into e173.
+- NULLGameTransactionHttpTask is a separate fallback implementation that returns localhost as host and gametransactions/null as path.
+
+This confirms that the normal GameTransactions task obtains its hostname from a service-indexed Access Info record, not by simply copying the rosHost option at the point of GetUrlHostName(). The record's writer/population path is still not identified. Although transaction setup also stores the rlInit context pointer in the task and invokes the host/path methods, no direct data-flow proof yet establishes that the custom -rosHost value populates the Access Info hostname field.
+
+### 10.3 Current conclusion and next trace
+
+Confirmed:
+1. -rosHost is parsed and affects RAGE cloud URL construction in both e161 and e173.
+2. rlInit creates a shared cloud/network context object, stores it in version-specific globals, and that context is used by rlCloud and transaction setup.
+3. GameTransactions.asmx tasks independently request a valid hostname from a service-scoped Access Info record keyed by service index.
+
+Still unknown:
+- Which code writes the Access Info record fields and how service index/state 3 are established.
+- Whether the Access Info hostname is derived from -rosHost, a separate environment/host configuration, or a ticket/service response.
+- Where GTAV_LAUNCH_TOKEN is consumed and how it is associated with service access information / GSToken.
+- The final complete service URL, HTTP verb enum mapping, TLS policy, and request/response schemas.
+
+Next: trace all writers to the e161 Access Info record globals and independently discover the e173 equivalents from their own XREFs; follow the hostname and token fields back to the code that creates/updates the Access Info records. Keep this separate from the proven rlCloud host override and do not change Worker routes or implement guessed endpoints.
