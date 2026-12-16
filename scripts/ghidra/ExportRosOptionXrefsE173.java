@@ -30,7 +30,11 @@ public class ExportRosOptionXrefsE173 extends GhidraScript {
         writer.write(kind + "\t" + target + "\t" + from + "\t" +
             ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
             ref.getReferenceType().getName() + "\n");
-        if (owner != null && emitted.add(owner.getEntryPoint().toString())) {
+        boolean runtimeConsumer = kind.startsWith("VALUE_SLOT_") || kind.equals("LIST_HEAD_CONSUMER");
+        boolean initializer = owner != null &&
+            (owner.getName().startsWith("_INIT_") || owner.getName().startsWith("_GLOBAL__sub_I"));
+        if (runtimeConsumer && owner != null && !initializer &&
+            emitted.add(owner.getEntryPoint().toString())) {
             println("DECOMPILE_TARGET " + owner.getEntryPoint() + " " + owner.getName());
             DecompileResults result = decompiler.decompileFunction(owner, 60, monitor);
             if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
