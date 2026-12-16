@@ -164,6 +164,24 @@ The same `SERVER_HOST` is currently used by the launcher both for GWSC API reque
 
 This creates an important architectural concern:
 
+
+### 3.7 Recovered transaction endpoint operation names (e173)
+
+The first successful targeted pseudocode extraction (workflow run `49744244795`, artifact `16973408769`) exposed concrete return values from the `GetServiceEndpoint()` overrides in `libgtav.so` / e173:
+
+| Native transaction task | `GetServiceEndpoint()` return value | Confidence |
+|---|---|---|
+| `SessionStartGameTransactionHttpTask` | `SessionStart` | Direct decompiler pseudocode |
+| `SessionRestartGameTransactionHttpTask` | `SessionRestart` | Direct decompiler pseudocode |
+| `HeartBeatGameTransactionHttpTask` | `UpdateData` | Direct decompiler pseudocode |
+| `GetCatalogGameTransactionHttpTask` | `GetCatalog` | Direct decompiler pseudocode |
+| `GetBalanceGameTransactionHttpTask` | `GetBalance` | Direct decompiler pseudocode |
+
+These are **operation-name path components**, not complete URLs. The common service name, base path, HTTP verb, server app name, and final URL construction still need to be recovered from `GameTransactionBaseHttpTask` / `NULLGameTransactionHttpTask` and the caller that assembles the request. Do not deploy these bare operation names as public routes without confirming the complete path and protocol.
+
+The same pseudocode extraction confirms the engine's `NULLGameTransactionHttpTask::GetSslCtx()` returns a global SSL context pointer. That does not establish whether certificate verification is enabled/disabled or whether the game transaction tasks use the same SSL context; TLS behavior remains to be traced.
+
+A second extraction run was queued after expanding the workflow to include `GetServiceName`, `GetServicePath`, `GetServerAppName`, `GetHttpVerb`, `UseHttps`, and `UsesGSToken`; its artifact is pending at the time of this note.
 - GWSC authentication/game-launch API and Native Engine ROS transaction services are distinct interfaces.
 - The current Worker source proves the GWSC API forwarding path, but does not prove it implements the ROS service contract expected by the Native Engine.
 - Therefore, a single host value may be insufficient unless the Worker is deliberately extended to proxy/implement both protocols.
