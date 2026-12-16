@@ -44,12 +44,15 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         String programName = currentProgram.getName();
         String[] helperAddresses;
         String resultGlobal;
+        String[] accessInfoGlobals;
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
+            accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797ba4"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
+            accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047ccfa4"};
         } else {
             throw new Exception("No independently verified ROS helper addresses for " + programName);
         }
@@ -60,6 +63,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             throw new Exception("Cannot create output directory: " + parent);
         }
         File functionOutput = new File(parent, "ros-host-result-functions.c");
+        File accessInfoXrefOutput = new File(parent, "ros-access-info-xrefs.tsv");
+        File accessInfoFunctionOutput = new File(parent, "ros-access-info-functions.c");
         decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);
 
@@ -117,6 +122,37 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
             println("HELPER_RESULT_GLOBAL " + resultGlobal + " references=" + count);
             if (count == 0) throw new Exception("No references found for verified helper-result global " + resultGlobal);
+        }
+
+        // Export read/write references to the version-specific Access Info lookup fields.
+        // These are independently observed in GameTransactionBaseHttpTask::GetUrlHostName.
+        emitted = new LinkedHashSet<>();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(accessInfoXrefOutput, StandardCharsets.UTF_8));
+             BufferedWriter funcs = new BufferedWriter(new FileWriter(accessInfoFunctionOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            writer.write("program\\ttarget_address\\tfrom_address\\tfrom_function\\treference_type\\n");
+            functionWriter.write("/* XREF owners of service-scoped Access Info fields; Ghidra pseudocode, not original source. */\\n");
+            for (String value : accessInfoGlobals) {
+                Address target = toAddr(value);
+                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                int count = 0;
+                println("ACCESS_INFO_GLOBAL " + value);
+                while (refs.hasNext() && !monitor.isCancelled()) {
+                    Reference ref = refs.next();
+                    Address from = ref.getFromAddress();
+                    Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                    String ownerName = owner == null ? "<no_function>" : owner.getName();
+                    writer.write(programName + "\\t" + target + "\\t" + from + "\\t" +
+                        ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
+                        ref.getReferenceType().getName() + "\\n");
+                    count++;
+                    if (owner != null && !owner.getName().startsWith("_INIT_") &&
+                        !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                        decompile(owner, "ACCESS_INFO_XREF_OWNER");
+                    }
+                }
+                println("ACCESS_INFO_GLOBAL " + value + " references=" + count);
+            }
         }
     }
 }

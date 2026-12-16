@@ -123,9 +123,13 @@ jobs:
             analysis/ghidra/e173-xref.log
             analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-result-xrefs.tsv
             analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-result-functions.c
+            analysis/ghidra/launcher/assets/engine/e161.bin/ros-access-info-xrefs.tsv
+            analysis/ghidra/launcher/assets/engine/e161.bin/ros-access-info-functions.c
             analysis/ghidra/e161-host-result.log
             analysis/ghidra/launcher/assets/engine/e173.bin/ros-host-result-xrefs.tsv
             analysis/ghidra/launcher/assets/engine/e173.bin/ros-host-result-functions.c
+            analysis/ghidra/launcher/assets/engine/e173.bin/ros-access-info-xrefs.tsv
+            analysis/ghidra/launcher/assets/engine/e173.bin/ros-access-info-functions.c
             analysis/ghidra/e173-host-result.log
           if-no-files-found: error
           retention-days: 14
