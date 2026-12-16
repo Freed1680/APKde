@@ -23,7 +23,7 @@ def uleb(data: bytes, pos: int) -> tuple[int, int]:
 def dex_classes(path: Path) -> set[str]:
     data = path.read_bytes()
     if len(data) < 112 or data[:4] != b"dex\\n":
-        raise ValueError(f"Not a DEX file: {path}")
+        raise ValueError(f"Not a DEX file: {path}; header={data[:8].hex()}")
     string_count, string_off = struct.unpack_from("<II", data, 0x38)
     type_count, type_off = struct.unpack_from("<II", data, 0x40)
     class_count, class_off = struct.unpack_from("<II", data, 0x60)
