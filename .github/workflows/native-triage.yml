@@ -1,0 +1,53 @@
+name: Native Triage (read-only)
+
+# อ่านอย่างเดียว: สรุป function-index.tsv ของ engine payload (e161/e173) จาก AnalysisReport ของ run เดิม
+# ไม่รัน Ghidra ไม่ build ไม่แก้อะไรใน repo ใช้เวลาไม่กี่นาที
+# ผลลัพธ์: artifact NativeTriage/native-triage.md + สรุปในหน้า Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id ที่มี artifact AnalysisReport (ยังไม่หมดอายุ)'
+        required: true
+        default: '49356896092'
+      artifact_name:
+        description: 'ชื่อ artifact'
+        required: true
+        default: 'AnalysisReport'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download AnalysisReport
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          ART: ${{ inputs.artifact_name }}
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$ART" -D triage_in
+
+      - name: Unpack nested zips
+        run: |
+          find triage_in -name '*.zip' | while IFS= read -r z; do
+            unzip -q -o "$z" -d "${z%.zip}_x"
+          done
+
+      - name: Summarize
+        run: |
+          mkdir -p triage_out
+          python3 scripts/native_triage.py triage_in --out triage_out/native-triage.md
+          head -c 900000 triage_out/native-triage.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NativeTriage
+          path: triage_out
