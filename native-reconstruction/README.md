@@ -11,9 +11,9 @@ This is a conservative C++ / Android NDK reconstruction workspace. It is not a r
 
 ## Current deliverable
 
-include/gtav_jni_contract.hpp declares the 18 static native methods of com.thegwchr.fuzzy.GTAVNativeActivity using exact descriptors recovered from the APK Smali. tests/gtav_jni_abi_test.cpp checks the declaration types at compile time.
+include/gtav_jni_contract.hpp declares all 18 static native methods of com.thegwchr.fuzzy.GTAVNativeActivity using exact descriptors recovered from the V2 APK Smali. tests/gtav_jni_abi_test.cpp checks the declaration types at compile time. reconstructed/GTAVNativeActivityNoopHandlers.cpp implements two methods whose bodies are no-op in both Build ID-matched engine payloads; the other 16 remain declarations only.
 
-These are declarations, not implementations. They establish the ABI contract so future handlers cannot silently change JNI parameter or return types.
+The reconstructed handler object is compiled for host tests and Android NDK validation, but is not linked into the shipping APK or substituted for the original engine.
 
 ## Evidence mapping
 
@@ -33,14 +33,14 @@ engine-jni-map.tsv is the authoritative per-version mapping:
 | 18 GTAVNativeActivity JNI names and descriptors | RECOVERED | Exact Smali declarations and matching exported ELF symbols |
 | e161/e173 address and size pairs | RECOVERED | Ghidra indexes; matching sizes and fixed delta for this mapped group |
 | JNI declaration header | RECONSTRUCTED | Authored declarations match recovered descriptors |
-| JNI handler behavior | UNKNOWN | No handler is added until each function's control/data flow is reviewed |
+| JNI handler behavior | PARTIAL | Two high-confidence no-op handlers reconstructed; remaining 16 still unknown |
 | ANativeActivity lifecycle replacement | UNKNOWN | Entrypoint is mapped; lifecycle behavior is not reconstructed or runtime-tested |
 | Full game engine | UNKNOWN | Most engine functions remain deferred or incompletely decompiled |
 | Rust modules | NOT STARTED | No independently verified module yet justifies a Rust/C ABI boundary |
 
 ## Build verification
 
-The Native Reconstruction ABI / NDK Build workflow compiles the declaration contract for arm64-v8a using a pinned Android NDK. This verifies header/toolchain compatibility only. It does not link a shared engine library, implement JNI behavior, or prove runtime compatibility.
+The Native Reconstruction ABI / NDK Build workflow compiles the declaration contract and reconstructed no-op handler object for arm64-v8a using a pinned Android NDK. This verifies compilation and ABI-header compatibility only. It does not link a shared engine library, integrate the handlers into an APK, or prove runtime compatibility.
 
 Local build:
 
@@ -52,9 +52,9 @@ Local build:
 ## Evidence provenance
 
 - Source APK SHA-256: 496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744
-- JNI declarations: CleanSourceProject artifact 16911044348, GTAVNativeActivity.smali lines 1010-1062.
-- Engine function indexes and pseudocode: AnalysisReport artifact 16916446959, run 49604199348.
-- Primary cross-version map: engine-jni-map.tsv, based on AnalysisReport artifact 16796484379.
+- JNI declarations: V2 CleanSourceProject artifact 16968471776, work/launcherV2/smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali lines 1010-1062.
+- Engine function indexes and pseudocode: AnalysisReport artifact 16961146941, run 49700042302; both payload Build IDs were independently verified in launcherV2.apk.
+- Primary cross-version map: engine-jni-map.tsv, based on AnalysisReport artifact 16796484379; the mapped e161/e173 Build IDs match launcherV2.apk exactly.
 - Source of truth and recovery policy: RECOVERY-STATUS.md.
 
 Ghidra pseudocode is never labelled original source. Every future module must identify exact evidence, confidence, tests and per-version function mapping.
