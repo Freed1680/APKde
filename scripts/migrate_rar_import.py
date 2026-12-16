@@ -171,8 +171,8 @@ def main() -> None:
     junrar_src = a.v2 / "smali_classes5/com/github/junrar"
     junrar_dst = a.legacy / "smali_classes5/com/github/junrar"
     junrar_files = sorted(junrar_src.rglob("*.smali"))
-    if len(junrar_files) != 108:
-        raise ValueError(f"Expected 108 Junrar Smali classes, found {len(junrar_files)}")
+    if len(junrar_files) != 107:
+        raise ValueError(f"Expected 107 Junrar Smali files from Part 01, found {len(junrar_files)}")
     if junrar_dst.exists() and any(junrar_dst.rglob("*.smali")):
         raise ValueError("Legacy Junrar destination is not empty; refusing to overwrite")
 
