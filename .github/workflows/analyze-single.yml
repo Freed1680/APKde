@@ -96,14 +96,26 @@ jobs:
           case "$TAG" in *[!A-Za-z0-9._-]*) echo "::error::Invalid release tag"; exit 1;; esac
           mkdir -p "$OUT" logs inputs tools analysis/rea
 
-      - name: Download pinned analysis tools
+      - name: Restore pinned APK analysis tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/apktool.jar
+            tools/uber-apk-signer.jar
+            tools/jadx-headless-mcp.jar
+            tools/jadx
+          key: apkde-tools-apktool-${{ env.APKTOOL_VERSION }}-signer-${{ env.SIGNER_VERSION }}-jadx-${{ env.JADX_CLI_VERSION }}-mcp-${{ env.JADX_MCP_VERSION }}
+
+      - name: Download missing pinned analysis tools
         run: |
-          curl -fsSL -o tools/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
-          gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
-          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
-          curl -fsSL -o tools/jadx-headless-mcp.jar "https://github.com/1013503897/jadx-headless-mcp/releases/download/v${JADX_MCP_VERSION}/jadx-headless-mcp-${JADX_MCP_VERSION}-all.jar"
+          if [ ! -s tools/apktool.jar ]; then curl -fsSL -o tools/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"; fi
+          if [ ! -s tools/uber-apk-signer.jar ]; then
+            gh release download "v${SIGNER_VERSION}" --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
+            mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          fi
+          if [ ! -s tools/jadx-headless-mcp.jar ]; then curl -fsSL -o tools/jadx-headless-mcp.jar "https://github.com/1013503897/jadx-headless-mcp/releases/download/v${JADX_MCP_VERSION}/jadx-headless-mcp-${JADX_MCP_VERSION}-all.jar"; fi
           echo "${JADX_MCP_SHA256}  tools/jadx-headless-mcp.jar" | sha256sum -c -
-          if [ "$WITH_JADX" = true ]; then
+          if [ "$WITH_JADX" = true ] && [ ! -x tools/jadx/bin/jadx ]; then
             gh release download "v${JADX_CLI_VERSION}" --repo skylot/jadx --pattern 'jadx-[0-9]*.zip' --dir tools
             unzip -q tools/jadx-*.zip -d tools/jadx
             chmod +x tools/jadx/bin/jadx
@@ -156,6 +168,16 @@ jobs:
           test -f rea-main/src/javascript/analysis/JavaScriptAnalysisTransfer.ts
           test -f rea-main/src/javascript/analysis/JavaScriptAnalysisWorker.ts
 
+      - name: Restore REA dependencies and build cache
+        uses: actions/cache@v4
+        id: rea-cache
+        with:
+          path: |
+            rea-main/node_modules
+            rea-main/.turbo
+            rea-main/dist
+          key: rea-node24-npm11-${{ hashFiles('rea-main/package-lock.json') }}
+
       - name: Install and compile REA (pinned upstream release)
         working-directory: rea-main
         env:
@@ -165,8 +187,12 @@ jobs:
           npm install --global npm@11.16.0 > ../logs/rea-npm-pin.log 2>&1
           code=$?
           if [ "$code" -eq 0 ] && [ "$(npm --version)" = '11.16.0' ]; then
-            npm ci > ../logs/rea-npm-ci.log 2>&1
-            code=$?
+            if [ "${{ steps.rea-cache.outputs.cache-hit }}" = 'true' ] && [ -x node_modules/.bin/turbo ]; then
+              echo 'Reusing cached REA node_modules and Turbo build cache.' > ../logs/rea-npm-ci.log
+            else
+              npm ci > ../logs/rea-npm-ci.log 2>&1
+              code=$?
+            fi
           else
             code=1
           fi
