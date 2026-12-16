@@ -68,6 +68,17 @@ jobs:
           echo "===== $payload option XREFs ====="
           cat "$out/option-xrefs.tsv"
 
+      - name: Export exact e161 rosHost initialization helpers
+        run: |
+          set -euo pipefail
+          payload=e161
+          project="native_launcher_assets_engine_${payload}_bin"
+          out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+          timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
+            -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+            -postScript ExportRosHostInitHelpers.java "$out/ros-host-init-helpers.c" > "analysis/ghidra/${payload}-host-init.log" 2>&1
+          test -s "$out/ros-host-init-helpers.c"
+
       - name: Discover e173 ROS option descriptors and consumers
         run: |
           set -euo pipefail
@@ -89,6 +100,8 @@ jobs:
           path: |
             analysis/ghidra/launcher/assets/engine/e161.bin/option-xrefs.tsv
             analysis/ghidra/launcher/assets/engine/e161.bin/option-xref-functions.c
+            analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-init-helpers.c
+            analysis/ghidra/e161-host-init.log
             analysis/ghidra/e161-xref.log
             analysis/ghidra/launcher/assets/engine/e173.bin/option-xrefs.tsv
             analysis/ghidra/launcher/assets/engine/e173.bin/option-xref-functions.c
