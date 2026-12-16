@@ -36,6 +36,10 @@ jobs:
           gh run download "$LEGACY_RUN_ID" --repo "$GITHUB_REPOSITORY" --name CleanSourceProject --dir incoming/legacy
           gh run download "$V2_RUN_ID" --repo "$GITHUB_REPOSITORY" --name CleanSourceProject --dir incoming/v2
           find incoming -type f -printf '%p %s bytes\\n'
+          for f in incoming/legacy/CleanSourceProject.zip incoming/v2/CleanSourceProject.zip; do
+            echo "Archive: $f"
+            unzip -l "$f" | grep -E 'build/apk/classes[0-9]*\\.dex' | head -10 || true
+          done
       - name: Compare DEX class descriptors
         run: |
           set -euo pipefail
