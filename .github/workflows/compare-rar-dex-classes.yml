@@ -1,0 +1,48 @@
+name: Compare RAR DEX Class Closure
+
+on:
+  workflow_dispatch:
+    inputs:
+      legacy_run_id:
+        description: "Legacy launcher.apk Analyze Single run ID"
+        required: true
+        default: "49607100021"
+      v2_run_id:
+        description: "launcherV2.apk Run #30 ID"
+        required: true
+        default: "49741649306"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  dex-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download both source artifacts on runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEGACY_RUN_ID: ${{ inputs.legacy_run_id }}
+          V2_RUN_ID: ${{ inputs.v2_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$LEGACY_RUN_ID" =~ ^[0-9]+$ && "$V2_RUN_ID" =~ ^[0-9]+$ ]]
+          mkdir -p incoming/legacy incoming/v2
+          gh run download "$LEGACY_RUN_ID" --repo "$GITHUB_REPOSITORY" --name CleanSourceProject --dir incoming/legacy
+          gh run download "$V2_RUN_ID" --repo "$GITHUB_REPOSITORY" --name CleanSourceProject --dir incoming/v2
+          find incoming -type f -printf '%p %s bytes\\n'
+      - name: Compare DEX class descriptors
+        run: |
+          set -euo pipefail
+          python3 scripts/compare_rar_dex_classes.py --legacy incoming/legacy --v2 incoming/v2 --out reports/rar-dex-class-inventory.md
+          cat reports/rar-dex-class-inventory.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAR-DEX-Class-Inventory
+          path: reports/rar-dex-class-inventory.md
+          retention-days: 14
