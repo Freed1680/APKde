@@ -167,6 +167,26 @@ jobs:
           print(out.read_text())
           PY
 
+      - name: Audit CleanEntities engine call targets against legacy payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/check_cleanentities_engine_calls.py
+          python3 scripts/check_cleanentities_engine_calls.py \
+            --disassembly reports/hotfix-1.61-libclean161.so/disassembly.txt \
+            --dynsym reports/hotfix-1.61-libclean161.so/dynamic-symbols.txt \
+            --legacy-engine inputs/extracted/legacy-e161.bin \
+            --hotfix-engine inputs/extracted/hotfix-e161.bin \
+            --engine-version 1.61 \
+            --output reports/cleanentities-engine-calls-e161.tsv
+          python3 scripts/check_cleanentities_engine_calls.py \
+            --disassembly reports/hotfix-1.73-libcleanmem.so/disassembly.txt \
+            --dynsym reports/hotfix-1.73-libcleanmem.so/dynamic-symbols.txt \
+            --legacy-engine inputs/extracted/legacy-e173.bin \
+            --hotfix-engine inputs/extracted/hotfix-e173.bin \
+            --engine-version 1.73 \
+            --output reports/cleanentities-engine-calls-e173.tsv
+
       - name: Upload comparison evidence
         if: always()
         uses: actions/upload-artifact@v4
