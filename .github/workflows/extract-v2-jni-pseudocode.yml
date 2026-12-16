@@ -1,0 +1,89 @@
+name: Extract Direct V2 JNI Pseudocode
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Repackage Clean Source run containing CleanSourceProject'
+        required: true
+        default: '49809672448'
+      artifact_name:
+        description: 'Artifact with direct launcherV2 Ghidra export'
+        required: true
+        default: 'CleanSourceProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download direct V2 Ghidra artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked extracted
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          find incoming -type f -name '*.zip' -print
+          outer=$(find incoming -type f -name '*.zip' -print -quit)
+          if [ -n "$outer" ]; then
+            unzip -q "$outer" -d unpacked
+          else
+            cp -a incoming/. unpacked/
+          fi
+          find unpacked -type f -name 'functions-and-pseudocode.c' -print
+          for payload in e161 e173; do
+            src=$(find unpacked -type f -path "*/${payload}.bin/functions-and-pseudocode.c" -print -quit)
+            [ -n "$src" ] || { echo "::error::Direct V2 pseudocode missing for $payload"; exit 1; }
+            python3 - "$src" "$payload" extracted <<'PY'
+          import re, sys
+          from pathlib import Path
+          src, payload, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+          lines = src.read_text(errors="replace").splitlines()
+          header = re.compile(r"^/\* ([0-9a-fA-F]{8}) (.+)::([^:]+) \*/$")
+          targets = {
+              "nativeWantsPointerCapture", "nativeBackKey", "nativeSetRefreshRates",
+              "nativeSetDisplayRefreshRate", "nativeSubmitTextInputResult",
+              "nativeSetTextInputVisible", "nativeTouchDrawList", "nativeTouchPreview",
+              "nativeTouchGlyph", "nativeTouchEditor", "nativeTouchHint", "nativeTouchGyro",
+              "nativeJoinGamer", "nativeInviteGamer", "nativeInOnlineSession",
+              "nativeOverlayClosed", "nativeBatteryStats", "nativeCrashRelay",
+              "gtavAndroidUserDir", "gtavAndroidSetAssetManager", "gtavAndroidFolder",
+              "gtavAndroidPath", "gtavAndroidReportMissingPack", "gtavAndroidExitToLauncher",
+              "gtavAndroidOpenStore"
+          }
+          blocks, i = [], 0
+          while i < len(lines):
+              m = header.match(lines[i])
+              if not m:
+                  i += 1
+                  continue
+              j = i + 1
+              while j < len(lines) and not header.match(lines[j]):
+                  j += 1
+              name = m.group(3).strip()
+              if name in targets:
+                  blocks.append(f"/* {m.group(1)} {m.group(2)}::{name} */")
+                  blocks.extend(lines[i+1:j])
+                  blocks.append("")
+              i = j
+          dest = out / f"{payload}-jni-pseudocode.txt"
+          dest.write_text("\n".join(blocks), encoding="utf-8")
+          print(f"{payload}: extracted {len(blocks)} lines from {src}")
+          PY
+          done
+
+      - name: Upload direct V2 JNI pseudocode
+        uses: actions/upload-artifact@v4
+        with:
+          name: DirectV2JNIPseudocode
+          path: extracted
+          retention-days: 14
