@@ -1,0 +1,104 @@
+name: Repackage Clean Source
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Analyze Single APK run id containing the ModifiedProject artifact"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out current packaging code
+        uses: actions/checkout@v4
+
+      - name: Download and unpack ModifiedProject artifact
+        env:
+          GH_TOKEN: \${{ github.token }}
+          SOURCE_RUN_ID: \${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::source_run_id must be numeric"; exit 1; }
+          mkdir -p incoming ModifiedProject
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name ModifiedProject --dir incoming
+          archive="$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)"
+          test -n "$archive" || { find incoming -maxdepth 3 -type f -print; echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d ModifiedProject
+          test -f ModifiedProject/work/launcherV2/apktool.yml
+          test -f ModifiedProject/.github/workflows/build.yml
+
+      - name: Verify V2 engine Build IDs
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import csv
+          from pathlib import Path
+
+          path = Path("ModifiedProject/analysis/ghidra/engine-payload-build-ids.tsv")
+          if not path.is_file():
+              raise SystemExit("Missing Ghidra engine-payload-build-ids.tsv")
+          rows = list(csv.DictReader(path.open(encoding="utf-8", newline=""), delimiter="\t"))
+          expected = {
+              "e161.bin": "40ee2db13beb1504dd8652e743153dff06e46a9d",
+              "e173.bin": "46cdde8e7217738c7749f76a787b5c74c9f4ef25",
+          }
+          if len(rows) != 2:
+              raise SystemExit(f"Expected two engine payload Build ID rows, got {len(rows)}")
+          for row in rows:
+              payload = row.get("payload")
+              build_id = expected.get(payload)
+              if not build_id or row.get("payload_build_id") != build_id or row.get("companion_build_id") != build_id or row.get("build_id_match") != "true":
+                  raise SystemExit(f"V2 Build ID validation failed: {row}")
+          print("V2 e161/e173 Build IDs match the verified launcherV2.apk payloads.")
+          PY
+
+      - name: Repackage strict native clean source
+        run: |
+          set -euo pipefail
+          python3 scripts/package_clean_source.py --project ModifiedProject --out CleanSourceProject --require-native > package-manifest.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("package-manifest.json").read_text(encoding="utf-8"))
+          if manifest.get("native_pseudocode_files", 0) < 2 or manifest.get("native_function_indexes", 0) < 2:
+              raise SystemExit("Native pseudocode/index validation failed")
+          required = [
+              "native-reconstruction/CMakeLists.txt",
+              "native-reconstruction/include/gtav_jni_contract.hpp",
+              "native-reconstruction/reconstructed/GTAVNativeActivityNoopHandlers.cpp",
+              "native-reconstruction/tests/gtav_noop_handlers_test.cpp",
+              "native-reconstruction/RECOVERY-STATUS.md",
+          ]
+          missing = [name for name in required if not (Path("CleanSourceProject") / name).is_file()]
+          if missing:
+              raise SystemExit(f"Native workspace files missing from clean package: {missing}")
+          print(json.dumps(manifest, indent=2))
+          PY
+          mkdir -p out
+          (cd CleanSourceProject && zip -qr1 "$GITHUB_WORKSPACE/out/CleanSourceProject.zip" .)
+          {
+            echo "## Repackage Clean Source"
+            echo "- Source Analyze Single APK run: \${{ inputs.source_run_id }}"
+            echo "- Strict native validation: passed"
+            echo "- Artifact size: $(du -h out/CleanSourceProject.zip | cut -f1)"
+            echo
+            cat CleanSourceProject/CLEAN-SOURCE-MANIFEST.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload validated CleanSourceProject
+        uses: actions/upload-artifact@v4
+        with:
+          name: CleanSourceProject
+          path: out/CleanSourceProject.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
