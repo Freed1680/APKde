@@ -60,11 +60,16 @@ public class ExportRosOptionXrefs extends GhidraScript {
                     if ("03f763b0".equals(value) && owner != null &&
                         "02926054".equals(owner.getEntryPoint().toString()) &&
                         emitted.add(owner.getEntryPoint().toString())) {
-                        DecompileResults result = decompiler.decompileFunction(owner, 30, monitor);
+                        println("DECOMPILE_TARGET " + owner.getEntryPoint() + " " + owner.getName());
+                        DecompileResults result = decompiler.decompileFunction(owner, 60, monitor);
                         if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
                             functionWriter.write("\n/* " + owner.getEntryPoint() + " " + owner.getName() + " */\n");
                             functionWriter.write(result.getDecompiledFunction().getC());
                             functionWriter.write("\n");
+                            println("DECOMPILE_OK " + owner.getEntryPoint());
+                        } else {
+                            println("DECOMPILE_FAILED " + owner.getEntryPoint() + " " +
+                                (result == null ? "null_result" : result.getErrorMessage()));
                         }
                     }
                 }
