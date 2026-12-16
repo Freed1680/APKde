@@ -127,7 +127,7 @@ jobs:
           from pathlib import Path
           src, out = Path(sys.argv[1]), Path(sys.argv[2])
           lines = src.read_text(errors="replace").splitlines()
-header = re.compile(r"^/\* [0-9a-fA-F]{8} .+ \*/$")
+          header = re.compile(r"^/\* [0-9a-fA-F]{8} .+ \*/$")
           needles = ("rosHost", "rlrosdomainenv")
           hits = [i for i, line in enumerate(lines) if any(n in line for n in needles)]
           result = [f"Found {len(hits)} literal/config references in e161 pseudocode"]
