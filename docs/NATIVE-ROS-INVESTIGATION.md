@@ -297,3 +297,33 @@ The verifier's build identity report is separate from the game-launch ticket. An
 - Worker implementation: `Xddx1680/gwsc`, `src/index.js`.
 
 All Ghidra pseudocode is decompiler output, not original C/C++ source. Keep the recovered / reconstructed / unknown distinction in all future notes.
+
+## 9. Direct option-parser and rosHost consumer evidence (e161/e173, 2026-12-16)
+
+Ghidra workflow run #12 (`49827616143`), artifact `17014946561`, completed successfully and exported `option-xref-functions.c` for both engine payloads. The corrected exporter directly decompiled e161 `FUN_02926054` at `0x02926054`; its log records `DECOMPILE_OK` and the artifact contains the full pseudocode.
+
+### 9.1 `FUN_02926054` is the option parser
+
+The decompiled function reads the global list head `DAT_03f763b0` and iterates nodes using the next pointer at `node[3]`. For string-option nodes (`node[2] == 0`), it compares the command-line token against the descriptor name case-insensitively, recognizes `-name=value` and `-name value`, and stores the selected value pointer at `node[1]`. It also contains handling for `no`-prefixed forms, quoted arguments, `@response-file` input, and `commandline.txt` fallback. This is direct evidence that the registered `rosHost` node is consumed by the native option parser; it is not merely a registered string with no consumer.
+
+The initializer evidence in the same artifact confirms the e161 `rosHost` descriptor at `DAT_047b0048`, its value slot `DAT_047b0050`, and next pointer `DAT_047b0060`; `rlrosdomainenv` is at `DAT_0479c3c8`, with value slot `DAT_0479c3d0`. Both are linked into the same option list.
+
+### 9.2 `rosHost` directly affects RAGE cloud URL host selection
+
+The e161 XREF export decompiled several readers of `DAT_047b0050`, including:
+
+- `FUN_02d8c014` at `0x02d8c014`: selects the parsed `rosHost` value when non-null/non-empty, otherwise uses the literal `roscaelifer.thevakhovske.eu.org`, then copies or combines that host into its output buffer.
+- `CreateCompleteUrl` at `0x02da3e5c` and `CreateUrl` at `0x02da36d4`: both contain direct reads of the same `rosHost` value slot and the same default-host fallback.
+- `rlInit` at `0x02d43ac4`: tests whether the parsed host is non-empty and whether override gate `DAT_047affd8` is clear; that condition selects helper `FUN_02d21dfc`, otherwise it selects `FUN_02d21f40`. The selected helper result is stored in `DAT_0479c3b8` and passed into subsequent initialization. The helper objects' exact semantic type is still unknown.
+
+The e173 export independently confirms the same behavior using its own addresses: `rosHost` value slot `DAT_047e5450`; readers include `CreateCompleteUrl` (`0x02dc5bf0`), `CreateUrl` (`0x02dc5468`), `FUN_02da8324`, `FUN_02dace30`, and `rlInit` (`0x02d648e0`). The decompiled e173 readers also use the literal fallback `roscaelifer.thevakhovske.eu.org`. These e173 addresses were discovered from XREFs and are not inferred from the e161 address delta.
+
+**Conclusion:** `-rosHost` is parsed by the native option system and demonstrably influences the hostname used by RAGE cloud URL construction in both e161 and e173. This closes the earlier question of whether the option is inert. It does not yet prove that every `GameTransactionBaseHttpTask` request uses this host, because `GetUrlHostName()` separately consults `rlRosServiceAccessTokenStore::GetAccessInfoForService(serviceIndex)` and validates service-scoped access info before copying a hostname.
+
+### 9.3 `rlrosdomainenv` selector
+
+The e161 value slot `DAT_0479c3d0` is read by `FUN_02d4b198` at `0x02d4b198`. It recognizes the exact strings `rage`, `dev`, `cert`, `prod`, `cert2`, and `ci-rage`, maps each to an internal constant, and caches the result. A null or unrecognized value leaves the default selector value. `rlInit` calls this function and maps the returned selector through a table into `DAT_0338c0cc`. The names strongly indicate environment selection, but the exact mapped host/environment semantics of those internal constants have not yet been decoded.
+
+### 9.4 Next data-flow target
+
+The next trace should follow the `rlInit` result global `DAT_0479c3b8` (and independently discovered e173 equivalent `DAT_047d17b8`) and the selector output `DAT_0338c0cc`, then identify any writer into `rlRosServiceAccessTokenStore`. Keep the cloud URL host path distinct from the transaction task's service-scoped Access Info hostname path until a direct data-flow edge connects them. The launcher-provided `GTAV_LAUNCH_TOKEN` consumer also remains unlocated.
