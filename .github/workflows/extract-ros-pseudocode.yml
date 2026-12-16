@@ -118,6 +118,37 @@ jobs:
           print(f"Scanned {len(lines)} pseudocode lines; wrote {len(result)} output lines")
           PY
 
+      - name: Extract full initializer containing ROS command-line option
+        run: |
+          set -euo pipefail
+          src="$REPORT_DIR/ghidra/launcher/assets/engine/e161.bin/functions-and-pseudocode.c"
+          python3 - "$src" extracted <<'PY'
+          import re, sys
+          from pathlib import Path
+          src, out = Path(sys.argv[1]), Path(sys.argv[2])
+          lines = src.read_text(errors="replace").splitlines()
+          header = re.compile(r"^/\\* [0-9a-fA-F]{8} .+ \\*/$")
+          needles = ("rosHost", "rlrosdomainenv")
+          hits = [i for i, line in enumerate(lines) if any(n in line for n in needles)]
+          result = [f"Found {len(hits)} literal/config references in e161 pseudocode"]
+          seen = set()
+          for hit in hits:
+              start = hit
+              while start > 0 and not header.match(lines[start]):
+                  start -= 1
+              end = hit + 1
+              while end < len(lines) and not header.match(lines[end]):
+                  end += 1
+              key = (start, end)
+              if key in seen:
+                  continue
+              seen.add(key)
+              result.append(f"\\n## Function context lines {start+1}-{end}")
+              result.extend(f"{i+1}: {lines[i]}" for i in range(start, min(end, start+3000)))
+          (out / "e161-ros-option-initializer.txt").write_text("\\n".join(result), encoding="utf-8")
+          print(f"Wrote {len(seen)} function context(s) for {len(hits)} hit(s)")
+          PY
+
       - name: Upload targeted pseudocode excerpts
         uses: actions/upload-artifact@v4
         with:
