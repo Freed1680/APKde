@@ -1,0 +1,82 @@
+name: Export Ghidra ROS Option Xrefs
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single APK run whose Ghidra cache should be restored'
+        required: true
+        default: '49700042302'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  xrefs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore Ghidra project cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ghidra-projects
+            analysis/ghidra
+            tools/ghidra
+          key: ghidra-xref-export-${{ github.run_id }}
+          restore-keys: |
+            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-
+
+      - name: Verify restored Ghidra projects
+        run: |
+          set -euo pipefail
+          find ghidra-projects -maxdepth 1 -type f -name '*.gpr' -print
+          test -f ghidra-projects/native_launcher_assets_engine_e161_bin.gpr
+          test -f ghidra-projects/native_launcher_assets_engine_e173_bin.gpr
+
+      - name: Install Ghidra if cache did not include it
+        run: |
+          set -euo pipefail
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit 2>/dev/null || true)
+          if [ -z "$ghidra_home" ] || [ ! -x "$ghidra_home/support/analyzeHeadless" ]; then
+            asset='ghidra_12.2_PUBLIC_20261016.zip'
+            tag='Ghidra_12.2_build'
+            digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
+            case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
+            mkdir -p tools/ghidra
+            gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+            echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+            unzip -q "tools/$asset" -d tools/ghidra
+            ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          fi
+          echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
+
+      - name: Export XREFs from cached e161 and e173 projects
+        run: |
+          set -euo pipefail
+          mkdir -p analysis/ghidra/launcher/assets/engine/e161.bin analysis/ghidra/launcher/assets/engine/e173.bin
+          for payload in e161 e173; do
+            project="native_launcher_assets_engine_${payload}_bin"
+            out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+            timeout 25m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
+              -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+              -postScript ExportNativeReport.java "$out" > "analysis/ghidra/${payload}-xref.log" 2>&1
+            test -s "$out/option-xrefs.tsv"
+            echo "===== $payload option XREFs ====="
+            cat "$out/option-xrefs.tsv"
+          done
+
+      - name: Upload XREF evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: GhidraOptionXrefs
+          path: |
+            analysis/ghidra/launcher/assets/engine/e161.bin/option-xrefs.tsv
+            analysis/ghidra/launcher/assets/engine/e173.bin/option-xrefs.tsv
+            analysis/ghidra/e161-xref.log
+            analysis/ghidra/e173-xref.log
+          if-no-files-found: error
+          retention-days: 14
