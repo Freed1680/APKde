@@ -1,0 +1,67 @@
+name: Test RAR Migration Runtime
+
+on:
+  workflow_dispatch:
+    inputs:
+      migration_run_id:
+        description: "Successful migration APK build run"
+        required: true
+        default: "49870674181"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  rar-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download the already-built migration APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIGRATION_RUN_ID: ${{ inputs.migration_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$MIGRATION_RUN_ID" =~ ^[0-9]+$ ]]
+          mkdir -p incoming
+          gh run download "$MIGRATION_RUN_ID" --repo "$GITHUB_REPOSITORY" --name RAR-Migrated-APK --dir incoming
+          APK=$(find incoming -name RAR-Migrated.apk -print -quit)
+          test -n "$APK"
+          echo "MIGRATED_APK=$APK" >> "$GITHUB_ENV"
+      - name: Install Android API stubs
+        uses: android-actions/setup-android@v3
+      - name: Download dex2jar
+        run: |
+          set -euo pipefail
+          mkdir -p tools
+          curl -fsSL -o tools/dex2jar.zip "https://github.com/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip"
+          unzip -q tools/dex2jar.zip -d tools/dex2jar
+          D2J=$(find tools/dex2jar -name d2j-dex2jar.sh -print -quit)
+          test -n "$D2J"
+          chmod +x "$D2J"
+          echo "DEX2JAR=$D2J" >> "$GITHUB_ENV"
+          sdkmanager "platforms;android-35"
+      - name: Execute migrated DEX against archive fixtures
+        run: |
+          set -euo pipefail
+          python3 scripts/test_rar_migration_jvm.py \
+            --apk "$MIGRATED_APK" \
+            --dex2jar "$DEX2JAR" \
+            --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" \
+            --harness tests/rar/RarMigrationHarness.java \
+            --report out/RAR-JVM-TEST-REPORT.md
+          cat out/RAR-JVM-TEST-REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAR-JVM-Runtime-Test-Report
+          path: out/RAR-JVM-TEST-REPORT.md
+          if-no-files-found: error
+          retention-days: 14
