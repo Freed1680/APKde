@@ -40,6 +40,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import csv
+          import hashlib
           from pathlib import Path
 
           path = Path("ModifiedProject/analysis/ghidra/engine-payload-build-ids.tsv")
@@ -47,17 +48,27 @@ jobs:
               raise SystemExit("Missing Ghidra engine-payload-build-ids.tsv")
           rows = list(csv.DictReader(path.open(encoding="utf-8", newline=""), delimiter="\t"))
           expected = {
-              "e161.bin": "40ee2db13beb1504dd8652e743153dff06e46a9d",
-              "e173.bin": "46cdde8e7217738c7749f76a787b5c74c9f4ef25",
+              "e161.bin": {
+                  "build_id": "40ee2db13beb1504dd8652e743153dff06e46a9d",
+                  "sha256": "5642793b0f6c9e254afa35a528b038c6ace5f878e6f29f07a43f3921694899e0",
+              },
+              "e173.bin": {
+                  "build_id": "46cdde8e7217738c7749f76a787b5c74c9f4ef25",
+                  "sha256": "84aba54f079ea7bc8d1412a2df488c09f92572ae052da96df099936ef2afb1f6",
+              },
           }
           if len(rows) != 2:
               raise SystemExit(f"Expected two engine payload Build ID rows, got {len(rows)}")
           for row in rows:
               payload = row.get("payload")
-              build_id = expected.get(payload)
-              if not build_id or row.get("payload_build_id") != build_id or row.get("companion_build_id") != build_id or row.get("build_id_match") != "true":
+              expected_entry = expected.get(payload)
+              if not expected_entry or row.get("payload_build_id") != expected_entry["build_id"] or row.get("companion_build_id") != expected_entry["build_id"] or row.get("build_id_match") != "true":
                   raise SystemExit(f"V2 Build ID validation failed: {row}")
-          print("V2 e161/e173 Build IDs match the verified launcherV2.apk payloads.")
+              binary = Path("ModifiedProject/work/launcherV2/assets/engine") / payload
+              actual_sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+              if actual_sha != expected_entry["sha256"]:
+                  raise SystemExit(f"V2 payload SHA-256 mismatch for {payload}: {actual_sha}")
+          print("V2 e161/e173 Build IDs and exact payload SHA-256 values verified.")
           PY
 
       - name: Repackage strict native clean source

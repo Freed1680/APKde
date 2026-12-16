@@ -52,3 +52,15 @@ The prior Ghidra indexes contain 18 Java native exports from GTAVNativeActivity,
 
 - `GTAVNativeActivity.nativeSetDisplayRefreshRate(float)` and `nativeSetTextInputVisible(boolean)` have a four-byte return-only body in both e161.bin and e173.bin Ghidra output. Their V2 Smali descriptors are `(F)V` and `(Z)V`.
 - Implementations are in `reconstructed/GTAVNativeActivityNoopHandlers.cpp`. Confidence: high for the observed no-op behavior in these exact Build ID-matched payloads. These are reconstructed C++ implementations, not original source, and are not linked into the shipping APK.
+
+
+## Exact V2 payload identity (2026-12-16)
+
+The launcherV2 payloads share GNU Build IDs with the earlier launcher.apk payloads, but they are **not byte-identical**. Direct comparison of the Run #28 ModifiedProject (launcher.apk) and Run #29 ModifiedProject (launcherV2.apk) shows:
+
+| Payload | Earlier launcher.apk SHA-256 | launcherV2.apk SHA-256 | GNU Build ID |
+|---|---|---|---|
+| e161.bin | a7fce82dd9c89a9f38b8dd86ea4fc6d7a84471bd56001367dbc5639aa43a46db | 5642793b0f6c9e254afa35a528b038c6ace5f878e6f29f07a43f3921694899e0 | 40ee2db13beb1504dd8652e743153dff06e46a9d |
+| e173.bin | ca0aedc70d0de424fc232fa64da4d80ca824526a1e75ec3733b05f610b774e35 | 84aba54f079ea7bc8d1412a2df488c09f92572ae052da96df099936ef2afb1f6 | 46cdde8e7217738c7749f76a787b5c74c9f4ef25 |
+
+Program-header layouts and load-segment sizes match. The executable PT_LOAD segment differs by 26 bytes in each payload. Those changes fall inside the 336-byte functions `FUN_0307131c` (e161) and `FUN_030933d4` (e173). e161 also has 13 changed bytes in its read-only PT_LOAD segment. Therefore Build ID equality alone is not sufficient to treat prior pseudocode as an exact V2 decompilation. The earlier Ghidra report remains useful reference material, but Run #30 must analyze launcherV2 directly; the strict repackage workflow now verifies both Build IDs and exact V2 payload SHA-256 values.
