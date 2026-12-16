@@ -54,7 +54,7 @@ jobs:
           fi
           echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
 
-      - name: Export XREFs from cached e161 and e173 projects
+      - name: Export XREFs from cached e161 project
         run: |
           set -euo pipefail
           payload=e161
