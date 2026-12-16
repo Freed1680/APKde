@@ -211,6 +211,16 @@ Keep these as separate configuration values unless subsequent source/runtime evi
 
 ## 5. Build identity / integrity check context
 
+
+### 3.9 Additional HTTP metadata from e161
+
+The expanded e161 pseudocode output in artifact `16973706819` contains:
+
+- `GameTransactionBaseHttpTask::GetHttpVerb()` returns the integer `2`. The decompilation does not identify the enum mapping, so this is recorded as numeric value only; do not label it GET or POST without tracing the HTTP layer's enum conversion.
+- `GameTransactionBaseHttpTask::ContentType()` returns `Content-Type: application/text` followed by CRLF.
+- The common service metadata remains `GameTransactions.asmx` and `GamePlayServices` as recorded in §3.8.
+
+The `GetHttpVerb()` implementation was observed in e161 output, not independently confirmed in e173 in this extraction. No HTTP verb semantics or TLS-verification policy are inferred from the numeric return value.
 The launcher integrity verifier in the inspected source checks the packaged native-library set and signing certificate identity. The expected certificate fingerprint found in the decompiled verifier was:
 
 `28b054bc29f9c9ed2810587edee67a3e19df31f5c9c11bf117224903f5096b0b`
