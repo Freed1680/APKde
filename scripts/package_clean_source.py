@@ -11,11 +11,13 @@ from pathlib import Path
 def copy_native_reconstruction(project: Path, output: Path):
     source = project / "analysis" / "ghidra"
     destination = output / "native-reconstruction"
+    destination.mkdir(parents=True, exist_ok=True)
     copied_c = 0
     copied_indexes = 0
     symbol_only = []
     summaries = []
 
+    # Copy all Ghidra indexes and pseudocode that are present in this ModifiedProject.
     if source.is_dir():
         for index in sorted(source.rglob("function-index.tsv")):
             relative = index.relative_to(source)
@@ -24,9 +26,8 @@ def copy_native_reconstruction(project: Path, output: Path):
             shutil.copy2(index, target_index)
             copied_indexes += 1
 
-            rows = []
             with index.open(encoding="utf-8", errors="replace", newline="") as stream:
-                rows = list(csv.DictReader(stream, delimiter="\t"))
+                rows = list(csv.DictReader(stream, delimiter="\\t"))
             has_file_backed_code = any(
                 int(row.get("body_addresses") or row.get("body_bytes") or 0) > 1 for row in rows
             )
@@ -47,10 +48,6 @@ def copy_native_reconstruction(project: Path, output: Path):
                 "pseudocode_bytes": pseudocode.stat().st_size if pseudocode.is_file() else 0,
             })
 
-    if copied_indexes == 0:
-        shutil.rmtree(destination, ignore_errors=True)
-        return 0, 0, [], []
-
     native_report = project / "analysis" / "native" / "NATIVE-ELF-ANALYSIS.md"
     if native_report.is_file():
         shutil.copy2(native_report, destination / native_report.name)
@@ -58,13 +55,22 @@ def copy_native_reconstruction(project: Path, output: Path):
     if payload_report.is_file():
         shutil.copy2(payload_report, destination / payload_report.name)
 
-    # Include independently authored reconstruction modules with explicit provenance.
+    # Always include the independently authored native workspace, even when this
+    # ModifiedProject has no Ghidra output. This keeps declarations, source,
+    # build configuration and tests in the clean workspace without pretending
+    # that missing Ghidra pseudocode was recovered.
     repo_native = Path(__file__).resolve().parents[1] / "native-reconstruction"
-    for doc_name in ("RECOVERY-STATUS.md", "ENGINE-ENTRYPOINTS.md", "engine-jni-map.tsv"):
+    for doc_name in (
+        "README.md",
+        "RECOVERY-STATUS.md",
+        "ENGINE-ENTRYPOINTS.md",
+        "engine-jni-map.tsv",
+        "CMakeLists.txt",
+    ):
         doc_path = repo_native / doc_name
         if doc_path.is_file():
-            shutil.copy2(doc_path, destination / doc_path.name)
-    for folder in ("reconstructed", "tests"):
+            shutil.copy2(doc_path, destination / doc_name)
+    for folder in ("include", "reconstructed", "tests"):
         source_folder = repo_native / folder
         if source_folder.is_dir():
             for item in source_folder.rglob("*"):
@@ -73,45 +79,45 @@ def copy_native_reconstruction(project: Path, output: Path):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(item, target)
 
-    lines = [
-        "# Native reconstruction (Ghidra pseudocode)",
-        "",
-        "Files in this folder are static pseudocode reconstructed from ELF binaries. "
-        "They are not the original C/C++ source and may contain incomplete or incorrect decompilation.",
-        "",
-        "The APK contains two engine payloads, e161.bin and e173.bin, which are ELF files. "
-        "Their Build IDs match libg161.so and libgtav.so respectively. Those two .so files "
-        "have no file-backed executable segment; their symbol indexes are retained, but their "
-        "all-stub pseudocode is omitted. The matching engine .bin payloads are the code-bearing files.",
-        "",
-        "The exporter indexes every discovered function and bounds each pass to 110 minutes and 512 MiB per binary. Later runs resume from cached Ghidra projects and append only functions not yet exported. Rows marked deferred remain indexed but do not contain pseudocode. Function indexes and "
-        "the complete raw Ghidra logs remain in the separate AnalysisReport artifact. "
-        "Review decompilation warnings before reusing any function.",
-        "",
-        "## Export summary",
-        "",
-        "| ELF | Seen | Decompiled | Failed | No-body | Deferred | Pseudocode bytes |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-    ]
-    for item in sorted(summaries, key=lambda x: x["program"]):
-        lines.append(
-            f"| {item['program']} | {item['functions_seen']} | {item['decompiled']} | "
-            f"{item['failed']} | {item['no_instruction_body']} | {item['deferred']} | "
-            f"{item['pseudocode_bytes']:,} |"
+    if copied_indexes:
+        lines = [
+            "# Ghidra native export",
+            "",
+            "The files in this section are static decompiler output from the ELF payloads. "
+            "They are not original C/C++ source and may contain incomplete or incorrect decompilation.",
+            "",
+            "The APK contains e161.bin and e173.bin engine payloads. Their GNU Build IDs must "
+            "match the companion libraries before applying version-specific addresses or offsets.",
+            "",
+            "The exporter indexes discovered functions and resumes later passes from cached Ghidra "
+            "projects. Rows marked deferred remain indexed but do not contain pseudocode. Full raw "
+            "Ghidra logs remain in the separate AnalysisReport artifact.",
+            "",
+            "## Export summary",
+            "",
+            "| ELF | Seen | Decompiled | Failed | No-body | Deferred | Pseudocode bytes |",
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ]
+        for item in sorted(summaries, key=lambda x: x["program"]):
+            lines.append(
+                f"| {item['program']} | {item['functions_seen']} | {item['decompiled']} | "
+                f"{item['failed']} | {item['no_instruction_body']} | {item['deferred']} | "
+                f"{item['pseudocode_bytes']:,} |"
+            )
+        if symbol_only:
+            lines.extend([
+                "",
+                "## Symbol-index only",
+                "",
+                "These binaries have function indexes but no useful file-backed pseudocode:",
+                "",
+            ])
+            lines.extend(f"- {name}" for name in sorted(symbol_only))
+        (destination / "GHIDRA-EXPORT-README.md").write_text(
+            "\\n".join(lines) + "\\n", encoding="utf-8"
         )
-    if symbol_only:
-        lines.extend([
-            "",
-            "## Symbol-index only",
-            "",
-            "No pseudocode file is included for these binaries because every indexed function "
-            "has a one-byte body and the generated C file consists entirely of halt_baddata() stubs:",
-            "",
-        ])
-        lines.extend(f"- {name}" for name in sorted(symbol_only))
-    (destination / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return copied_c, copied_indexes, symbol_only, summaries
 
+    return copied_c, copied_indexes, symbol_only, summaries
 
 
 def copy_jni_binding_report(project: Path, destination: Path):
@@ -278,7 +284,7 @@ def package(project: Path, output: Path, require_native: bool = False):
         "native_pseudocode_files": native_c,
         "native_function_indexes": native_indexes,
         "native_symbol_only_indexes": symbol_only,
-        "independently_reconstructed_sources": ["native-reconstruction/reconstructed/NSMemoryBridge.cpp", "native-reconstruction/reconstructed/ns_memory_layout.hpp"],
+        "independently_reconstructed_sources": sorted(\n            "native-reconstruction/" + str(path.relative_to(output / "native-reconstruction"))\n            for path in (output / "native-reconstruction" / "reconstructed").rglob("*")\n            if path.is_file() and path.suffix in {".cpp", ".hpp", ".h"}\n        ),\n        "native_reconstruction_build_files": [\n            path for path in (\n                "native-reconstruction/CMakeLists.txt",\n                "native-reconstruction/include/gtav_jni_contract.hpp",\n                "native-reconstruction/README.md",\n            ) if (output / path).is_file()\n        ],\n        "native_reconstruction_tests": sorted(\n            "native-reconstruction/tests/" + path.name\n            for path in (output / "native-reconstruction" / "tests").glob("*") if path.is_file()\n        ),
         "native_recovery_status": "native-reconstruction/RECOVERY-STATUS.md",
         "engine_entrypoint_map": "native-reconstruction/engine-jni-map.tsv",
         "native_export_summaries": native_summaries,
