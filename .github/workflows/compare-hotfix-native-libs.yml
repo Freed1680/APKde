@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in inputs/extracted/*; do
+          for f in inputs/extracted/*-lib*.so; do
             name=$(basename "$f")
             out="reports/$name"
             mkdir -p "$out"
@@ -159,9 +159,9 @@ jobs:
               lines.append(f"{version} byte equality:")
               for rva, old_result in all_results[old_name]:
                   new_result = dict(all_results[new_name]).get(rva)
-                  old_bytes = old_result[1][4] if old_result and old_result[1] else None
-                  new_bytes = new_result[1][4] if new_result and new_result[1] else None
-                  lines.append(f"  RVA 0x{rva:x}: exact_bytes_equal={old_bytes == new_bytes}; legacy_mask_match={old_result[1][6] if old_result and old_result[1] else None}; hotfix_mask_match={new_result[6] if new_result else None}")
+                  old_bytes = old_result[4] if old_result else None
+                  new_bytes = new_result[4] if new_result else None
+                  lines.append(f"  RVA 0x{rva:x}: exact_bytes_equal={old_bytes == new_bytes}; legacy_mask_match={old_result[6] if old_result else None}; hotfix_mask_match={new_result[6] if new_result else None}")
               lines.append("")
           out.write_text("\n".join(lines) + "\n")
           print(out.read_text())
