@@ -32,14 +32,8 @@ jobs:
           set -euo pipefail
           mkdir -p incoming unpacked extracted
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
-          find incoming -type f -name '*.zip' -print
           outer=$(find incoming -type f -name '*.zip' -print -quit)
-          if [ -n "$outer" ]; then
-            unzip -q "$outer" -d unpacked
-          else
-            cp -a incoming/. unpacked/
-          fi
-          find unpacked -type f -name 'functions-and-pseudocode.c' -print
+          if [ -n "$outer" ]; then unzip -q "$outer" -d unpacked; else cp -a incoming/. unpacked/; fi
           for payload in e161 e173; do
             src=$(find unpacked -type f -path "*/${payload}.bin/functions-and-pseudocode.c" -print -quit)
             [ -n "$src" ] || { echo "::error::Direct V2 pseudocode missing for $payload"; exit 1; }
@@ -48,36 +42,47 @@ jobs:
           from pathlib import Path
           src, payload, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
           lines = src.read_text(errors="replace").splitlines()
-          header = re.compile(r"^/\* ([0-9a-fA-F]{8}) (.+)::([^:]+) \*/$")
-          targets = {
-              "nativeWantsPointerCapture", "nativeBackKey", "nativeSetRefreshRates",
-              "nativeSetDisplayRefreshRate", "nativeSubmitTextInputResult",
-              "nativeSetTextInputVisible", "nativeTouchDrawList", "nativeTouchPreview",
-              "nativeTouchGlyph", "nativeTouchEditor", "nativeTouchHint", "nativeTouchGyro",
-              "nativeJoinGamer", "nativeInviteGamer", "nativeInOnlineSession",
-              "nativeOverlayClosed", "nativeBatteryStats", "nativeCrashRelay",
-              "gtavAndroidUserDir", "gtavAndroidSetAssetManager", "gtavAndroidFolder",
-              "gtavAndroidPath", "gtavAndroidReportMissingPack", "gtavAndroidExitToLauncher",
-              "gtavAndroidOpenStore"
+          header = re.compile(r"^/\\* ([0-9a-fA-F]{8}) (.+) \\*/$")
+          addresses = {
+              "007e3bec", "007e3c74", "007e3e44", "007e5770", "007e57b0",
+              "007e6c0c", "007e6d7c", "007e6e7c", "007e6fa4",
+              "007e7b18", "007e7b80", "007e7c08", "007e7cd0", "007e7cd4",
+              "007e7e60", "007e7e64", "007e7e70", "007e7e78", "007e7f34",
+              "007e7f54", "007e7f90", "007e7f9c", "007e7fac", "007e7fbc",
+              "007e7fd0", "007e7fe0", "007e8008"
+          } if payload == "e161" else {
+              "007e9e0c", "007e9e94", "007ea064", "007eb990", "007eb9d0",
+              "007ece2c", "007ecf9c", "007ed09c", "007ed1c4",
+              "007edd38", "007edda0", "007ede28", "007edef0", "007edef4",
+              "007ee080", "007ee084", "007ee090", "007ee098", "007ee154",
+              "007ee174", "007ee1b0", "007ee1bc", "007ee1cc", "007ee1dc",
+              "007ee1f0", "007ee200", "007ee228"
           }
           blocks, i = [], 0
+          found = set()
           while i < len(lines):
-              m = header.match(lines[i])
-              if not m:
+              match = header.match(lines[i])
+              if not match:
                   i += 1
                   continue
               j = i + 1
               while j < len(lines) and not header.match(lines[j]):
                   j += 1
-              name = m.group(3).strip()
-              if name in targets:
-                  blocks.append(f"/* {m.group(1)} {m.group(2)}::{name} */")
-                  blocks.extend(lines[i+1:j])
+              address = match.group(1).lower()
+              if address in addresses:
+                  found.add(address)
+                  blocks.extend(lines[i:j])
                   blocks.append("")
               i = j
+          missing = sorted(addresses - found)
           dest = out / f"{payload}-jni-pseudocode.txt"
           dest.write_text("\n".join(blocks), encoding="utf-8")
-          print(f"{payload}: extracted {len(blocks)} lines from {src}")
+          (out / f"{payload}-coverage.txt").write_text(
+              f"found={len(found)}/{len(addresses)}\\nmissing={','.join(missing)}\\n",
+              encoding="utf-8")
+          print(f"{payload}: found {len(found)}/{len(addresses)} entrypoints")
+          if missing:
+              print("Missing addresses: " + ", ".join(missing))
           PY
           done
 
