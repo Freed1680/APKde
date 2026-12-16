@@ -60,8 +60,7 @@ RAR_BRANCH = r'''
     :cond_rar_empty
     new-instance p0, Lcom/thegwchr/fuzzy/NSModFiles$Refused;
     const/4 p2, 0x1
-    :cond_rar_not
-    invoke-static {p1}, Ljava/nio/file/Files;->deleteIfExists(Ljava/nio/file/Path;)Z
+    invoke-direct {p0, p2, p1}, Lcom/thegwchr/fuzzy/NSModFiles$Refused;-><init>(ILjava/lang/String;)V
     throw p0
     :cond_rar_not
     .line 172
