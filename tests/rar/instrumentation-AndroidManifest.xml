@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.thegwchr.fuzzy.rartest">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <application android:label="RAR migration ART tests" android:hasCode="true"/>
+    <instrumentation
+        android:name="com.thegwchr.fuzzy.rartest.RarTestInstrumentation"
+        android:targetPackage="com.thegwchr.fuzzy"
+        android:label="RAR migration ART tests"/>
+</manifest>
