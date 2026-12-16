@@ -113,6 +113,18 @@ The Ghidra pseudocode/string searches performed so far did not find literal matc
 
 Searches of the native ELF analysis metadata for literal endpoint fragments such as `/gta5`, `/ros`, `session/start`, and selected ROS/cloud host fragments did not reveal endpoint paths. The metadata is primarily a symbol/function analysis index, not a complete endpoint map.
 
+
+### 3.5 Follow-up inspection of AnalysisReport #28
+
+Additional inspection of artifact `16961146941` established the following:
+
+- `AnalysisReport.zip` contains 57 files and approximately 416 MB unpacked. The native ELF inventory is `native/native-elf-analysis.json` (about 765 KB); the symbol-only summary is not a complete native string dump.
+- The inventory covers 15 shared libraries. For the two main game payload libraries, the recorded string extraction is explicitly truncated: `libg161.so` captured 3,000 of 16,136 strings, and `libgtav.so` captured 3,000 of 16,395 strings. Consequently, a no-hit search in this JSON cannot establish that a URL or route constant is absent from either engine binary.
+- Searches of the available inventory for `http://`, `/services/`, `/api/`, `/session`, `/multiplayer`, `prod.ros`, `ros.`, and related endpoint fragments did not reveal service URLs or route constants. The `https://` matches were Android compiler/toolchain provenance strings, not game service URLs.
+- `socialclub` matches in the symbol metadata refer to Social Club menu/photo-related functions; they do not identify a ROS host or endpoint.
+- `native-report.json` did not contain the transaction-task names or endpoint method names searched in this follow-up. The useful transaction-task names remain in the ELF/Ghidra symbol metadata, not a recovered endpoint map.
+
+**Interpretation:** the current evidence supports the existence of transaction-task classes but does not expose their implementations or endpoint values. The incomplete string capture is an additional reason not to treat the endpoint search as exhaustive.
 ## 4. Backend integration boundary
 
 Current configuration in the inspected branch:
@@ -172,15 +184,17 @@ The verifier's build identity report is separate from the game-launch ticket. An
 
 ## 7. Next investigation steps
 
-1. Inspect the smaller files inside AnalysisReport #28 (artifact `16961146941`) for native string tables, relocation/import data, cross-reference exports and any endpoint-oriented report beyond `native/native-elf-analysis.json`.
+1. Obtain a complete string extraction for `libg161.so` and `libgtav.so`; the current inventory captures only the first 3,000 strings from each main payload.
 2. Recover and review the pseudocode for `AppendArguments`, the transaction task `GetServiceEndpoint` / `GetServiceMethod` methods, `UseHttps`, `GetSslCtx`, and the session manager trigger functions. The current pseudocode file is roughly 198 MB; the archive reader's per-file read limit has prevented retrieving the whole file directly. This is a tooling/read-size limitation, not evidence that the code is absent.
 3. Trace references to the launch environment values and `-rosHost` through native startup, argument parsing and HTTP service construction.
-4. Compare e161/e173 function bodies and data references before assigning common semantics or offsets.
-5. Obtain the custom service's own documented API contract or inspect its implementation. Do not infer routes from mangled C++ symbol names.
-6. Only after endpoint paths, methods, TLS requirements and request/response schemas are evidenced, design the separate ROS host configuration and implement a compatible service adapter.
-7. Validate with a test account and authorized private service. Keep account restrictions and official-service enforcement separate from private-service compatibility testing.
+4. Inspect smaller AnalysisReport files for relocations, imports, cross-references or function-level data that can connect the transaction-task symbols to constants.
+5. Compare e161/e173 function bodies and data references before assigning common semantics or offsets.
+6. Obtain the custom service's own documented API contract or inspect its implementation. Do not infer routes from mangled C++ symbol names.
+7. Only after endpoint paths, methods, TLS requirements and request/response schemas are evidenced, design the separate ROS host configuration and implement a compatible service adapter.
+8. Validate with a test account and authorized private service. Keep account restrictions and official-service enforcement separate from private-service compatibility testing.
 
 ## 8. Provenance / artifacts
+
 
 - Original APK: `launcher.apk`, SHA-256 recorded at the top of this document.
 - Native recovery workspace: `native-reconstruction/README.md`, `RECOVERY-STATUS.md`, `ENGINE-ENTRYPOINTS.md`, and `engine-jni-map.tsv`.
