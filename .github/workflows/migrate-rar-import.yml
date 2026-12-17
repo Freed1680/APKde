@@ -1,4 +1,4 @@
-name: Migrate RAR Import and V2.6 Add-on Skins into Legacy APK
+name: Build Side-by-Side V-Clean V2.6 APK
 
 on:
   workflow_dispatch:
@@ -60,6 +60,12 @@ jobs:
           set -euo pipefail
           python3 scripts/migrate_addon_skins.py --legacy legacy/work/launcher --v2 v2/work/launcherV2 --report out/ADDON-SKINS-MIGRATION.md
           cat out/ADDON-SKINS-MIGRATION.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Patch side-by-side package identity on the legacy V-Clean tree
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_clone_package.py --project legacy --root work/launcher --report out/PACKAGE-CLONE-REPORT.json
+          cat out/PACKAGE-CLONE-REPORT.json >> "$GITHUB_STEP_SUMMARY"
+          test ! -e legacy/work/launcher/smali_classes5/com/thegwchr/fuzzy/CleanSignature.smali
       - name: Install Apktool and signer
         run: |
           set -euo pipefail
@@ -68,43 +74,69 @@ jobs:
           gh release download v1.3.0 --repo patrickfav/uber-apk-signer --pattern 'uber-apk-signer-*.jar' --dir tools
           mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
           test -s tools/apktool.jar && test -s tools/uber-apk-signer.jar
-      - name: Build patched legacy APK
+      - name: Build side-by-side legacy V-Clean APK
         run: |
           set -euo pipefail
           mkdir -p build out
           for fw in legacy/frameworks/*.apk; do
             [ -f "$fw" ] && java -jar tools/apktool.jar if "$fw"
           done
-          java -jar tools/apktool.jar b legacy/work/launcher -o build/RAR-Migrated-unsigned.apk
-          test -s build/RAR-Migrated-unsigned.apk
-      - name: Sign and verify APK
+          java -jar tools/apktool.jar b legacy/work/launcher -o build/V-Clean-V2.6-Clone-unsigned.apk
+          test -s build/V-Clean-V2.6-Clone-unsigned.apk
+      - name: Sign and verify side-by-side APK
         run: |
           set -euo pipefail
           mkdir -p signed
-          java -jar tools/uber-apk-signer.jar -a build/RAR-Migrated-unsigned.apk -o signed --allowResign
+          java -jar tools/uber-apk-signer.jar -a build/V-Clean-V2.6-Clone-unsigned.apk -o signed --allowResign
           apk=$(find signed -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$apk"
           java -jar tools/uber-apk-signer.jar --onlyVerify -a "$apk"
-          python3 scripts/verify_apk.py "$apk" --json out/verify.json
-          cp "$apk" out/RAR-Migrated.apk
-          sha256sum out/RAR-Migrated.apk > out/RAR-Migrated.sha256
+          cp "$apk" out/V-Clean-V2.6-Clone.apk
+          python3 scripts/verify_apk.py out/V-Clean-V2.6-Clone.apk --json out/verify.json
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          sys.path.insert(0, "analyzer")
+          from apkanalyzer.axml import parse_manifest
+
+          apk = Path("out/V-Clean-V2.6-Clone.apk")
+          report = json.loads(Path("out/PACKAGE-CLONE-REPORT.json").read_text())
+          with zipfile.ZipFile(apk) as z:
+              manifest = parse_manifest(z.read("AndroidManifest.xml"))
+              assert manifest["package"] == "com.thegwchr.fuzxy", manifest.get("package")
+              config = z.read("assets/gwsc.properties")
+              assert hashlib.sha256(config).hexdigest() == report["custom_server_config"]["sha256"]
+              for rel in report["native_library_paths"]:
+                  data = z.read(rel)
+                  assert b"com.thegwchr.fuzzy" not in data, f"Old package path remains in {rel}"
+          print("Verified side-by-side package:", manifest["package"])
+          print("Verified Custom Server config SHA-256:", hashlib.sha256(config).hexdigest())
+          PY
+          sha256sum out/V-Clean-V2.6-Clone.apk > out/V-Clean-V2.6-Clone.sha256
           {
-            echo "## RAR + V2.6 add-on skins migration build"
-            echo "- Apktool build: passed"
-            echo "- APK signature verification: passed"
-            echo "- APK structure verification: passed"
-            echo "- Add-on skins code: statically integrated; device behavior not tested"
+            echo "## Side-by-side V-Clean V2.6 build"
+            echo "- Application ID: com.thegwchr.fuzxy (separate from the official package)"
+            echo "- RAR import patch: statically integrated"
+            echo "- V2.6 add-on skins manager: statically integrated"
+            echo "- Package-specific external/native paths: patched and verified"
+            echo "- Custom Server config SHA-256: $(python3 -c 'import json; print(json.load(open("out/PACKAGE-CLONE-REPORT.json"))["custom_server_config"]["sha256"])')"
+            echo "- Apktool build, debug signing and APK structure verification: passed"
             echo "- Device install/runtime: not tested"
             echo "- Signing key: workflow debug key; not the official private key"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: RAR-Migrated-APK
+          name: V-Clean-V2.6-Clone
           path: |
-            out/RAR-Migrated.apk
-            out/RAR-Migrated.sha256
+            out/V-Clean-V2.6-Clone.apk
+            out/V-Clean-V2.6-Clone.sha256
             out/MIGRATION-REPORT.md
             out/ADDON-SKINS-MIGRATION.md
+            out/PACKAGE-CLONE-REPORT.json
             out/verify.json
           if-no-files-found: error
           retention-days: 14
