@@ -45,14 +45,17 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         String[] helperAddresses;
         String resultGlobal;
         String[] accessInfoGlobals;
+        String[] httpDispatcherAddresses;
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
             accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797384", "04797ba4"};
+            httpDispatcherAddresses = new String[] {"02d6eda4"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
             accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047cc784", "047ccfa4"};
+            httpDispatcherAddresses = new String[] {"02d8fbc0"};
         } else {
             throw new Exception("No independently verified ROS helper addresses for " + programName);
         }
@@ -82,6 +85,20 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     println("HOST_INIT_HELPER_MISSING " + value);
                 } else {
                     decompile(function, "HOST_INIT_HELPER");
+                }
+            }
+
+            // The launch-credential callback queues its nested rlHttpTask through this
+            // engine-specific dispatcher. Export the dispatcher body to trace response
+            // completion and callback delivery; addresses are independently recovered.
+            for (String value : httpDispatcherAddresses) {
+                Address address = toAddr(value);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    println("HTTP_DISPATCHER_MISSING " + value);
+                } else {
+                    decompile(function, "HTTP_TASK_DISPATCHER");
                 }
             }
 
