@@ -148,7 +148,14 @@
 - **CONFIRMED (static pseudocode):** `ApplyServiceTokenHeader` e161 (`027b3928`) / e173 (`027d1a40`) เลือก Authorization header จากสองแหล่งตามผล virtual call: `RSACCESS token=` จาก service Access Info record `+0x88`, หรือ `GSTOKEN token=` จาก `GameTransactionSessionMgr::Get()` `+0xc0`. ยังไม่ทราบความหมายของ virtual predicate ที่เลือก branch และที่มาของค่าทั้งสอง.
 - **UNKNOWN:** ยังไม่มีหลักฐานเชื่อม object ที่สร้างจาก launch environment เข้ากับ per-service ticket buffer (`DAT_047950b8` / `DAT_047ca4b8`); ยังไม่พบ writer ที่ยืนยันได้ของ hostname/token record หรือ response parser ที่เติม record. `FUN_02d9a3e0` ยังไม่ถูก map เป็น full endpoint/path และ task response handling ยังไม่ครบ.
 - **LIMIT:** อ้างอิง pseudocode artifact `17034161234` จาก run #16; เป็น static Ghidra output ไม่ใช่ runtime trace หรือ HTTP capture. ยังไม่ได้ rerun focused extraction against exact current launcherV2 payloads, จึงใช้เป็นหลักฐานเชิง static/cross-version ที่มีข้อจำกัด provenance ไม่ใช่ runtime verification. ไม่มีการแก้ binary, APK, Worker หรือ database.
-- **NEXT:** ไล่ response callback/vtable ของ Access Info refresh task เพื่อหา handler ที่รับผลและเขียน per-service hostname/token record; ถ้า callback target ไม่ชัดจาก artifact เดิม ให้หยุดรอ exact V2-focused extraction แทนการเดา endpoint/schema.
+- **NEXT:** รอ Tests #307/#308 ให้ผ่าน แล้วรัน workflow `Export Ghidra ROS Option Xrefs` หนึ่งครั้งเพื่อ export vtable entries ของ Access Info refresh task จาก Ghidra projects V2 ที่ cache ไว้; ตรวจผลว่า function ใดเป็น response callback ก่อนระบุ schema/endpoint.
+
+### 2026-12-17 — V2 Access Info refresh-task vtable extraction
+
+- **CONFIRMED (static, exact V2 artifact):** Ghidra XREF run #17 (`49989045605`), artifact `17086847036`, แสดง constructor `FUN_02d8d4ac` (e161) ติดตั้ง vtable pointer `PTR_FUN_0329cfc8` และ `FUN_02dae2c8` (e173) ติดตั้ง `PTR_FUN_032c1f88`. ใน e173 helper ยังเก็บ pointer fields `param_1+1` และ `param_1+0x225` ที่ task offsets `this+0xe00` / `this+0xe08`; ความหมายเชิง callback/state ยังต้องยืนยันจาก vtable methods.
+- **IMPLEMENTED (analysis tooling only):** ขยาย `scripts/ghidra/ExportRosHostResultXrefs.java` ให้ export 40 vtable slots ต่อ engine ลง `ros-access-info-vtable-xrefs.tsv` และ decompile function targets ลง `ros-access-info-vtable-functions.c`. Addresses เป็น e161 `0329cfc8` / e173 `032c1f88` แยกตาม payload; ไม่ใช้ address delta. Script commits `c5d3e87` และ `6e3252f`; workflow artifact-path/test wiring commit `6a51802`.
+- **TEST STATUS:** Tests #306 (`50005700992`) ผ่านสำหรับ script addition แรก; Tests #307 (`50005752231`) กำลังทำงาน และ #308 (`50005782681`) อยู่ในคิวสำหรับ scan bound / workflow upload wiring. ยังไม่ได้ dispatch Ghidra workflow ใหม่ และยังไม่มีผล callback parser.
+- **LIMIT:** vtable address มาจาก static pseudocode; การอ่าน 40 entries และ decompile targets ยังไม่ได้รัน. หาก vtable entries ไม่ชี้ function ที่ resolve ได้ ต้องตรวจ pointer representation / symbol mapping ก่อนขยาย scan; ห้ามเดา response schema หรือ endpoint.
 
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
