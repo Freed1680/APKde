@@ -509,3 +509,10 @@ The helper's `param_1` object contains the response-derived record, but this exp
 - **PROVENANCE:** Run #23 `50095633921`, artifact `17137365256`, `ros-host-result-functions.c` for e161/e173, helper bodies at lines 396–732. The same artifact shows per-service serializers reading service-indexed buffers.
 
 No Worker, Supabase, V-Clean client, or APK changes were made. Static Ghidra evidence only; no live ROS exchange or Online runtime test is claimed.
+
+
+### 14.4 Response callback source object
+
+Run #23 also exported launch-credential task vtable slot 4, the callback that processes the CreateTicketSc3 task completion: e161 `FUN_02d84f64` and e173 `FUN_02da5d80`. In the completion-state branch, both callbacks copy the task email from offset `+0xde` into the email scratch buffer and raw response text from task offset `+0x956` into the response scratch buffer. They validate the email shape, then call the corresponding helper with `plVar2`, initialized as `param_1 + 0x16` (a byte offset of `+0xb0` from the task base): e161 `FUN_02d801a8(plVar2)` and e173 `FUN_02da0fc4(plVar2)`. The helper's `memcpy(..., param_1, 0x42a)` therefore copies the embedded task response object beginning at task offset `+0xb0` into the native ticket-buffer base.
+
+This establishes the immediate source address of the copied response-derived object. It does not identify the individual wire response field names or prove how the HTTP/RSON parser maps them into the embedded object. The next target is the parser/deserializer path for the task's response object at `+0xb0`, then service-index propagation.
