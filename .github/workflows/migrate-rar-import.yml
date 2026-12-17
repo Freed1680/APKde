@@ -1,4 +1,4 @@
-name: Migrate RAR Import into Legacy APK
+name: Migrate RAR Import and V2.6 Add-on Skins into Legacy APK
 
 on:
   workflow_dispatch:
@@ -55,6 +55,14 @@ jobs:
             --v2 v2/work/launcherV2 \
             --report out/MIGRATION-REPORT.md
           cat out/MIGRATION-REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Port V2.6 add-on skins manager into legacy SkinPage
+        run: |
+          set -euo pipefail
+          python3 scripts/migrate_addon_skins.py \\
+            --legacy legacy/work/launcher \\
+            --v2 v2/work/launcherV2 \\
+            --report out/ADDON-SKINS-MIGRATION.md
+          cat out/ADDON-SKINS-MIGRATION.md >> "$GITHUB_STEP_SUMMARY"
       - name: Install Apktool and signer
         run: |
           set -euo pipefail
@@ -84,11 +92,13 @@ jobs:
           cp "$apk" out/RAR-Migrated.apk
           sha256sum out/RAR-Migrated.apk > out/RAR-Migrated.sha256
           {
-            echo "## RAR migration build"
+            echo "## RAR + V2.6 add-on skins migration build"
             echo "- Apktool build: passed"
             echo "- APK signature verification: passed"
             echo "- APK structure verification: passed"
+            echo "- Add-on skins code: statically integrated; device behavior not tested"
             echo "- Device install/runtime: not tested"
+            out/ADDON-SKINS-MIGRATION.md
             echo "- Signing key: workflow debug key; not the official private key"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
