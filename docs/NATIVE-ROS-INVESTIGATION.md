@@ -385,3 +385,40 @@ What the legacy XREF output does establish as a reference model:
 - The current exporter queried the record base and state anchors but did not query the interior token field (`+0x88`). A V2 follow-up must independently discover the V2 globals, then query both the host field and token field, including `+0x88`; do not transplant these legacy addresses into V2.
 
 No endpoint or Worker route change is justified by this evidence. Keep the `-rosHost` cloud-context path separate from the service-scoped GameTransactions Access Info store until a direct data-flow edge is proven.
+
+
+## 11. V2 per-service Access Info response parser and positive field writers (2026-12-17)
+
+Source: launcherV2-only cached Ghidra export, workflow Runs #18/#19 (50005968498 / 50005993968), artifact #18 17094550794 (Run #19 duplicate artifact 17093578751). These are direct V2 e173 pseudocode files under launcherV2/assets/engine/e173.bin/; do not mix addresses with e161. Both runs completed successfully, but they ran the older exporter commit 152c892 and therefore do not contain the later corrected dual-vtable export. Run #309 (50006368020, commit 2689da3) validates the updated exporter/tests only; it is not itself a new Ghidra extraction.
+
+### 11.1 Positive writer: assignedServer and serviceAccessToken
+
+The e173 per-service refresh-task vtable is anchored at 032c1f88 (FUN_02dae2c8 installs/uses this vtable for the refresh task). Its slot-15 response parser is exported as FUN_02da4bf8 in ros-access-info-vtable-functions.c (the raw vtable TSV records the slot pointer separately; preserve that distinction when comparing addresses).
+
+The parser receives a parsed hierarchical response tree and a target Access Info record pointer through param_1 + 0xe00. For a Route node it searches assignedServer, then reads:
+- assignedServer.port as an integer and writes it to record offset +0x84;
+- assignedServer.id as an integer and writes it to record offset +0x80;
+- assignedServer.url as a string and copies it to the start of the record (hostname/URL field);
+- serviceAccessToken as a string and copies it to record offset +0x88.
+
+It returns success only after both the record's first character (URL/host) and the character at +0x88 (service token) are non-zero. This is the first direct positive writer evidence for the e173 per-service Access Info hostname and service token. It supersedes the earlier statement that no positive writer had been found for e173.
+
+The same parser also handles a Delay node. It reads Delay.reason and delaySeconds; recognized reason strings are NO_SERVER_AVAILABLE, GEO_MOVE, and NO_SERVERS_INGRESS. For GEO_MOVE, it writes the parsed delay seconds through the callback/state pointer at param_1 + 0xe08; the parser returns distinct small status values for the recognized delay cases. Do not infer the meaning of other status values beyond the pseudocode.
+
+### 11.2 Response status/error fields and URL assembly
+
+The same slot-15 parser examines top-level response metadata including Status, Error, Code, CodeEx, Context, Location, and Msg. Status == 1 takes a different callback path (virtual slot 0x98) from the non-success path (slot 0xa0, followed by an additional task-specific handler). This is evidence for the parser's response envelope, not a complete external API schema or proof that the wire format is JSON.
+
+The per-service refresh task's slot-16 helper FUN_02d99c00 constructs a URL from its task host and path accessors, selecting https:// when the task's SSL-use virtual method returns true and http:// otherwise. This describes the URL formatter's branch; it does not establish the deployed endpoint's TLS policy.
+
+### 11.3 Request/response boundary and remaining unknowns
+
+The e173 refresh-task constructor FUN_02dae2c8 serializes a request field named ticket from the service-indexed buffer DAT_047ca4b8 + serviceIndex*0xf00. The response parser then writes assignedServer.url and serviceAccessToken into the service's Access Info record. This establishes a native per-service ticket-in / assigned-server-and-service-token-out exchange.
+
+It still does not prove that the request ticket buffer is populated from Android's GTAV_LAUNCH_TOKEN; that requires tracing the positive writer of DAT_047ca4b8 back to the launcher environment consumer. It also does not yet establish the complete endpoint path, HTTP method enum mapping, exact wire serialization, or whether the custom GWSC Worker implements this exchange. Do not modify Worker routes or the production database based only on this static evidence.
+
+The e161 artifact contains a separate parser at its own engine-specific addresses and must be traced independently before claiming parity. Keep all e161/e173 globals, task vtables, and function addresses separate.
+
+### 11.4 Next action
+
+Run the updated V2 cached-project export workflow once from the current APKde main head, using the existing V2 source/cache run 49741649306, then inspect its corrected manager-level and per-service vtable pseudocode for both e161 and e173. Do not dispatch another full Ghidra analysis or APK build.
