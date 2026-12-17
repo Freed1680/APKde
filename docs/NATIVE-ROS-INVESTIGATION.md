@@ -593,3 +593,14 @@ Run #28's shared vtable slot 15 implementation confirms the generic response pat
 - **STILL UNKNOWN:** the producer/deserializer and wire-field mapping for the outer CreateTicketSc3 response object copied from task `+0xb0`, plus propagation from the base ticket buffer into arbitrary service-indexed slots. The generic parser above is proven for the nested child HTTP-task response, not yet for the outer embedded object. Keep the two task classes and response paths separate.
 
 Evidence is static Ghidra pseudocode from artifact 17159116136 for e161/e173; no live ROS exchange or Online runtime success is claimed.
+
+
+### 14.13 Outer CreateTicketSc3 HTTP task primary vtable target (next export)
+
+Run #28 exposed the exact outer HTTP-task constructor path in launch-credential task slot 24: e161 FUN_02d848a8 / e173 FUN_02da56c4 allocates a 0xe90-byte rlHttpTask, assigns a primary vtable at object base and the already-exported HTTP-base secondary vtable at +0x7c0, stores its two trailing callback/context arguments at +0xe80/+0xe88, builds the URL/request, invokes the parent task's slot-26 form serializer, then enqueues it through the HTTP dispatcher.
+
+- **CONFIRMED (outer HTTP-task primary vptr):** e161 constructor writes primary vptr `PTR_FUN_0329cd10`; e173 writes `PTR_FUN_032bee68`. The secondary HTTP-base vptr remains e161 `0329d0b0` / e173 `032bf208`. This primary table is distinct from the nested CreateScAuthToken task's `0329d2d8` / `032bf430` table.
+- **CONFIRMED (one generic request-builder call site):** e161 calls `FUN_02d848a8` with `&DAT_047957c0` and `&DAT_04795e00`; e173 calls `FUN_02da56c4` with `&DAT_047cabc0` and `&DAT_047cb200`. The helper stores these as the outer HTTP task's `+0xe80/+0xe88` fields. Their semantic role is not assigned yet; do not label them response buffers or callbacks until the primary vtable confirms it.
+- **TOOLING CHANGE:** APKde commit `0042d8f` adds a separate `launch_credential_http_request_task` vtable export role for e161 `0329cd10` and e173 `032bee68`, and enables executable-only recovery for its slots. The next Ghidra export should reveal whether its slot 19/20 handlers deserialize the outer CreateTicketSc3 object at `+0xb0` or delegate elsewhere.
+
+Do not confuse this outer primary table with the nested CreateScAuthToken primary vtable or the shared HTTP-base secondary table. No native implementation changes.
