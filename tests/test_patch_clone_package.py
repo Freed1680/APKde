@@ -15,6 +15,7 @@ class PackagePatchTests(unittest.TestCase):
         (root / "smali/com/thegwchr/fuzzy").mkdir(parents=True)
         (root / "smali_classes5/com/thegwchr/fuzzy").mkdir(parents=True)
         (root / "smali_classes2/com/openiv/gtavloader").mkdir(parents=True)
+        (root / "smali_classes4").mkdir(parents=True)
         (root / "lib/arm64-v8a").mkdir(parents=True)
         (root / "assets").mkdir()
         (root / "AndroidManifest.xml").write_text(
@@ -46,70 +47,35 @@ class PackagePatchTests(unittest.TestCase):
             "SELF_SIGNED_CERT=1\n"
         ).encode()
         (root / "assets/gwsc.properties").write_bytes(config)
-        # These values must remain untouched: Java/JNI namespace and known prefs.
+
+        # Preserve intentional Java namespace references and existing signature code.
         (root / "smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali").write_text(
             f'    const-string v0, "{mod.OLD}"\n', encoding="utf-8"
         )
-        (root / "smali_classes4").mkdir(parents=True, exist_ok=True)
-        (root / "smali_classes4/com.thegwchr.fuzzy").mkdir(parents=True, exist_ok=True)
-        (root / "smali_classes5/com/thegwchr/fuzzy/CleanSignature.smali").write_text(
+        signature = root / "smali_classes5/com/thegwchr/fuzzy/CleanSignature.smali"
+        signature.write_text(
             ".class Lcom/thegwchr/fuzzy/CleanSignature;\n", encoding="utf-8"
         )
+
         for rel, count in mod.NATIVE_COUNTS.items():
             (root / rel).write_bytes(b"\x7fELF" + mod.OLD.encode() * count)
-        return root, config
+        return root, config, signature
 
-    def assert_package_patched(self, root: Path, config: bytes, exit_name: str):
-        report = mod.patch(root.parent.parent, root.relative_to(root.parent.parent))
-        self.assertEqual(report["application_id"], mod.NEW)
-        self.assertEqual(report["external_storage_paths_patched"], 4)
-        self.assertEqual(report["game_exit_class"], f"smali_classes5/com/thegwchr/fuzzy/{exit_name}")
-        self.assertEqual(report["custom_server_config"]["sha256"], mod.sha256(config))
-        self.assertTrue(report["custom_server_config"]["preserved"])
-        self.assertEqual((root / "assets/gwsc.properties").read_bytes(), config)
-        self.assertIn(f'package="{mod.NEW}"', (root / "AndroidManifest.xml").read_text())
-        update = (root / "smali/com/thegwchr/fuzzy/UpdateActivity.smali").read_text()
-        self.assertIn(mod.RESOURCE_NAMESPACE, update)
-        exit_text = (root / "smali_classes5/com/thegwchr/fuzzy" / exit_name).read_text()
-        self.assertIn(f'"{mod.NEW}:game"', exit_text)
-        service_text = (root / "smali_classes2/com/openiv/gtavloader/BhaiMenuService.smali").read_text()
-        self.assertNotIn(f"/Android/data/{mod.OLD}/", service_text)
-        self.assertIn(f'const-string v0, "{mod.OLD}"',
-                      (root / "smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali").read_text())
-        self.assertTrue((root / "smali_classes5/com/thegwchr/fuzzy/CleanSignature.smali").is_file())
-        self.assertEqual(report["clean_signature_copied_or_invoked"], False)
-        for rel in mod.NATIVE_COUNTS:
-            data = (root / rel).read_bytes()
-            self.assertNotIn(mod.OLD.encode(), data)
-            self.assertEqual(len(data), 4 + len(mod.NEW) * mod.NATIVE_COUNTS[rel])
-
-    def test_patch_legacy_launcher_keeps_namespace_and_custom_server(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            root_rel = Path("work/launcher")
-            root, config = self.make_project(
-                base, root_rel, "NSExitGameClick.smali"
-            )
-            mod.patch(base, root_rel)
-            # The actual legacy exit class is the only process-name site.
-            self.assert_package_result(root, config, "NSExitGameClick.smali")
-
-    def test_patch_v2_launcher_keeps_namespace_and_custom_server(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            root_rel = Path("work/launcherV2")
-            root, config = self.make_project(
-                base, root_rel, "CleanExitGameClick.smali"
-            )
-            mod.patch(base, root_rel)
-            self.assert_package_result(root, config, "CleanExitGameClick.smali")
-
-    def assert_package_result(self, root: Path, config: bytes, exit_name: str):
+    def assert_package_result(self, root: Path, config: bytes, signature: Path,
+                              exit_name: str, report: dict):
         self.assertEqual(
             (root / "AndroidManifest.xml").read_text().count(f'package="{mod.NEW}"'),
             1,
         )
         self.assertEqual((root / "assets/gwsc.properties").read_bytes(), config)
+        self.assertEqual(report["custom_server_config"]["sha256"], mod.sha256(config))
+        self.assertTrue(report["custom_server_config"]["preserved"])
+        self.assertEqual(report["application_id"], mod.NEW)
+        self.assertEqual(report["external_storage_paths_patched"], 4)
+        self.assertEqual(
+            report["game_exit_class"],
+            f"smali_classes5/com/thegwchr/fuzzy/{exit_name}",
+        )
         self.assertIn(
             mod.RESOURCE_NAMESPACE,
             (root / "smali/com/thegwchr/fuzzy/UpdateActivity.smali").read_text(),
@@ -117,35 +83,90 @@ class PackagePatchTests(unittest.TestCase):
         exit_text = (root / "smali_classes5/com/thegwchr/fuzzy" / exit_name).read_text()
         self.assertIn(f'"{mod.NEW}:game"', exit_text)
         self.assertNotIn(f'"{mod.OLD}:game"', exit_text)
-        for rel in mod.NATIVE_COUNTS:
-            data = (root / rel).read_bytes()
-            self.assertNotIn(mod.OLD.encode(), data)
-            self.assertEqual(len(data), 4 + len(mod.NEW) * mod.NATIVE_COUNTS[rel])
+
+        service_text = (
+            root / "smali_classes2/com/openiv/gtavloader/BhaiMenuService.smali"
+        ).read_text()
+        self.assertNotIn(f"/Android/data/{mod.OLD}/", service_text)
+        self.assertEqual(service_text.count(f"/Android/data/{mod.NEW}/"), 4)
+
+        # Do not rewrite JNI/class namespace or signature-related files.
         self.assertIn(
             f'const-string v0, "{mod.OLD}"',
             (root / "smali/com/thegwchr/fuzzy/GTAVNativeActivity.smali").read_text(),
         )
+        self.assertEqual(
+            signature.read_text(encoding="utf-8"),
+            ".class Lcom/thegwchr/fuzzy/CleanSignature;\n",
+        )
+        self.assertEqual(report["signature_files_checked_unchanged"], 1)
+        self.assertFalse(report["clean_signature_copied_or_invoked"])
+
+        # All four native libraries retain their original size and have no old path string.
+        for rel, count in mod.NATIVE_COUNTS.items():
+            data = (root / rel).read_bytes()
+            self.assertNotIn(mod.OLD.encode(), data)
+            self.assertEqual(len(data), 4 + len(mod.NEW) * count)
+            self.assertEqual(report["native_library_paths"][rel]["replaced"], count)
+
+    def test_patch_legacy_launcher_keeps_namespace_and_custom_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root_rel = Path("work/launcher")
+            root, config, signature = self.make_project(
+                base, root_rel, "NSExitGameClick.smali"
+            )
+            report = mod.patch(base, root_rel)
+            self.assert_package_result(root, config, signature, "NSExitGameClick.smali", report)
+
+    def test_patch_v2_launcher_keeps_namespace_and_custom_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root_rel = Path("work/launcherV2")
+            root, config, signature = self.make_project(
+                base, root_rel, "CleanExitGameClick.smali"
+            )
+            report = mod.patch(base, root_rel)
+            self.assert_package_result(
+                root, config, signature, "CleanExitGameClick.smali", report
+            )
 
     def test_preflight_fails_without_partial_patch(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             root_rel = Path("work/launcher")
-            root, config = self.make_project(base, root_rel, "NSExitGameClick.smali")
+            root, config, signature = self.make_project(
+                base, root_rel, "NSExitGameClick.smali"
+            )
             manifest_before = (root / "AndroidManifest.xml").read_bytes()
+            update_before = (root / "smali/com/thegwchr/fuzzy/UpdateActivity.smali").read_bytes()
+            exit_before = (
+                root / "smali_classes5/com/thegwchr/fuzzy/NSExitGameClick.smali"
+            ).read_bytes()
             config_before = (root / "assets/gwsc.properties").read_bytes()
+            signature_before = signature.read_bytes()
             (root / "lib/arm64-v8a/libshv.so").write_bytes(
                 b"\x7fELF" + mod.OLD.encode()
             )
             with self.assertRaises(ValueError):
                 mod.patch(base, root_rel)
             self.assertEqual((root / "AndroidManifest.xml").read_bytes(), manifest_before)
+            self.assertEqual(
+                (root / "smali/com/thegwchr/fuzzy/UpdateActivity.smali").read_bytes(),
+                update_before,
+            )
+            self.assertEqual(
+                (root / "smali_classes5/com/thegwchr/fuzzy/NSExitGameClick.smali").read_bytes(),
+                exit_before,
+            )
             self.assertEqual((root / "assets/gwsc.properties").read_bytes(), config_before)
+            self.assertEqual(signature.read_bytes(), signature_before)
 
     def test_preflight_requires_exactly_one_exit_class(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             root_rel = Path("work/launcher")
-            root, _ = self.make_project(base, root_rel, "NSExitGameClick.smali")
+            root, _, _ = self.make_project(base, root_rel, "NSExitGameClick.smali")
             (root / "smali_classes5/com/thegwchr/fuzzy/CleanExitGameClick.smali").write_text(
                 f'    const-string v2, "{mod.OLD}:game"\n', encoding="utf-8"
             )
