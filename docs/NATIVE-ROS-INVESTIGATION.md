@@ -537,7 +537,7 @@ The callback configures the URL through the secondary object's virtual URL/host 
 
 This confirms a subordinate HTTP request and the raw response buffer destination, but still does not reveal the generic framework path that populates the parent's embedded object at `+0xb0`. The embedded object is consumed only after completion by `FUN_02d801a8` / `FUN_02da0fc4`; its wire-field mapping remains unknown.
 
-**Exporter follow-up:** commit `7fd619c` extends `ExportRosHostResultXrefs.java` to export the five task vtables plus the two newly identified subordinate HTTP-task vtables for each engine. Tests run #314 (`50132330321`) completed/success on `main` at `7fd619c`. Targeted cached-project export Run #25 (`50132666536`) was dispatched on `main` at commit `8602437` and is currently in progress; inspect its `create_ticket_http_task` / `create_ticket_http_task_http_base` slot tables for response-completion or deserialization methods.
+**Exporter follow-up:** commit `7fd619c` added the two subordinate HTTP-task vtables; Tests #314 (`50132330321`) passed. Run #25 (`50132666536`) completed/success at commit `8602437`; its vtable findings are recorded in §14.7. The current follow-up exporter adds the engine-specific HTTP dispatchers `FUN_02d6eda4` (e161) / `FUN_02d8fbc0` (e173) to the pseudocode output so the generic task completion/callback path can be traced.
 
 No Worker, Supabase, V-Clean client, or APK changes were made. Evidence is static Ghidra pseudocode only; no live ROS exchange or Online runtime test is claimed.
 
@@ -552,3 +552,10 @@ Run #25 (`50132666536`) completed successfully on APKde `main` at exporter commi
 - **LIMIT / CONCLUSION:** the newly exported vtable methods do not expose the missing raw-body `+0x956` → embedded-object `+0xb0` conversion. The primary slot 29 is teardown; the inspected secondary slots are HTTP status and host-policy helpers. The generic dispatcher/callback completion path remains the next target. Keep these functions and addresses separate by engine; evidence is static Ghidra pseudocode only.
 
 No Worker, Supabase, V-Clean client, or APK changes were made. No live ROS exchange or Online runtime success is claimed.
+
+
+### 14.8 Generic HTTP dispatcher export follow-up
+
+Run #25's primary/secondary task vtables exposed HTTP status and host-policy methods but not the body-to-object parser. The callback's state-machine body also shows that it reads raw response text at parent `+0x956`, then invokes the response-copy helper with the embedded object pointer (`param_1 + 0xb0`); this confirms the two data paths meet only at the callback/copy stage, while the producer of the parsed object remains unidentified.
+
+To trace the missing generic framework layer, exporter commit `c3347e2` adds direct decompilation of the independently recovered dispatcher entry points e161 `FUN_02d6eda4` and e173 `FUN_02d8fbc0`. Tests Run #315 (`50135777886`) was triggered by the commit and was in progress at dispatch time. Cached-project export Run #26 (`50135826257`) was dispatched on `main` with source cache run `49700042302`; inspect its dispatcher pseudocode after completion. No runtime or backend changes are authorized by this static-analysis step.
