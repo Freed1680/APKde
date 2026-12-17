@@ -154,15 +154,17 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 println("ACCESS_INFO_GLOBAL " + value + " references=" + count);
             }
         }
-        // Resolve both V2 task vtables involved in service-scoped Access Info:
-        // the manager-level response task and the per-service refresh task.
-        // Every address is independently recovered from its own engine pseudocode.
-        String[] vtableRoles = new String[] {"manager_access_info_task", "per_service_refresh_task"};
+        // Resolve three distinct V2 task classes:
+        // manager response, per-service refresh, and launcher credential consumer.
+        // Addresses are independently recovered per payload; never infer one engine from another.
+        String[] vtableRoles = new String[] {
+            "manager_access_info_task", "per_service_refresh_task", "launch_credential_task"
+        };
         String[] vtableAddresses;
         if (programName.contains("e161")) {
-            vtableAddresses = new String[] {"0329cfc8", "0329fe30"};
+            vtableAddresses = new String[] {"0329cfc8", "0329fe30", "0329cdf8"};
         } else {
-            vtableAddresses = new String[] {"032bf120", "032c1f88"};
+            vtableAddresses = new String[] {"032bf120", "032c1f88", "032bef50"};
         }
         File vtableXrefOutput = new File(parent, "ros-access-info-vtable-xrefs.tsv");
         File vtableFunctionOutput = new File(parent, "ros-access-info-vtable-functions.c");
