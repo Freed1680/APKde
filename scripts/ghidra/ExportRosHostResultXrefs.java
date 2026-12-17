@@ -166,7 +166,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             writer.write("program\tvtable_address\tslot_index\tslot_address\tpointer_value\tfunction_name\tfunction_entry\n");
             functionWriter.write("/* V2 service Access Info refresh-task vtable entries; Ghidra pseudocode, not original source. */\n");
             Address vtable = toAddr(vtableAddress);
-            for (int slot = 0; slot < 64 && !monitor.isCancelled(); slot++) {
+            for (int slot = 0; slot < 40 && !monitor.isCancelled(); slot++) {
                 Address slotAddress = vtable.add(slot * 8L);
                 if (!currentProgram.getMemory().contains(slotAddress) ||
                     !currentProgram.getMemory().contains(slotAddress.add(7))) break;
@@ -195,7 +195,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     functionName.replace("\t", " ").replace("\n", " ") + "\t" + functionEntry + "\n");
                 if (function != null) decompile(function, "ACCESS_INFO_TASK_VTABLE_SLOT_" + slot);
             }
-            println("ACCESS_INFO_TASK_VTABLE " + vtableAddress + " slots_scanned=64");
+            println("ACCESS_INFO_TASK_VTABLE " + vtableAddress + " slots_scanned=40");
         }
     }
 }
