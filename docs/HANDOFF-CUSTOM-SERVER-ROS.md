@@ -107,6 +107,12 @@
 - **CONFIRMED:** `ApplyServiceTokenHeader` ใช้ Authorization แบบ `RSACCESS token=` จาก record offset `+0x88` เมื่อ valid; อีก branch อ่าน `GameTransactionSessionMgr::Get()` offset `+0xc0` แล้วประกอบ `GSTOKEN token=`. ไม่ได้พิสูจน์ว่า token ทั้งสองมาจาก launcher.
 - **NEXT:** ตรวจ data flow ใน `FUN_02d6578c` ก่อน state 3 โดยไล่ pointer destination และ virtual calls; เทียบ e161 `FUN_02d44970` จาก artifact เดียวกัน. ยังไม่แก้เกมหรือทดสอบ Online.
 
+### เทียบ e161/e173 เพิ่มเติม
+
+- **CONFIRMED:** อ่าน e161 `ros-access-info-functions.c` ใน artifact `17034161234` แบบแบ่งช่วง พบ `ApplyServiceTokenHeader` มีทั้ง `RSACCESS token=` และ `GSTOKEN token=` เช่นเดียวกับ e173. `FUN_02d44970` มีการตั้ง `DAT_04797ba4 = 3` สอดคล้องกับ state completion ของ e173 `FUN_02d6578c`.
+- **UNKNOWN:** ยังไม่พบคำสั่งเขียน hostname/token ที่ระบุปลายทางตรงใน excerpts ที่ตรวจ; มี indirect calls จึงยังตัดความเป็นไปได้ของ indirect writes ไม่ได้. ไม่ได้ยืนยันต้นทางจาก launcher หรือ network.
+- **NEXT:** ตรวจ helper `FUN_02d1fb00` และ counterpart e161 รวมถึง virtual call targets ที่รับ pointer ก่อน state completion เพื่อแยกการ copy/reset ออกจากการรับข้อมูลจริง. ไม่แก้เกมหรืออ้างผล Online.
+
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
 1. ยังไม่ได้พิสูจน์ว่า ROS transaction requests วิ่งไป host ที่ตั้งผ่าน -rosHost.
