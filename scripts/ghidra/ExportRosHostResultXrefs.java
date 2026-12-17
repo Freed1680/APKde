@@ -154,48 +154,59 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 println("ACCESS_INFO_GLOBAL " + value + " references=" + count);
             }
         }
-        // Resolve the vtable installed by the service Access Info refresh-task constructor.
-        // These addresses are independently recovered from the e161/e173 V2 pseudocode.
-        String vtableAddress = programName.contains("e161") ? "0329cfc8" : "032c1f88";
+        // Resolve both V2 task vtables involved in service-scoped Access Info:
+        // the manager-level response task and the per-service refresh task.
+        // Every address is independently recovered from its own engine pseudocode.
+        String[] vtableRoles = new String[] {"manager_access_info_task", "per_service_refresh_task"};
+        String[] vtableAddresses;
+        if (programName.contains("e161")) {
+            vtableAddresses = new String[] {"0329cfc8", "0329fe30"};
+        } else {
+            vtableAddresses = new String[] {"032bf120", "032c1f88"};
+        }
         File vtableXrefOutput = new File(parent, "ros-access-info-vtable-xrefs.tsv");
         File vtableFunctionOutput = new File(parent, "ros-access-info-vtable-functions.c");
         emitted = new LinkedHashSet<>();
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(vtableXrefOutput, StandardCharsets.UTF_8));
              BufferedWriter funcs = new BufferedWriter(new FileWriter(vtableFunctionOutput, StandardCharsets.UTF_8))) {
             functionWriter = funcs;
-            writer.write("program\tvtable_address\tslot_index\tslot_address\tpointer_value\tfunction_name\tfunction_entry\n");
-            functionWriter.write("/* V2 service Access Info refresh-task vtable entries; Ghidra pseudocode, not original source. */\n");
-            Address vtable = toAddr(vtableAddress);
-            for (int slot = 0; slot < 40 && !monitor.isCancelled(); slot++) {
-                Address slotAddress = vtable.add(slot * 8L);
-                if (!currentProgram.getMemory().contains(slotAddress) ||
-                    !currentProgram.getMemory().contains(slotAddress.add(7))) break;
-                long pointer = currentProgram.getMemory().getLong(slotAddress);
-                if (pointer == 0L) {
-                    writer.write(programName + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0\t<null>\t\n");
-                    continue;
+            writer.write("program\tvtable_role\tvtable_address\tslot_index\tslot_address\tpointer_value\tfunction_name\tfunction_entry\n");
+            functionWriter.write("/* V2 service Access Info task vtables; Ghidra pseudocode, not original source. */\n");
+            for (int table = 0; table < vtableAddresses.length; table++) {
+                String vtableAddress = vtableAddresses[table];
+                String vtableRole = vtableRoles[table];
+                Address vtable = toAddr(vtableAddress);
+                for (int slot = 0; slot < 40 && !monitor.isCancelled(); slot++) {
+                    Address slotAddress = vtable.add(slot * 8L);
+                    if (!currentProgram.getMemory().contains(slotAddress) ||
+                        !currentProgram.getMemory().contains(slotAddress.add(7))) break;
+                    long pointer = currentProgram.getMemory().getLong(slotAddress);
+                    if (pointer == 0L) {
+                        writer.write(programName + "\t" + vtableRole + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0\t<null>\t\n");
+                        continue;
+                    }
+                    String pointerHex = Long.toUnsignedString(pointer, 16);
+                    Address target;
+                    try {
+                        target = toAddr(pointerHex);
+                    } catch (Exception ex) {
+                        writer.write(programName + "\t" + vtableRole + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0x" + pointerHex + "\t<invalid-address>\t\n");
+                        continue;
+                    }
+                    if (!currentProgram.getMemory().contains(target)) {
+                        writer.write(programName + "\t" + vtableRole + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0x" + pointerHex + "\t<outside-program-memory>\t\n");
+                        continue;
+                    }
+                    Function function = currentProgram.getFunctionManager().getFunctionAt(target);
+                    if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(target);
+                    String functionName = function == null ? "<no_function>" : function.getName();
+                    String functionEntry = function == null ? "" : function.getEntryPoint().toString();
+                    writer.write(programName + "\t" + vtableRole + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0x" + pointerHex + "\t" +
+                        functionName.replace("\t", " ").replace("\n", " ") + "\t" + functionEntry + "\n");
+                    if (function != null) decompile(function, "ACCESS_INFO_TASK_VTABLE_" + vtableRole + "_SLOT_" + slot);
                 }
-                String pointerHex = Long.toUnsignedString(pointer, 16);
-                Address target;
-                try {
-                    target = toAddr(pointerHex);
-                } catch (Exception ex) {
-                    writer.write(programName + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0x" + pointerHex + "\t<invalid-address>\t\n");
-                    continue;
-                }
-                if (!currentProgram.getMemory().contains(target)) {
-                    writer.write(programName + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0x" + pointerHex + "\t<outside-program-memory>\t\n");
-                    continue;
-                }
-                Function function = currentProgram.getFunctionManager().getFunctionAt(target);
-                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(target);
-                String functionName = function == null ? "<no_function>" : function.getName();
-                String functionEntry = function == null ? "" : function.getEntryPoint().toString();
-                writer.write(programName + "\t" + vtableAddress + "\t" + slot + "\t" + slotAddress + "\t0x" + pointerHex + "\t" +
-                    functionName.replace("\t", " ").replace("\n", " ") + "\t" + functionEntry + "\n");
-                if (function != null) decompile(function, "ACCESS_INFO_TASK_VTABLE_SLOT_" + slot);
+                println("ACCESS_INFO_TASK_VTABLE " + vtableRole + " " + vtableAddress + " slots_scanned=40");
             }
-            println("ACCESS_INFO_TASK_VTABLE " + vtableAddress + " slots_scanned=40");
         }
     }
 }
