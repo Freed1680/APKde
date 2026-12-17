@@ -4,7 +4,7 @@
 > **ห้ามสับสนกับ:** HANDOFF.txt หลักซึ่งครอบคลุมงาน APK/source reconstruction โดยรวม และ docs/NATIVE-ROS-INVESTIGATION.md ซึ่งเป็นบันทึกผล reverse engineering เชิงเทคนิค  
 > **ให้ AI/agent ทุกตัวอ่านไฟล์นี้ก่อนเริ่มงานหรือแก้ไขไฟล์ใน scope นี้** และอัปเดตไฟล์นี้ทุกครั้งที่มีความคืบหน้าที่ตรวจสอบได้
 
-**อัปเดตล่าสุด:** 2026-12-16  
+**อัปเดตล่าสุด:** 2026-12-17  
 **Repo หลัก:** Freed1680/APKde, branch main, account Freed1680  
 **เป้าหมายผู้ใช้:** ให้เกมเชื่อมต่อ Online ผ่านเซิร์ฟเวอร์ที่ผู้ใช้ดูแลเอง ไม่ใช่ Rockstar Online
 
@@ -30,7 +30,7 @@
 - Repo Worker Xddx1680/gwsc ปัจจุบันแสดง route สำหรับ /gwsc/api/ และ forward ไป Supabase RPC gwsc_api; ยังไม่มีหลักฐานว่า Worker ให้บริการ ROS transaction endpoints.
 - ต้องแยกความเข้าใจระหว่าง **RAGE Cloud URL host ที่อ่านจาก -rosHost** กับ **transaction hostname ที่อ่านจาก service-scoped ROS Access Info store** จนกว่าจะพิสูจน์ data-flow เชื่อมกันโดยตรง.
 
-## 3. สถานะล่าสุด (2026-12-16)
+## 3. สถานะหลักที่ยืนยันไว้ (2026-12-16)
 
 ### Launcher / Ticket
 
@@ -123,6 +123,13 @@
 - **CONFIRMED (ขอบเขตการค้น):** ค้น `GWSC_API_HOST` และ `ROS_SERVICE_HOST` ในไฟล์ข้อความที่เครื่องมืออ่านได้บน `main` พบเฉพาะเอกสาร handoff และ native investigation; ไม่พบชื่อทั้งสองในไฟล์ implementation ที่ค้นได้. เครื่องมือข้ามไฟล์ binary/เกิน 400 KB จำนวน 26 ไฟล์ จึงสรุปไม่ได้ว่า APK ไม่มี config ที่เทียบเท่ากัน.
 - **UNKNOWN:** ยังไม่มี contract ของ ROS service ที่ยืนยันจากเอกสารหรือระบบทดสอบที่ได้รับอนุญาต จึงไม่เพิ่ม endpoint หรือเปลี่ยน config จากชื่อที่เสนอไว้.
 
+### ตรวจรูปแบบ host จาก launcherV2 (2026-12-17)
+
+- **CONFIRMED (static):** ModifiedProject artifact `16968014740` จาก run `49731474249` ใช้ launcherV2 SHA-256 `496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744`. ใน `java-source/com/thegwchr/fuzzy/LauncherActivity.java` บรรทัด 2732–2760 dialog trim ค่าและปฏิเสธ whitespace, `"` และ `/` แต่ไม่ได้ปฏิเสธ `?` หรือ `#`; `serverHost()` บรรทัด 2778–2780 คืนค่าที่เลือกหรือ default.
+- **CONFIRMED (static):** `GwscClient.java` บรรทัด 172 และ 236–252 ต่อ `https://` + host + path โดย `configure` เก็บ host ตรง ๆ. Smali `LauncherActivity$98.smali` บรรทัด 176–182 ต่อ `-rosHost=` กับ host ที่ส่งเข้า callback; `LauncherActivity.smali` บรรทัด 10269–10271 และ 10330 แสดงการส่งค่าจาก `serverHost()`.
+- **CONFIRMED (local check):** ทดสอบ regex เดียวกันและ `java.net.URL` บน JDK 21 ด้วยข้อมูลสมมติ โดยไม่เชื่อมเครือข่าย: `example.com` ได้ path `/gwsc/api`; ค่า `example.com?extra` หรือ `example.com#extra` ผ่าน dialog แต่ส่วน `/gwsc/api` กลายเป็น query/fragment ไม่ใช่ path. URL ที่มี `https://` หรือ `/` ถูก dialog ปฏิเสธ. นี่ไม่ใช่การทดสอบบน Android หรือหลักฐานว่าเป็นสาเหตุปัญหา Online.
+- **UNKNOWN:** ยังไม่ทราบ host ที่ผู้ใช้กรอกจริงหรือพฤติกรรม transaction runtime. จึงไม่แก้ APK หรือเปลี่ยน config จากผลนี้. การอ่าน repo Worker `Xddx1680/gwsc` ผ่าน account `Freed1680` ครั้งนี้ได้ Not Found; ไม่ได้แก้ Worker และยังไม่ยืนยันสถานะล่าสุดของ repo นั้น.
+
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
 1. ยังไม่ได้พิสูจน์ว่า ROS transaction requests วิ่งไป host ที่ตั้งผ่าน -rosHost.
@@ -134,14 +141,10 @@
 
 ## 5. งานถัดไปตามลำดับ
 
-1. ตรวจผล workflow run #14 (id 49838949576) ซึ่งเพิ่ม pseudocode export สำหรับ GetAccessInfoForService / GetUrlHostName และ transaction methods.
-2. หา constructor/writer ของ rlRosServiceAccessTokenStore และทุก call site ของ GetAccessInfoForService; ค้นหา path ที่เติม hostname/token/validity.
-3. ใช้ pseudocode ที่ export มาเทียบ e161/e173 เพื่อระบุ service index, field offsets และ cross-version mapping. อย่าเรียก DAT_0479c3b8 / DAT_047d17b8 ว่า AccessInfo store โดยไม่มีหลักฐาน.
-4. ตรวจ helper-result context field this+0x738 เพิ่มเติมเฉพาะเพื่อยืนยันขอบเขตการใช้งาน; อย่าสับสนกับ transaction hostname.
-4. ไล่จาก GTAV_LAUNCH_TOKEN environment access (getenv/environment wrapper) ไปยัง parser/consumer และดูว่ามีการสร้าง Access Info หรือไม่.
-5. แยก RAGE Cloud URL path กับ transaction URL path; พิสูจน์ host selection ของแต่ละเส้นทางจาก data-flow.
-6. เมื่อกู้ contract ได้แล้ว ค่อยออกแบบแยก config GWSC_API_HOST และ ROS_SERVICE_HOST และ implement Worker/API ที่จำเป็น. อย่าเปลี่ยน config architecture หรือ deploy guessed endpoint ก่อนข้อ 1–5.
-7. ทดสอบทีละระดับ: ticket issuance → native token consumption → ROS service access info → transaction request/response → session lifecycle. บันทึก log ที่ไม่เปิดเผย token/secret.
+1. ผล run #14 และ #15/#16 ตรวจแล้ว ไม่ต้องรันซ้ำเพียงเพื่อยืนยันสถานะ. หลักฐาน native ที่มีอยู่ยังไม่ยืนยัน full transaction contract หรือว่า `-rosHost` ควบคุม transaction hostname.
+2. ขอหรือใช้ contract ของบริการ ROS custom ที่ได้รับอนุญาต: base URL, route, method, รูปแบบ request/response, error และข้อกำหนด authentication โดยไม่ส่ง token/secret จริง. หากมี runtime log ให้ใช้เฉพาะข้อมูลที่ลบความลับแล้ว.
+3. เมื่อมี contract ที่ตรวจสอบได้ ค่อยเทียบกับขอบเขต GWSC/ROS ที่ยืนยันแล้ว และพิจารณาว่าจำเป็นต้องแยก config `GWSC_API_HOST` / `ROS_SERVICE_HOST` หรือไม่. อย่า deploy route ที่เดาจากชื่อ symbol.
+4. ทดสอบกับบริการ custom ที่ได้รับอนุญาตทีละระดับ โดยบันทึกเฉพาะสถานะ/เส้นทางที่ไม่เปิดเผยความลับ; อย่าแก้หรือข้าม ban/privilege enforcement และอย่าอ้างว่า Online สำเร็จจนกว่าจะมีผลทดสอบจริง.
 
 ## 6. แหล่งหลักฐานและลิงก์
 
