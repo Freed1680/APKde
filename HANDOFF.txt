@@ -506,4 +506,4 @@
 
 
 ## SUPPLEMENTARY ROS INVESTIGATION POINTER (2026-12-17)
-- The user's active V2.6 port target is V-Clean `main` as recorded at the top of this HANDOFF; do not let ROS analysis replace that task. Separate native ROS investigation made progress: Run #20 (`50008735335`), artifact `17095061704`, identifies the dedicated launch-credential task vtables (e161 `PTR_FUN_0329cdf8`, e173 `PTR_FUN_032bef50`) installed by the `GTAV_LAUNCH_EMAIL` / `GTAV_LAUNCH_TOKEN` consumers. APKde exporter commit `ba33f7a` adds this third task table; Run #21 (`50011216058`) is queued to export its callbacks. Details are in `docs/NATIVE-ROS-INVESTIGATION.md` §12 and `docs/HANDOFF-CUSTOM-SERVER-ROS.md`. No Worker/API or V-Clean APK source changes were made.
+- The user's active V2.6 port target is V-Clean `main` as recorded at the top of this HANDOFF; do not let ROS analysis replace that task. Supplementary ROS progress is consolidated in the continuation section above and `docs/NATIVE-ROS-INVESTIGATION.md` §12. Run #21 (`50011216058`) is in progress. No Worker/API or V-Clean APK source changes were made.
