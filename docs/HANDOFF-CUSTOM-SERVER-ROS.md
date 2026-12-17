@@ -101,6 +101,12 @@
 - **CONFIRMED:** pseudocode FUN_027cc2e0 มีการเปลี่ยน state DAT_047ccfa4 และ reset DAT_047cc6f8; การเขียน state ไม่ใช่หลักฐานว่าเป็นผู้รับ hostname จาก network.
 - **UNKNOWN:** ต้นทาง hostname/token และ indirect writes ยังไม่ยืนยัน ต้องตรวจ caller และ data flow ของ owner ต่อ ไม่สรุปว่าไม่พบ writer ทั้งหมด.
 
+### ตรวจต่อ e173 state completion (2026-12-17)
+
+- **CONFIRMED:** อ่าน `ros-access-info-functions.c` จาก artifact `17034161234` ครบ 165562 ตัวอักษรแบบแบ่งช่วง พบใน `FUN_02d6578c` เส้นทางที่ตั้ง `DAT_047ccfa4 = 3` และ reset `DAT_047ccfa8 = 0`; ก่อนหน้านั้นมีการอ่าน state และจัดการเวลา `DAT_047ccfa0`. ยังไม่ยืนยันคำสั่งคัดลอก hostname/token เพราะ pseudocode มี pointer/virtual calls.
+- **CONFIRMED:** `ApplyServiceTokenHeader` ใช้ Authorization แบบ `RSACCESS token=` จาก record offset `+0x88` เมื่อ valid; อีก branch อ่าน `GameTransactionSessionMgr::Get()` offset `+0xc0` แล้วประกอบ `GSTOKEN token=`. ไม่ได้พิสูจน์ว่า token ทั้งสองมาจาก launcher.
+- **NEXT:** ตรวจ data flow ใน `FUN_02d6578c` ก่อน state 3 โดยไล่ pointer destination และ virtual calls; เทียบ e161 `FUN_02d44970` จาก artifact เดียวกัน. ยังไม่แก้เกมหรือทดสอบ Online.
+
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
 1. ยังไม่ได้พิสูจน์ว่า ROS transaction requests วิ่งไป host ที่ตั้งผ่าน -rosHost.
