@@ -128,7 +128,14 @@
 - **CONFIRMED (static):** ModifiedProject artifact `16968014740` จาก run `49731474249` ใช้ launcherV2 SHA-256 `496cf8444b026ad5d7ff065e629161bedd48fe952ff19991550c969b23e31744`. ใน `java-source/com/thegwchr/fuzzy/LauncherActivity.java` บรรทัด 2732–2760 dialog trim ค่าและปฏิเสธ whitespace, `"` และ `/` แต่ไม่ได้ปฏิเสธ `?` หรือ `#`; `serverHost()` บรรทัด 2778–2780 คืนค่าที่เลือกหรือ default.
 - **CONFIRMED (static):** `GwscClient.java` บรรทัด 172 และ 236–252 ต่อ `https://` + host + path โดย `configure` เก็บ host ตรง ๆ. Smali `LauncherActivity$98.smali` บรรทัด 176–182 ต่อ `-rosHost=` กับ host ที่ส่งเข้า callback; `LauncherActivity.smali` บรรทัด 10269–10271 และ 10330 แสดงการส่งค่าจาก `serverHost()`.
 - **CONFIRMED (local check):** ทดสอบ regex เดียวกันและ `java.net.URL` บน JDK 21 ด้วยข้อมูลสมมติ โดยไม่เชื่อมเครือข่าย: `example.com` ได้ path `/gwsc/api`; ค่า `example.com?extra` หรือ `example.com#extra` ผ่าน dialog แต่ส่วน `/gwsc/api` กลายเป็น query/fragment ไม่ใช่ path. URL ที่มี `https://` หรือ `/` ถูก dialog ปฏิเสธ. นี่ไม่ใช่การทดสอบบน Android หรือหลักฐานว่าเป็นสาเหตุปัญหา Online.
-- **UNKNOWN:** ยังไม่ทราบ host ที่ผู้ใช้กรอกจริงหรือพฤติกรรม transaction runtime. จึงไม่แก้ APK หรือเปลี่ยน config จากผลนี้. การอ่าน repo Worker `Xddx1680/gwsc` ผ่าน account `Freed1680` ครั้งนี้ได้ Not Found; ไม่ได้แก้ Worker และยังไม่ยืนยันสถานะล่าสุดของ repo นั้น.
+- **UNKNOWN:** ยังไม่ทราบ host ที่ผู้ใช้กรอกจริงหรือพฤติกรรม transaction runtime. จึงไม่แก้ APK หรือเปลี่ยน config จากผลนี้. การอ่าน repo Worker ผ่าน account `Freed1680` ได้ Not Found; ผลตรวจด้วย account ที่ตรงกันอยู่ด้านล่าง.
+
+### ตรวจ Worker และ RPC ที่เชื่อมอยู่ (2026-12-17)
+
+- **CONFIRMED (repo):** อ่าน `Xddx1680/gwsc` บน `main` head `38a44db` ด้วย account `Xddx1680` ได้สำเร็จ. `src/index.js` รับเฉพาะ path ที่ขึ้นต้น `/gwsc/api/`; ส่ง method, path หลัง prefix, JSON body และ bearer token ไปยัง Supabase RPC `gwsc_api`. ไม่พบ route ROS แยกใน Worker เวอร์ชันที่อ่าน.
+- **CONFIRMED (database metadata, read-only):** โครงการ Supabase ที่ตรงกับ config ของ Worker มี `public.gwsc_api(p_method text, p_path text, p_body jsonb, p_token text) -> jsonb`. พบ route literal `GET /friends`, `GET /info`, `GET /me`, `PATCH /me`, `POST /game-launch`, `POST /login`, `POST /logout`, `POST /logout-all`, `POST /register`. ไม่พบชื่อ `GameTransactions`, `GamePlayServices`, `SessionRestart`, `GetCatalog`, `GetBalance` ใน body ที่ตรวจ; มีการสร้าง JSON array และมีค่า 404 ในส่วนท้าย.
+- **LIMIT:** เป็นการอ่าน source/metadata ไม่ใช่การทดสอบ HTTP หรือยืนยันว่า Worker ที่ deploy ตรงกับ commit นี้. การค้น literal ไม่พิสูจน์ว่าไม่มี routing แบบ dynamic หรือบริการ ROS อื่น. ไม่เรียก RPC ที่อาจสร้าง session และไม่อ่านข้อมูลผู้ใช้/secret.
+- **UNKNOWN:** ยังไม่มี ROS contract ที่ยืนยันได้หรือหลักฐานว่า transaction runtime ใช้ Worker นี้. ไม่ได้แก้ Worker, DB หรือ APK; source of truth ของงานนี้ยังเป็น `Freed1680/APKde` และ Worker เป็น repo ที่เกี่ยวข้องเท่านั้น.
 
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
@@ -141,7 +148,7 @@
 
 ## 5. งานถัดไปตามลำดับ
 
-1. ผล run #14 และ #15/#16 ตรวจแล้ว ไม่ต้องรันซ้ำเพียงเพื่อยืนยันสถานะ. หลักฐาน native ที่มีอยู่ยังไม่ยืนยัน full transaction contract หรือว่า `-rosHost` ควบคุม transaction hostname.
+1. ผล run #14 และ #15/#16 ตรวจแล้ว ไม่ต้องรันซ้ำเพียงเพื่อยืนยันสถานะ. ตรวจ Worker และ RPC แบบอ่านอย่างเดียวแล้ว: ยืนยันเฉพาะ GWSC routes ที่พบ ไม่ใช่ ROS transaction contract.
 2. ขอหรือใช้ contract ของบริการ ROS custom ที่ได้รับอนุญาต: base URL, route, method, รูปแบบ request/response, error และข้อกำหนด authentication โดยไม่ส่ง token/secret จริง. หากมี runtime log ให้ใช้เฉพาะข้อมูลที่ลบความลับแล้ว.
 3. เมื่อมี contract ที่ตรวจสอบได้ ค่อยเทียบกับขอบเขต GWSC/ROS ที่ยืนยันแล้ว และพิจารณาว่าจำเป็นต้องแยก config `GWSC_API_HOST` / `ROS_SERVICE_HOST` หรือไม่. อย่า deploy route ที่เดาจากชื่อ symbol.
 4. ทดสอบกับบริการ custom ที่ได้รับอนุญาตทีละระดับ โดยบันทึกเฉพาะสถานะ/เส้นทางที่ไม่เปิดเผยความลับ; อย่าแก้หรือข้าม ban/privilege enforcement และอย่าอ้างว่า Online สำเร็จจนกว่าจะมีผลทดสอบจริง.
