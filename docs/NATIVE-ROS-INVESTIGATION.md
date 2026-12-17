@@ -476,4 +476,36 @@ The request uses the existing `rlHttpTask` configuration and dispatcher. Native 
 
 The launch-task response handler (e161 `FUN_02d84f64`, e173 `FUN_02da5d80`) receives response text through task response buffer `+0x956`, copies it to engine-specific scratch storage (`DAT_047b1308` / `DAT_047e6708`), copies associated email into another scratch field, validates email shape, and calls helper `FUN_02d801a8` (e161) / `FUN_02da0fc4` (e173). This is the likely response-to-ticket processing boundary, but the helper body was not included in Run #22 and no positive write to the service-indexed ticket buffer has yet been demonstrated.
 
-The response handler structure is closely mirrored across e161/e173, but helper addresses and globals are version-specific. Run #23 (`50095633921`) was dispatched on APKde `main` after adding these two helper names to exporter hints; inspect its artifact for helper bodies and writes to the service ticket buffer. Do not alter Worker/Supabase or claim the custom GWSC ticket is interchangeable with the native ROS ticket until this response path and protocol are confirmed.
+The response handler structure is closely mirrored across e161/e173, but helper addresses and globals are version-specific. Run #23 (`50095633921`) completed; helper bodies and positive base-buffer writes are documented in §14. Do not alter Worker/Supabase or claim the custom GWSC ticket is interchangeable with the native ROS ticket until the remaining response schema and service-index mapping are confirmed.
+
+## 14. CreateTicketSc3 response helper writes the native ticket buffer (2026-12-17)
+
+Source: APKde Run #23 (`50095633921`), artifact `17137365256` (`GhidraOptionXrefs`), exporter commit `e496e43`; cached V2 Ghidra projects for e161/e173.
+
+### 14.1 Confirmed positive writes
+
+The response helpers called by the CreateTicketSc3 response handlers are now decompiled:
+- e161 `FUN_02d801a8(char *param_1)` at `0x02d801a8`;
+- e173 `FUN_02da0fc4(char *param_1)` at `0x02da0fc4`.
+
+In both helpers, after validating the supplied object and checking its state, the function copies the response-derived object into the native ticket-buffer base:
+- e161: `memcpy(&DAT_047950b8, param_1, 0x42a)`;
+- e173: `memcpy(&DAT_047ca4b8, param_1, 0x42a)`.
+
+Both then copy metadata from `param_1 + 0x430` into `DAT_047954e8` / `DAT_047ca8e8`, and from `param_1 + 0x438` into `DAT_047954f0` / `DAT_047ca8f0`. They also update timing/cache fields and notify registered observers when relevant values change.
+
+This proves that the CreateTicketSc3 response-processing path writes response-derived data into the native ticket-buffer base. It supersedes the previous statement that no positive write to the base buffer had been demonstrated.
+
+### 14.2 Scope and remaining data-flow questions
+
+The proven copy destination is the base buffer, not an expression explicitly indexed by `serviceIndex * 0xf00`. Other native serializers read per-service slots using `DAT_047950b8 + serviceIndex*0xf00` (e161) and `DAT_047ca4b8 + serviceIndex*0xf00` (e173). Do not claim that this helper writes every service slot or that the copied record is selected for arbitrary service indices.
+
+The helper's `param_1` object contains the response-derived record, but this export does not identify every JSON/RSON response field that populated its offsets, nor prove the mapping from launcher email context to service index. Continue by tracing the response parser/object construction feeding this helper and the manager's service-index selection.
+
+### 14.3 Updated status
+- **CONFIRMED:** CreateTicketSc3 request carries `launchToken` separately from the existing `ticket` field (§13).
+- **CONFIRMED:** response handler calls the helper above, and the helper copies 0x42a bytes into the native ticket-buffer base in both e161/e173.
+- **NOT YET PROVEN:** complete response field schema, whether the base-buffer copy is propagated to nonzero service-index slots, full URL/path and HTTP verb mapping, and whether the current custom Worker implements this exchange.
+- **PROVENANCE:** Run #23 `50095633921`, artifact `17137365256`, `ros-host-result-functions.c` for e161/e173, helper bodies at lines 396–732. The same artifact shows per-service serializers reading service-indexed buffers.
+
+No Worker, Supabase, V-Clean client, or APK changes were made. Static Ghidra evidence only; no live ROS exchange or Online runtime test is claimed.
