@@ -58,10 +58,7 @@ jobs:
       - name: Port V2.6 add-on skins manager into legacy SkinPage
         run: |
           set -euo pipefail
-          python3 scripts/migrate_addon_skins.py \\
-            --legacy legacy/work/launcher \\
-            --v2 v2/work/launcherV2 \\
-            --report out/ADDON-SKINS-MIGRATION.md
+          python3 scripts/migrate_addon_skins.py --legacy legacy/work/launcher --v2 v2/work/launcherV2 --report out/ADDON-SKINS-MIGRATION.md
           cat out/ADDON-SKINS-MIGRATION.md >> "$GITHUB_STEP_SUMMARY"
       - name: Install Apktool and signer
         run: |
@@ -98,7 +95,6 @@ jobs:
             echo "- APK structure verification: passed"
             echo "- Add-on skins code: statically integrated; device behavior not tested"
             echo "- Device install/runtime: not tested"
-            out/ADDON-SKINS-MIGRATION.md
             echo "- Signing key: workflow debug key; not the official private key"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -108,6 +104,7 @@ jobs:
             out/RAR-Migrated.apk
             out/RAR-Migrated.sha256
             out/MIGRATION-REPORT.md
+            out/ADDON-SKINS-MIGRATION.md
             out/verify.json
           if-no-files-found: error
           retention-days: 14
