@@ -445,3 +445,35 @@ The earlier vtable pointers (`PTR_FUN_0329c2f0` / `PTR_FUN_032be448`) are assign
 This closes the previous “unknown task vtable” gap and provides exact, independently recovered per-engine anchors. It does **not** yet prove that the task writes the per-service ticket buffers (`DAT_047950b8` in e161 / `DAT_047ca4b8` in e173), nor that its response populates the service Access Info records. The callback slots must be decompiled and traced for those data-flow edges. No GWSC Worker or Supabase changes are justified yet.
 
 The exporter was extended in APKde commit `ba33f7a` to include this third role (`launch_credential_task`) with the per-engine addresses above. Run #21 (`50011216058`) completed successfully and produced artifact `17095812961`, containing all three vtables for e161 and e173. Its slot-24 helper is e161 `FUN_02d848a8` / e173 `FUN_02da56c4`; each constructs an `rlHttpTask` (size `0xe90`), copies a request-template buffer returned by virtual slot 12 into the task body area (`+0xe00`), records callback context at `+0xe80` / `+0xe88`, sets service index/version fields, derives host/URL through virtual accessors, configures the HTTP task, and enqueues it via the engine-specific dispatcher. This is a concrete HTTP-task construction path associated with the vtable, but it does NOT yet prove that the launch credential fields at `+0x6f0` / `+0x755` populate that request body or the per-service ticket buffers. Several executable vtable entries still had no Ghidra Function at export time. APKde commit `972e08c` updates the exporter to create/decompile only missing launch-credential entries whose memory block is executable (data/RTTI pointers are left untouched). Run #22 (`50091835209`) is in progress against the cached V2 projects; inspect its artifact for these missing accessor/handler bodies before drawing token-flow conclusions.
+
+## 13. Native launcher credential → CreateTicketSc3 request (2026-12-17)
+
+Source: APKde Run #22 (`50091835209`), artifact `17134696441` (`GhidraOptionXrefs`), cached Ghidra V2 projects for both e161 and e173. Exporter fix is commit `972e08c`; regression tests #311 (`50091790591`) passed.
+
+### 13.1 Confirmed credential copy into the CreateTicketSc3 request task
+
+Both engines' launch-credential task callback creates a 0x310-byte request task (`plVar14`) and copies the credential fields into the exact fields later serialized:
+- email: launcher task offset `+0xde` is copied to request-task offset `+0xa8` (up to 100 bytes plus NUL);
+- launch token: launcher task offset `+0x755` is copied to request-task offset `+0x10d` (up to 0x200 bytes plus NUL).
+
+The request serializer then reads request-task `+0x10d` and emits it as RSON field `launchToken`; it reads request-task `+0xa8` and emits `email`. This closes the positive data-flow edge from `GTAV_LAUNCH_TOKEN` to the native request serializer.
+
+### 13.2 Exact operation and request fields
+
+The dedicated launch-credential task vtable slot 25 returns literal operation component `auth.asmx/CreateTicketSc3` in both engines: e161 `FUN_02dcce14`; e173 `FUN_02deeba8`.
+
+The serializer is e161 `FUN_02d85a1c` / e173 `FUN_02da6838`. It serializes at least:
+- `ticket`: current service-indexed ticket buffer (`DAT_047950b8 + serviceIndex*0xf00` in e161; `DAT_047ca4b8 + serviceIndex*0xf00` in e173), gated by the corresponding service-state array;
+- `platformName`: literal `pcros`;
+- `nickname`: empty string in the observed pseudocode;
+- `launchToken`: copied native launcher token at request-task `+0x10d`;
+- `fuzzyBuild`: build identity string when the loaded-module check allows it, otherwise empty;
+- `email`: copied launcher email at request-task `+0xa8`.
+
+The request uses the existing `rlHttpTask` configuration and dispatcher. Native launch token and existing per-service ticket are separate request fields; they are not interchangeable. The operation component is confirmed, but complete base URL, HTTP verb mapping, and exact on-wire encoding/headers remain open.
+
+### 13.3 Response handling lead and remaining gap
+
+The launch-task response handler (e161 `FUN_02d84f64`, e173 `FUN_02da5d80`) receives response text through task response buffer `+0x956`, copies it to engine-specific scratch storage (`DAT_047b1308` / `DAT_047e6708`), copies associated email into another scratch field, validates email shape, and calls helper `FUN_02d801a8` (e161) / `FUN_02da0fc4` (e173). This is the likely response-to-ticket processing boundary, but the helper body was not included in Run #22 and no positive write to the service-indexed ticket buffer has yet been demonstrated.
+
+The response handler structure is closely mirrored across e161/e173, but helper addresses and globals are version-specific. Run #23 (`50095633921`) was dispatched on APKde `main` after adding these two helper names to exporter hints; inspect its artifact for helper bodies and writes to the service ticket buffer. Do not alter Worker/Supabase or claim the custom GWSC ticket is interchangeable with the native ROS ticket until this response path and protocol are confirmed.
