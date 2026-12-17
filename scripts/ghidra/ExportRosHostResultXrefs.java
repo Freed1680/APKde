@@ -236,15 +236,17 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     // The launch-credential vtable contains several executable slots that Ghidra
                     // did not define as functions. Recover only those executable entries; never
                     // turn data/RTTI pointers into functions.
-                    if (function == null && "launch_credential_task".equals(vtableRole)) {
+                    if (function == null && ("launch_credential_task".equals(vtableRole) ||
+                        "create_ticket_http_task".equals(vtableRole) ||
+                        "create_ticket_http_task_http_base".equals(vtableRole))) {
                         ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(target);
                         if (block != null && block.isExecute()) {
                             try {
                                 function = createFunction(target, null);
-                                println("LAUNCH_CREDENTIAL_FORCE_FUNCTION " + target + " " +
+                                println("TASK_VTABLE_FORCE_FUNCTION " + target + " " +
                                     (function == null ? "not_created" : function.getName()));
                             } catch (Exception ex) {
-                                println("LAUNCH_CREDENTIAL_FORCE_FUNCTION_FAILED " + target + " " + ex.getMessage());
+                                println("TASK_VTABLE_FORCE_FUNCTION_FAILED " + target + " " + ex.getMessage());
                             }
                         }
                     }
