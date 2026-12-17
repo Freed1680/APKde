@@ -48,11 +48,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
-            accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797ba4"};
+            accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797384", "04797ba4"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
-            accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047ccfa4"};
+            accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047cc784", "047ccfa4"};
         } else {
             throw new Exception("No independently verified ROS helper addresses for " + programName);
         }

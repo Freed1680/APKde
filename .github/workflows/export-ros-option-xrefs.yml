@@ -30,12 +30,12 @@ jobs:
           restore-keys: |
             ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-
 
-      - name: Verify restored Ghidra projects
+      - name: Verify restored launcherV2 Ghidra projects
         run: |
           set -euo pipefail
           find ghidra-projects -maxdepth 1 -type f -name '*.gpr' -print
-          test -f ghidra-projects/native_launcher_assets_engine_e161_bin.gpr
-          test -f ghidra-projects/native_launcher_assets_engine_e173_bin.gpr
+          test -f ghidra-projects/native_launcherV2_assets_engine_e161_bin.gpr
+          test -f ghidra-projects/native_launcherV2_assets_engine_e173_bin.gpr
 
       - name: Install Ghidra if cache did not include it
         run: |
@@ -58,8 +58,8 @@ jobs:
         run: |
           set -euo pipefail
           payload=e161
-          project="native_launcher_assets_engine_${payload}_bin"
-          out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+          project="native_launcherV2_assets_engine_${payload}_bin"
+          out="$GITHUB_WORKSPACE/analysis/ghidra/launcherV2/assets/engine/${payload}.bin"
           mkdir -p "$out"
           timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
             -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
@@ -72,8 +72,8 @@ jobs:
         run: |
           set -euo pipefail
           payload=e161
-          project="native_launcher_assets_engine_${payload}_bin"
-          out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+          project="native_launcherV2_assets_engine_${payload}_bin"
+          out="$GITHUB_WORKSPACE/analysis/ghidra/launcherV2/assets/engine/${payload}.bin"
           timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
             -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
             -postScript ExportRosHostInitHelpers.java "$out/ros-host-init-helpers.c" > "analysis/ghidra/${payload}-host-init.log" 2>&1
@@ -83,8 +83,8 @@ jobs:
         run: |
           set -euo pipefail
           payload=e173
-          project="native_launcher_assets_engine_${payload}_bin"
-          out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+          project="native_launcherV2_assets_engine_${payload}_bin"
+          out="$GITHUB_WORKSPACE/analysis/ghidra/launcherV2/assets/engine/${payload}.bin"
           mkdir -p "$out"
           timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
             -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
@@ -97,8 +97,8 @@ jobs:
         run: |
           set -euo pipefail
           for payload in e161 e173; do
-            project="native_launcher_assets_engine_${payload}_bin"
-            out="$GITHUB_WORKSPACE/analysis/ghidra/launcher/assets/engine/${payload}.bin"
+            project="native_launcherV2_assets_engine_${payload}_bin"
+            out="$GITHUB_WORKSPACE/analysis/ghidra/launcherV2/assets/engine/${payload}.bin"
             mkdir -p "$out"
             timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
               -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
@@ -113,23 +113,23 @@ jobs:
         with:
           name: GhidraOptionXrefs
           path: |
-            analysis/ghidra/launcher/assets/engine/e161.bin/option-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e161.bin/option-xref-functions.c
-            analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-init-helpers.c
-            analysis/ghidra/e161-host-init.log
-            analysis/ghidra/e161-xref.log
-            analysis/ghidra/launcher/assets/engine/e173.bin/option-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e173.bin/option-xref-functions.c
-            analysis/ghidra/e173-xref.log
-            analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-result-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e161.bin/ros-host-result-functions.c
-            analysis/ghidra/launcher/assets/engine/e161.bin/ros-access-info-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e161.bin/ros-access-info-functions.c
-            analysis/ghidra/e161-host-result.log
-            analysis/ghidra/launcher/assets/engine/e173.bin/ros-host-result-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e173.bin/ros-host-result-functions.c
-            analysis/ghidra/launcher/assets/engine/e173.bin/ros-access-info-xrefs.tsv
-            analysis/ghidra/launcher/assets/engine/e173.bin/ros-access-info-functions.c
-            analysis/ghidra/e173-host-result.log
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/option-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/option-xref-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-host-init-helpers.c
+            analysis/ghidra/e161-v2-host-init.log
+            analysis/ghidra/e161-v2-xref.log
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/option-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/option-xref-functions.c
+            analysis/ghidra/e173-v2-xref.log
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-host-result-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-host-result-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-functions.c
+            analysis/ghidra/e161-v2-host-result.log
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-host-result-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-host-result-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-functions.c
+            analysis/ghidra/e173-v2-host-result.log
           if-no-files-found: error
           retention-days: 14
