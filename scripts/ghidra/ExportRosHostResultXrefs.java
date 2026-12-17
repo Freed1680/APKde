@@ -159,17 +159,23 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 println("ACCESS_INFO_GLOBAL " + value + " references=" + count);
             }
         }
-        // Resolve three distinct V2 task classes:
-        // manager response, per-service refresh, and launcher credential consumer.
+        // Resolve manager, refresh, credential, and nested CreateTicketSc3 HTTP task vtables.
+        // The final two vtables are observed in the credential callback constructors:
+        // primary task object at offset 0 and HTTP-task subobject at +0x7c0.
         // Addresses are independently recovered per payload; never infer one engine from another.
         String[] vtableRoles = new String[] {
-            "manager_access_info_task", "per_service_refresh_task", "launch_credential_task"
+            "manager_access_info_task", "per_service_refresh_task", "launch_credential_task",
+            "create_ticket_http_task", "create_ticket_http_task_http_base"
         };
         String[] vtableAddresses;
         if (programName.contains("e161")) {
-            vtableAddresses = new String[] {"0329cfc8", "0329fe30", "0329cdf8"};
+            vtableAddresses = new String[] {
+                "0329cfc8", "0329fe30", "0329cdf8", "0329d2d8", "0329d0b0"
+            };
         } else {
-            vtableAddresses = new String[] {"032bf120", "032c1f88", "032bef50"};
+            vtableAddresses = new String[] {
+                "032bf120", "032c1f88", "032bef50", "032bf430", "032bf208"
+            };
         }
         File vtableXrefOutput = new File(parent, "ros-access-info-vtable-xrefs.tsv");
         File vtableFunctionOutput = new File(parent, "ros-access-info-vtable-functions.c");
