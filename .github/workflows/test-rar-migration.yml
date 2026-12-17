@@ -75,7 +75,18 @@ jobs:
             -M tests/rar/instrumentation-AndroidManifest.xml \
             -I "$ANDROID_JAR" \
             -F out/rar-instrumentation-unsigned.apk
-          (cd out/test-dex && "$BT/aapt" add "$GITHUB_WORKSPACE/out/rar-instrumentation-unsigned.apk" classes.dex)
+          python3 - <<'PY'
+          import zipfile
+          apk = "out/rar-instrumentation-unsigned.apk"
+          dex = "out/test-dex/classes.dex"
+          with zipfile.ZipFile(apk, "a", compression=zipfile.ZIP_DEFLATED) as z:
+              if "classes.dex" in z.namelist():
+                  raise SystemExit("classes.dex already exists in instrumentation APK")
+              z.write(dex, "classes.dex")
+          with zipfile.ZipFile(apk) as z:
+              assert "AndroidManifest.xml" in z.namelist()
+              assert "classes.dex" in z.namelist()
+          PY
 
           keytool -genkeypair -v -keystore out/rar-test.keystore \
             -storepass android -keypass android -alias androiddebugkey \
