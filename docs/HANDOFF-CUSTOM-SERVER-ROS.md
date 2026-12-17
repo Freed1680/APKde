@@ -89,6 +89,12 @@
 - **IN PROGRESS (export runs):** Manual XREF workflow runs #15 `49870101025` และ #16 `49870205389` เริ่มบน commit `461615b`. ระหว่าง review พบ escaping ของ TSV/pseudocode newline ใน exporter ยังเก็บ backslash literal จึงแก้แล้วใน commit `f90e9371c9e80e89f0de947a7cc92120d79d5a16`; ผล TSV จาก runs #15/#16 ไม่ควรนำไป parse เป็น tab-delimited จนกว่าจะตรวจจริง. Tests run #278 (`49870308911`) บน commit `f90e937` สำเร็จ.
 - **NEXT:** รอ runs #15/#16 จบและตรวจ log/artifact; จากนั้น dispatch XREF workflow ใหม่บน commit `f90e937` เพื่อให้ได้ TSV ที่ format ถูก. วิเคราะห์ writer call sites ใน `ros-access-info-functions.c`; ไล่ GTAV_LAUNCH_TOKEN ต่อเมื่อมี call chain เชื่อม. คงการแยก transaction hostname จาก RAGE Cloud `-rosHost` ไว้จนกว่าจะพิสูจน์ data-flow โดยตรง.
 
+### 2026-12-17 — การอ่าน artifact แบบแบ่งพาส
+
+- ตรวจรายการ artifact `17033737152`: e161/e173 function hits มีขนาด 1.1/1.3 MB. ผลค้นก่อนหน้านี้ข้ามไฟล์ใหญ่ จึงใช้ผล zero matches ยืนยันว่าไม่มีไม่ได้.
+- ยืนยันว่าอ่าน `e173-ros-function-hits.txt` แบบแบ่งช่วงได้ (บรรทัด 1–65 จาก 34,986 บรรทัด; อ่านต่อที่ 66). ยังไม่ได้อ่านครบหรือพบ writer ใหม่.
+- ให้แบ่งอ่านทีละช่วงพร้อมบันทึกตำแหน่งและผลแต่ละพาส ไม่ใช้ขนาดไฟล์เป็นเหตุให้หยุด และไม่สรุปว่าไม่มีจากไฟล์ที่ถูกข้าม.
+
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
 1. ยังไม่ได้พิสูจน์ว่า ROS transaction requests วิ่งไป host ที่ตั้งผ่าน -rosHost.
