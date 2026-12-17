@@ -389,3 +389,9 @@
 - Source-of-truth reminder: `launcherV2.apk` is authoritative; `launcher.apk` is legacy/reference only. Preserve the user's side-by-side install requirement and Custom Server integration requirement.
 - Live state checked during this update: ART diagnostic Run #11 `49983605287`, job `154070311532`, was still `in_progress` at step 7 (run migrated DEX on Android ART). Download, emulator setup, and test APK preparation had completed; no final log or assertion result was available. Do not dispatch another ART run while this one is active. This diagnostic does not advance Native Engine Reconstruction and must not displace that primary goal.
 - This protocol is an execution control, not a claim that the project is complete. This instruction supersedes the automatic 'fix then run six assertions' wording in the older Run #11 note above: do not continue the RAR detour by default. Inspect Run #11 once it settles only if its result is needed to close that detour; otherwise prioritize Native Engine Reconstruction without duplicating existing Ghidra work.
+
+
+## CONTINUATION UPDATE — Protocol enforcement verified (2026-12-17)
+- Re-checked live repository `Freed1680/APKde@main`: HEAD `85a6c75`. `WORKING_PROTOCOL.md` is present (69 lines); `AGENTS.md` contains the mandatory read-before-action rules at lines 3–9. The enforcement link is present in the repository, not merely described in chat.
+- Latest ART diagnostic Run #11 `49983605287` is now `completed/failure` (job `154070311532`); it did not produce a passing RAR behavior result. Per the prior stop instruction, do not restart or expand the RAR test detour.
+- Current scope remains Native Engine Reconstruction from authoritative `launcherV2.apk`; before any new analysis/build, inspect existing Ghidra runs and artifacts to avoid duplication. Next action: resume the primary Native Engine task only when explicitly directed by the user.
