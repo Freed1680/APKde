@@ -419,6 +419,14 @@ It still does not prove that the request ticket buffer is populated from Android
 
 The e161 artifact contains a separate parser at its own engine-specific addresses and must be traced independently before claiming parity. Keep all e161/e173 globals, task vtables, and function addresses separate.
 
-### 11.4 Next action
+### 11.4 Launcher credential environment consumer (e173)
 
-Run the updated V2 cached-project export workflow once from the current APKde main head, using the existing V2 source/cache run 49741649306, then inspect its corrected manager-level and per-service vtable pseudocode for both e161 and e173. Do not dispatch another full Ghidra analysis or APK build.
+The same e173 function FUN_02d6578c reads GTAV_LAUNCH_EMAIL and GTAV_LAUNCH_TOKEN once behind DAT_047e51d8. When both are present and non-empty, it allocates a 0xa58-byte native task object, installs vtable PTR_FUN_032bef50, copies the email into the object beginning at offset 0x6f0 (maximum 0x64 bytes plus terminator), and copies the launch token beginning at offset 0x755 (maximum 0x200 bytes plus terminator). It then queues the task through FUN_02d8fbc0 and unsets both environment variables. The e161 counterpart FUN_02d44970 shows the same environment-variable consumption pattern with its own globals and addresses.
+
+This proves that the launch ticket delivered by the Android launcher is consumed by a separate asynchronous native task. It does not yet prove that this task writes the service-indexed refresh-ticket buffer DAT_047ca4b8, nor that the ticket used by the per-service Access Info refresh request is identical to GTAV_LAUNCH_TOKEN. The task vtable PTR_FUN_032bef50 and its callbacks must be traced next; do not conflate the two token paths until then.
+
+### 11.5 Remaining unknowns and next action
+
+The e161 artifact contains a separate response parser at its own engine-specific addresses; its field schema must be traced independently before claiming parity with e173. The complete endpoint path, HTTP method enum mapping, exact wire serialization, positive writer of the service-indexed refresh-ticket buffer, and whether the custom GWSC Worker implements this exchange remain unknown.
+
+The corrected cached-project export is already running as APKde Run #20 (50008735335). Poll this run and inspect its artifact for corrected manager-level and per-service vtable evidence in both e161 and e173. Do not dispatch another full Ghidra analysis or APK build.
