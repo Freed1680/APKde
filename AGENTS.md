@@ -1,5 +1,7 @@
 # AGENTS.md — อ่านก่อนเริ่มงาน
 
+> **Mandatory:** Read [`WORKING_PROTOCOL.md`](WORKING_PROTOCOL.md) before acting, then read this file and the latest continuation update in `HANDOFF.txt`. The protocol governs all AI agents working in this repository.
+
 ตรวจเมื่อ 2026-12-14 ที่ head `9cfb35c` (สถานะ source reconstruction, artifact privacy และ Ghidra timeout budget)
 
 ## ประหยัดเวลาและโควตา
