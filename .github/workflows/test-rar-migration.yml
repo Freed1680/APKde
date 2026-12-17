@@ -118,8 +118,10 @@ jobs:
             set -euo pipefail
             adb install -r out/rar-target-test.apk
             adb install -r out/rar-instrumentation.apk
-            adb shell am instrument -w -r com.thegwchr.fuzzy.rartest/com.thegwchr.fuzzy.rartest.RarTestInstrumentation \
-              | tee out/RAR-ART-TEST-RESULTS.txt
+            adb logcat -c
+            adb shell am instrument -w -r com.thegwchr.fuzzy.rartest/com.thegwchr.fuzzy.rartest.RarTestInstrumentation > out/RAR-ART-TEST-RESULTS.txt 2>&1 || true
+            adb logcat -d > out/RAR-ART-LOGCAT.txt
+            cat out/RAR-ART-TEST-RESULTS.txt
             grep -q "INSTRUMENTATION_CODE: -1" out/RAR-ART-TEST-RESULTS.txt
             grep -q "passed=6" out/RAR-ART-TEST-RESULTS.txt
       - uses: actions/upload-artifact@v4
@@ -129,5 +131,6 @@ jobs:
           path: |
             out/TARGET-APK-PREP.md
             out/RAR-ART-TEST-RESULTS.txt
+            out/RAR-ART-LOGCAT.txt
           if-no-files-found: ignore
           retention-days: 14
