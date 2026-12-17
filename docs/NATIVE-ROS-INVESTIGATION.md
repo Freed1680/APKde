@@ -559,3 +559,8 @@ No Worker, Supabase, V-Clean client, or APK changes were made. No live ROS excha
 Run #25's primary/secondary task vtables exposed HTTP status and host-policy methods but not the body-to-object parser. The callback's state-machine body also shows that it reads raw response text at parent `+0x956`, then invokes the response-copy helper with the embedded object pointer (`param_1 + 0xb0`); this confirms the two data paths meet only at the callback/copy stage, while the producer of the parsed object remains unidentified.
 
 To trace the missing generic framework layer, exporter commit `c3347e2` adds direct decompilation of the independently recovered dispatcher entry points e161 `FUN_02d6eda4` and e173 `FUN_02d8fbc0`. Tests Run #315 (`50135777886`) was triggered by the commit and was in progress at dispatch time. Cached-project export Run #26 (`50135826257`) was dispatched on `main` with source cache run `49700042302`; inspect its dispatcher pseudocode after completion. No runtime or backend changes are authorized by this static-analysis step.
+
+
+### 14.9 Run #26 dispatcher result
+
+Run #26 (`50135826257`) completed/success; artifact `17155681965`. Tests #315 (`50135777886`) passed. Both exported dispatcher bodies (e161 `FUN_02d6eda4`, e173 `FUN_02d8fbc0`) validate task state, check existing entries and insert into task-ID, status and queue-ID maps. They return success/failure; neither body reads HTTP response data or populates parent `+0xb0`. This is enqueue/registration, not completion. Next locate consumers of the registered task and its virtual update/completion dispatch, rather than treating enqueue as the parser. Static evidence only; no backend or client changes.
