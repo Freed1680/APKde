@@ -89,7 +89,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             // These methods distinguish service-scoped Access Info from the -rosHost URL path.
             String[] transactionNameHints = new String[] {
                 "GetAccessInfoForService", "GetUrlHostName", "rlRosServiceAccessTokenStore",
-                "GetServicePath", "GetServiceName", "UsesGSToken", "UseHttps"
+                "GetServicePath", "GetServiceName", "UsesGSToken", "UseHttps",
+                // CreateTicketSc3 response-to-ticket-buffer follow-up helpers (version-specific).
+                "FUN_02da0fc4", "FUN_02d801a8"
             };
             FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
             while (allFunctions.hasNext() && !monitor.isCancelled()) {
