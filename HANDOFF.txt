@@ -1,3 +1,9 @@
+## SUPERSEDING USER CORRECTION — Correct target is tanakorn1680/V-clean (2026-12-17)
+- The prior continuation note at the end of this APKde HANDOFF that redirected the user's current V2.6 port task to native source reconstruction was incorrect. The user explicitly clarified that the target is `tanakorn1680/V-clean` branch `main`, where the old V-Clean APK is the base; donor is GTA V Clean Project V2.6 HOTFIX `launcherV2.apk`.
+- Port the V2.6 HOTFIX fixes/features into the existing V-Clean main project, excluding only the new CleanSignature/signer-verification gate. Preserve Custom Server and existing `com.thegwchr.fuzzy.dev` development package. Do not create another package ID or clone.
+- APKde remains the analysis/tooling/source-evidence repository; Run #7 clone artifact `17090856231` is rejected (user reports immediate exit) and must not be treated as the requested output. Do not continue the legacy clone workflow or package patcher for this task.
+- The active V2.6 port scope and next action are recorded in `tanakorn1680/V-clean/HANDOFF.txt`; all further port changes belong in that repo. Native source-reconstruction tasks in APKde are separate and must not replace this port task.
+
 *** หมายเหตุ: บรรทัดประวัติ SimCity/MergedSingle ด้านล่างเป็นงานเก่า ไม่ใช่สถานะงาน APKde ปัจจุบัน ***
 สถานะงานปัจจุบันให้อ้างอิงหัวข้อ CONTINUATION UPDATE ล่าสุดท้ายไฟล์ และตรวจ GitHub Actions/artifact ก่อนสรุปผลเสมอ
 
