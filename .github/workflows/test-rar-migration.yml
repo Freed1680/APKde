@@ -71,8 +71,10 @@ jobs:
             --output out/test-dex "${CLASS_FILES[@]}"
           test -s out/test-dex/classes.dex
 
+          mkdir -p out/instrumentation-src
+          cp tests/rar/instrumentation-AndroidManifest.xml out/instrumentation-src/AndroidManifest.xml
           "$BT/aapt" package -f \
-            -M tests/rar/instrumentation-AndroidManifest.xml \
+            -M out/instrumentation-src/AndroidManifest.xml \
             -I "$ANDROID_JAR" \
             -F out/rar-instrumentation-unsigned.apk
           python3 - <<'PY'
