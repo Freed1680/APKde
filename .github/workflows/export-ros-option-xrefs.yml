@@ -105,6 +105,8 @@ jobs:
               -postScript ExportRosHostResultXrefs.java "$out/ros-host-result-xrefs.tsv" > "analysis/ghidra/${payload}-v2-host-result.log" 2>&1
             test -s "$out/ros-host-result-xrefs.tsv"
             test -s "$out/ros-host-result-functions.c"
+            test -s "$out/ros-access-info-vtable-xrefs.tsv"
+            test -s "$out/ros-access-info-vtable-functions.c"
             cat "$out/ros-host-result-xrefs.tsv"
           done
 
@@ -125,11 +127,15 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-host-result-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-vtable-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-vtable-functions.c
             analysis/ghidra/e161-v2-host-result.log
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-host-result-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-host-result-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-vtable-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-vtable-functions.c
             analysis/ghidra/e173-v2-host-result.log
           if-no-files-found: error
           retention-days: 14
