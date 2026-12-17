@@ -10,7 +10,7 @@ The callback configures the URL through the secondary object's virtual URL/host 
 
 This confirms a subordinate HTTP request and the raw response buffer destination, but still does not reveal the generic framework path that populates the parent's embedded object at `+0xb0`. The embedded object is consumed only after completion by `FUN_02d801a8` / `FUN_02da0fc4`; its wire-field mapping remains unknown.
 
-**Exporter follow-up:** commit `7fd619c` extends `ExportRosHostResultXrefs.java` to export the five task vtables plus the two newly identified subordinate HTTP-task vtables for each engine. Tests run #314 (`50132330321`) is in progress on `main` at commit `7fd619c`. Once green, run the cached-project export and inspect the new `create_ticket_http_task` / `create_ticket_http_task_http_base` slot tables for response-completion or deserialization methods.
+**Exporter follow-up:** commit `7fd619c` extends `ExportRosHostResultXrefs.java` to export the five task vtables plus the two newly identified subordinate HTTP-task vtables for each engine. Tests run #314 (`50132330321`) completed/success on `main` at `7fd619c`. Targeted cached-project export Run #25 (`50132666536`) was dispatched on `main` at commit `8602437` and is currently in progress; inspect its `create_ticket_http_task` / `create_ticket_http_task_http_base` slot tables for response-completion or deserialization methods.
 
 No Worker, Supabase, V-Clean client, or APK changes were made. Evidence is static Ghidra pseudocode only; no live ROS exchange or Online runtime test is claimed.
 # Launcher / Native ROS investigation notes
