@@ -1,5 +1,11 @@
 # AGENTS.md — อ่านก่อนเริ่มงาน
 
+## กฎการทำงานบังคับ
+- ก่อนทำงานทุกครั้ง ให้อ่าน `WORKING_PROTOCOL.md` ฉบับเต็มก่อน แล้วจึงอ่าน `AGENTS.md` และ continuation update ล่าสุดท้าย `HANDOFF.txt`
+- `WORKING_PROTOCOL.md` เป็นข้อบังคับด้านการตัดสินใจและการลงมือทำ: ต้องตรวจงานซ้ำ/งานที่กำลังรันอยู่ก่อน, เลือกงานที่พาไปสู่เป้าหมายหลัก, ไม่เพิ่มขั้นตอนที่ไม่คุ้ม, และรายงานตามหลักฐานเท่านั้น
+- ห้ามเริ่ม workflow/build/test ใหม่ หากยังไม่ได้ตรวจว่ามี run หรือ artifact เดิมที่ตอบโจทย์อยู่แล้ว
+- หลังมีความคืบหน้าที่เปลี่ยนสถานะจริง ต้องอัปเดต `HANDOFF.txt` ใน session เดียวกัน พร้อมหลักฐานและ next action เพียงข้อเดียว
+
 > **Mandatory:** Read [`WORKING_PROTOCOL.md`](WORKING_PROTOCOL.md) before acting, then read this file and the latest continuation update in `HANDOFF.txt`. The protocol governs all AI agents working in this repository.
 
 ตรวจเมื่อ 2026-12-14 ที่ head `9cfb35c` (สถานะ source reconstruction, artifact privacy และ Ghidra timeout budget)
