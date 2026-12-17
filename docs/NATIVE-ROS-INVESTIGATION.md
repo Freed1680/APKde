@@ -371,3 +371,17 @@ Still unknown:
 - The final complete service URL, HTTP verb enum mapping, TLS policy, and request/response schemas.
 
 Next: trace all writers to the e161 Access Info record globals and independently discover the e173 equivalents from their own XREFs; follow the hostname and token fields back to the code that creates/updates the Access Info records. Keep this separate from the proven rlCloud host override and do not change Worker routes or implement guessed endpoints.
+
+
+### 10.4 Provenance correction for ROS XREF run #16 (2026-12-17)
+
+The `GhidraOptionXrefs` artifact `17034161234` from workflow run `49870205389` is **legacy/reference evidence**, not direct launcherV2 evidence. Its logs open `native_launcher_assets_engine_e161_bin` and `native_launcher_assets_engine_e173_bin`, and its output paths are under `launcher/assets/engine/`. Do not use this artifact to claim a V2 result. The V2 payloads have their own Ghidra projects named `native_launcherV2_assets_engine_*` and must be queried independently.
+
+What the legacy XREF output does establish as a reference model:
+
+- The service-indexed Access Info anchor is `DAT_047972f8` (e161) / `DAT_047cc6f8` (e173); the associated record starts at `DAT_047972fc` / `DAT_047cc6fc`, and the state fields are `DAT_04797ba4` / `DAT_047ccfa4`.
+- `GetUrlHostName` copies the host string from the record base after checking service-index equality, state `3`, and validity fields. `ApplyServiceTokenHeader` reads the token string at record offset `+0x88` and prefixes it with `RSACCESS token=`. When the task's GSToken path is selected, it instead reads the session-manager token at offset `+0xc0` and prefixes `GSTOKEN token=`.
+- XREF owners include `InitManager`, `FUN_027ae1c8` (e161) / `FUN_027cc2e0` (e173), and the larger transaction/session manager. The callback functions implement state transitions and allocate a 0x1f70-byte object, but the exported references do not yet identify the writer of the host/token strings.
+- The current exporter queried the record base and state anchors but did not query the interior token field (`+0x88`). A V2 follow-up must independently discover the V2 globals, then query both the host field and token field, including `+0x88`; do not transplant these legacy addresses into V2.
+
+No endpoint or Worker route change is justified by this evidence. Keep the `-rosHost` cloud-context path separate from the service-scoped GameTransactions Access Info store until a direct data-flow edge is proven.
