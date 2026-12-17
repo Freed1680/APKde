@@ -95,6 +95,12 @@
 - อ่านและกรองข้อความใน artifact `17033737152` ทั้ง `e161-ros-function-hits.txt` และ `e173-ros-function-hits.txt` แบบ offset ทีละ 90,000 ตัวอักษรจนถึงท้ายไฟล์. ทั้งคู่พบการอ่านและ reset state ของ Access Info; ไม่พบการเขียน hostname ที่ระบุชื่อ global ตรง ๆ ใน excerpts เหล่านี้. ไม่ใช่การค้น native binary หรือ pseudocode ทั้งหมด จึงยังตัด indirect writes ไม่ได้. ไม่พบ literal `GTAV_LAUNCH_TOKEN` ใน excerpts ที่ตรวจ.
 - พาสถัดไป: ตรวจ XREF export สำหรับ writer โดยตรงและ indirect writes ผ่าน pointer ของ record; แยกจากผลค้น excerpts ข้างต้น. ให้แบ่งอ่านทีละช่วงพร้อมบันทึกตำแหน่งและผล ไม่สรุปว่าไม่มีจากไฟล์ที่ถูกข้าม.
 
+### ตรวจต่อจาก Access Info XREF artifact 17034161234
+
+- **CONFIRMED:** e173 ros-access-info-xrefs.tsv ระบุ FUN_027cc2e0 เป็น owner ที่เขียน globals และ FUN_02d6578c มี READ_WRITE ที่ state; e161 คู่เทียบ FUN_027ae1c8 และ FUN_02d44970.
+- **CONFIRMED:** pseudocode FUN_027cc2e0 มีการเปลี่ยน state DAT_047ccfa4 และ reset DAT_047cc6f8; การเขียน state ไม่ใช่หลักฐานว่าเป็นผู้รับ hostname จาก network.
+- **UNKNOWN:** ต้นทาง hostname/token และ indirect writes ยังไม่ยืนยัน ต้องตรวจ caller และ data flow ของ owner ต่อ ไม่สรุปว่าไม่พบ writer ทั้งหมด.
+
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
 1. ยังไม่ได้พิสูจน์ว่า ROS transaction requests วิ่งไป host ที่ตั้งผ่าน -rosHost.
