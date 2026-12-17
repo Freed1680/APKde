@@ -564,3 +564,7 @@ To trace the missing generic framework layer, exporter commit `c3347e2` adds dir
 ### 14.9 Run #26 dispatcher result
 
 Run #26 (`50135826257`) completed/success; artifact `17155681965`. Tests #315 (`50135777886`) passed. Both exported dispatcher bodies (e161 `FUN_02d6eda4`, e173 `FUN_02d8fbc0`) validate task state, check existing entries and insert into task-ID, status and queue-ID maps. They return success/failure; neither body reads HTTP response data or populates parent `+0xb0`. This is enqueue/registration, not completion. Next locate consumers of the registered task and its virtual update/completion dispatch, rather than treating enqueue as the parser. Static evidence only; no backend or client changes.
+
+### 14.10 Task completion export follow-up
+
+Run #26 artifact search confirms dispatcher call sites are widespread; the dispatcher inserts into task ID/status/queue maps. `m_MapNodeByTaskId` appears only in the dispatcher bodies in the exported artifact, not in a consumer. This is a limitation of the export, not evidence that consumers do not exist. Exporter commit `08e59839` adds symbol-name hints for task/HTTP update, completion and processing candidates. Run #27 (`50140941984`) dispatched with cache source `49700042302`; inspect results before drawing conclusions. No runtime or backend changes.
