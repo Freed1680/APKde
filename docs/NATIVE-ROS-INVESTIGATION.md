@@ -540,3 +540,15 @@ This confirms a subordinate HTTP request and the raw response buffer destination
 **Exporter follow-up:** commit `7fd619c` extends `ExportRosHostResultXrefs.java` to export the five task vtables plus the two newly identified subordinate HTTP-task vtables for each engine. Tests run #314 (`50132330321`) completed/success on `main` at `7fd619c`. Targeted cached-project export Run #25 (`50132666536`) was dispatched on `main` at commit `8602437` and is currently in progress; inspect its `create_ticket_http_task` / `create_ticket_http_task_http_base` slot tables for response-completion or deserialization methods.
 
 No Worker, Supabase, V-Clean client, or APK changes were made. Evidence is static Ghidra pseudocode only; no live ROS exchange or Online runtime test is claimed.
+
+
+### 14.7 Subordinate HTTP-task vtable result (Run #25)
+
+Run #25 (`50132666536`) completed successfully on APKde `main` at exporter commit `8602437`; artifact `GhidraOptionXrefs` id `17154225320` contains both e161/e173 subordinate task tables and pseudocode.
+
+- **CONFIRMED (static, both engines):** primary task vtables are e161 `0329d2d8` and e173 `032bf430`; their exported slot 29 (`FUN_02dd152c` / `FUN_02df32c0`) is task teardown/destruction, not response parsing.
+- **CONFIRMED (static, both engines):** the secondary HTTP-base vtable slot 12 is e161 `FUN_02d8bb80` and e173 `FUN_02dac99c`. Each receives a `netHttpRequest`, reads the numeric status from request `+0x500` (falling back to parsing `GetStatusCodeString` when negative), applies HTTP status/redirect/cache validation policy, and returns an accept/reject result. This is HTTP response validation, not body deserialization or population of parent task `+0xb0`.
+- **CONFIRMED (static, both engines):** the secondary-base host-filter method is e161 `FUN_02d8bf4c` / e173 `FUN_02dacd68`; it obtains URL text through a virtual accessor and wildcard-compares it against configured host patterns. It is host policy, not a response parser.
+- **LIMIT / CONCLUSION:** the newly exported vtable methods do not expose the missing raw-body `+0x956` → embedded-object `+0xb0` conversion. The primary slot 29 is teardown; the inspected secondary slots are HTTP status and host-policy helpers. The generic dispatcher/callback completion path remains the next target. Keep these functions and addresses separate by engine; evidence is static Ghidra pseudocode only.
+
+No Worker, Supabase, V-Clean client, or APK changes were made. No live ROS exchange or Online runtime success is claimed.
