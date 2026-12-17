@@ -1,18 +1,3 @@
-
-
-### 14.6 Nested HTTP task and deserialization target (Run #23 artifact reinspection; exporter follow-up)
-
-Re-reading both slot-4 callback bodies in Run #23 artifact `17137365256` shows that the launch-credential task constructs a subordinate `rlHttpTask` during its request-setup state. In both engines it allocates `0xe10` bytes, initializes the HTTP task, and installs a primary task vtable plus a secondary HTTP-base vtable:
-- e161 primary `PTR_FUN_0329d2d8`, secondary at subobject `+0x7c0` `PTR_FUN_0329d0b0`;
-- e173 primary `PTR_FUN_032bf430`, secondary at subobject `+0x7c0` `PTR_FUN_032bf208`.
-
-The callback configures the URL through the secondary object's virtual URL/host accessors, stores the per-engine helper-result context at child task `+0x738`, configures the request using `FUN_02d795c4` (e161) / `FUN_02da8324` (e173), adds request fields `ticket`, `audience=Game`, `ttlminutes` formatted from literal `0xa8c0`, and empty `userdata`, then points the child task's response-body destination to parent task `+0x956` with capacity `0x100` before queueing it through the engine's HTTP dispatcher (`FUN_02d6eda4` e161 / `FUN_02d8fbc0` e173). The precise conditional source selected for `ticket` is controlled by parent task state; do not infer it is the launcher token.
-
-This confirms a subordinate HTTP request and the raw response buffer destination, but still does not reveal the generic framework path that populates the parent's embedded object at `+0xb0`. The embedded object is consumed only after completion by `FUN_02d801a8` / `FUN_02da0fc4`; its wire-field mapping remains unknown.
-
-**Exporter follow-up:** commit `7fd619c` extends `ExportRosHostResultXrefs.java` to export the five task vtables plus the two newly identified subordinate HTTP-task vtables for each engine. Tests run #314 (`50132330321`) completed/success on `main` at `7fd619c`. Targeted cached-project export Run #25 (`50132666536`) was dispatched on `main` at commit `8602437` and is currently in progress; inspect its `create_ticket_http_task` / `create_ticket_http_task_http_base` slot tables for response-completion or deserialization methods.
-
-No Worker, Supabase, V-Clean client, or APK changes were made. Evidence is static Ghidra pseudocode only; no live ROS exchange or Online runtime test is claimed.
 # Launcher / Native ROS investigation notes
 
 **Status date:** 2026-12-16  
@@ -540,3 +525,18 @@ Run #24 (`50105229838`), artifact `17140493030`, exporter commit `7629fb7`, comp
 - e173 `FUN_02da8324` is ROS host/URL selection and configuration. It checks supplied URL text against the Rockstar ROS hostname and configured `rosHost` (`DAT_047e5450`, fallback `roscaelifer.thevakhovske.eu.org`), then calls `FUN_02da7eb4` to construct URL-related state from the current Access Info base record when `param_2 == 0`.
 
 Both helpers are request plumbing, not response deserializers, and their observed responsibilities are not identical. The callback's response-body destination remains task `+0x956`, capacity `0x100`; the embedded response object copied by the completion helper begins at `+0xb0`. Keep these as separate data paths.
+
+
+### 14.6 Nested HTTP task and deserialization target (Run #23 artifact reinspection; exporter follow-up)
+
+Re-reading both slot-4 callback bodies in Run #23 artifact `17137365256` shows that the launch-credential task constructs a subordinate `rlHttpTask` during its request-setup state. In both engines it allocates `0xe10` bytes, initializes the HTTP task, and installs a primary task vtable plus a secondary HTTP-base vtable:
+- e161 primary `PTR_FUN_0329d2d8`, secondary at subobject `+0x7c0` `PTR_FUN_0329d0b0`;
+- e173 primary `PTR_FUN_032bf430`, secondary at subobject `+0x7c0` `PTR_FUN_032bf208`.
+
+The callback configures the URL through the secondary object's virtual URL/host accessors, stores the per-engine helper-result context at child task `+0x738`, configures the request using `FUN_02d795c4` (e161) / `FUN_02da8324` (e173), adds request fields `ticket`, `audience=Game`, `ttlminutes` formatted from literal `0xa8c0`, and empty `userdata`, then points the child task's response-body destination to parent task `+0x956` with capacity `0x100` before queueing it through the engine's HTTP dispatcher (`FUN_02d6eda4` e161 / `FUN_02d8fbc0` e173). The precise conditional source selected for `ticket` is controlled by parent task state; do not infer it is the launcher token.
+
+This confirms a subordinate HTTP request and the raw response buffer destination, but still does not reveal the generic framework path that populates the parent's embedded object at `+0xb0`. The embedded object is consumed only after completion by `FUN_02d801a8` / `FUN_02da0fc4`; its wire-field mapping remains unknown.
+
+**Exporter follow-up:** commit `7fd619c` extends `ExportRosHostResultXrefs.java` to export the five task vtables plus the two newly identified subordinate HTTP-task vtables for each engine. Tests run #314 (`50132330321`) completed/success on `main` at `7fd619c`. Targeted cached-project export Run #25 (`50132666536`) was dispatched on `main` at commit `8602437` and is currently in progress; inspect its `create_ticket_http_task` / `create_ticket_http_task_http_base` slot tables for response-completion or deserialization methods.
+
+No Worker, Supabase, V-Clean client, or APK changes were made. Evidence is static Ghidra pseudocode only; no live ROS exchange or Online runtime test is claimed.
