@@ -423,13 +423,13 @@ The e161 artifact contains a separate parser at its own engine-specific addresse
 
 The same e173 function FUN_02d6578c reads GTAV_LAUNCH_EMAIL and GTAV_LAUNCH_TOKEN once behind DAT_047e51d8. When both are present and non-empty, it allocates a 0xa58-byte native task object, installs vtable PTR_FUN_032bef50, copies the email into the object beginning at offset 0x6f0 (maximum 0x64 bytes plus terminator), and copies the launch token beginning at offset 0x755 (maximum 0x200 bytes plus terminator). It then queues the task through FUN_02d8fbc0 and unsets both environment variables. The e161 counterpart FUN_02d44970 shows the same environment-variable consumption pattern with its own globals and addresses.
 
-This proves that the launch ticket delivered by the Android launcher is consumed by a separate asynchronous native task. It does not yet prove that this task writes the service-indexed refresh-ticket buffer DAT_047ca4b8, nor that the ticket used by the per-service Access Info refresh request is identical to GTAV_LAUNCH_TOKEN. The task vtable PTR_FUN_032bef50 and its callbacks must be traced next; do not conflate the two token paths until then.
+This proves that the launch credential delivered by the Android launcher is consumed by a separate asynchronous native task. **SUPERSEDED BY §13:** the dedicated task callback now directly copies the launch token into a CreateTicketSc3 request and the serializer emits it as `launchToken`; the request separately includes the existing per-service `ticket` buffer. The positive writer of that per-service buffer remains unresolved, so the two token paths must still not be conflated.
 
 ### 11.5 Remaining unknowns and next action
 
 The e161 artifact contains a separate response parser at its own engine-specific addresses; its field schema must be traced independently before claiming parity with e173. The complete endpoint path, HTTP method enum mapping, exact wire serialization, positive writer of the service-indexed refresh-ticket buffer, and whether the custom GWSC Worker implements this exchange remain unknown.
 
-The corrected cached-project export is already running as APKde Run #20 (50008735335). Poll this run and inspect its artifact for corrected manager-level and per-service vtable evidence in both e161 and e173. Do not dispatch another full Ghidra analysis or APK build.
+SUPERSEDED: corrected cached-project Runs #20–#22 completed and their manager/per-service/launch-credential vtable evidence is recorded in §12–§13. The current targeted response-helper export is Run #23 (`50095633921`); poll it and inspect its artifact before making backend changes.
 
 
 ## 12. Launcher credential task vtable identified (2026-12-17)
