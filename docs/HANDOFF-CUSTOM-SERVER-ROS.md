@@ -134,6 +134,7 @@
 
 - **CONFIRMED (repo):** อ่าน `Xddx1680/gwsc` บน `main` head `38a44db` ด้วย account `Xddx1680` ได้สำเร็จ. `src/index.js` รับเฉพาะ path ที่ขึ้นต้น `/gwsc/api/`; ส่ง method, path หลัง prefix, JSON body และ bearer token ไปยัง Supabase RPC `gwsc_api`. ไม่พบ route ROS แยกใน Worker เวอร์ชันที่อ่าน.
 - **CONFIRMED (database metadata, read-only):** โครงการ Supabase ที่ตรงกับ config ของ Worker มี `public.gwsc_api(p_method text, p_path text, p_body jsonb, p_token text) -> jsonb`. พบ route literal `GET /friends`, `GET /info`, `GET /me`, `PATCH /me`, `POST /game-launch`, `POST /login`, `POST /logout`, `POST /logout-all`, `POST /register`. ไม่พบชื่อ `GameTransactions`, `GamePlayServices`, `SessionRestart`, `GetCatalog`, `GetBalance` ใน body ที่ตรวจ; มีการสร้าง JSON array และมีค่า 404 ในส่วนท้าย.
+- **CONFIRMED (ขอบเขตการค้น):** ตรวจชื่อฟังก์ชันใน schema `public` แบบ read-only ด้วยรูปแบบชื่อ `ros`, `game_transaction(s)`, `gameplay` / `game_play` ที่คั่นด้วย underscore หรือขอบชื่อ ไม่พบชื่อที่ตรงรูปแบบนี้; ไม่ครอบคลุมชื่อรูปแบบอื่นหรือ schema อื่น.
 - **LIMIT:** เป็นการอ่าน source/metadata ไม่ใช่การทดสอบ HTTP หรือยืนยันว่า Worker ที่ deploy ตรงกับ commit นี้. การค้น literal ไม่พิสูจน์ว่าไม่มี routing แบบ dynamic หรือบริการ ROS อื่น. ไม่เรียก RPC ที่อาจสร้าง session และไม่อ่านข้อมูลผู้ใช้/secret.
 - **UNKNOWN:** ยังไม่มี ROS contract ที่ยืนยันได้หรือหลักฐานว่า transaction runtime ใช้ Worker นี้. ไม่ได้แก้ Worker, DB หรือ APK; source of truth ของงานนี้ยังเป็น `Freed1680/APKde` และ Worker เป็น repo ที่เกี่ยวข้องเท่านั้น.
 
