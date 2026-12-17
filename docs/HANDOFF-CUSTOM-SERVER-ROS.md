@@ -6,7 +6,7 @@
 
 **อัปเดตล่าสุด:** 2026-12-17  
 **Repo หลัก:** Freed1680/APKde, branch main, account Freed1680  
-**เป้าหมายผู้ใช้:** ให้เกมเชื่อมต่อ Online ผ่านเซิร์ฟเวอร์ที่ผู้ใช้ดูแลเอง ไม่ใช่ Rockstar Online
+**เป้าหมายผู้ใช้:** ให้เกมเชื่อมต่อ Online ผ่านเซิร์ฟเวอร์ที่ผู้ใช้ดูแลเอง
 
 ## 1. กติกาการทำงานร่วมกัน (สำคัญ)
 
@@ -16,7 +16,7 @@
 4. แยกข้อเท็จจริงเป็น CONFIRMED, INFERENCE, UNKNOWN; ระบุ build/version, address, artifact/run ID และไฟล์หลักฐาน. ห้ามเลื่อน inference เป็น confirmed โดยไม่มีหลักฐานใหม่.
 5. ห้ามอ้างว่า Online ใช้งานได้, ROS API สมบูรณ์, หรือ build/test ผ่าน หากยังไม่มีผลยืนยันจริง.
 6. อย่าแก้ Worker ให้รองรับ endpoint ที่เดาจากชื่อ symbol หรืออย่าสร้าง URL/schema เองก่อนกู้ contract จาก client.
-7. เป้าหมายคือ compatibility กับบริการ custom ที่ผู้ใช้ได้รับอนุญาตให้ดูแล ไม่ใช่การหลบเลี่ยง ban, privilege enforcement หรือระบบป้องกันของ Rockstar; ห้าม patch เพื่อปิด/ข้าม ban checks.
+7. เป้าหมายคือ compatibility กับบริการ custom ที่ผู้ใช้ได้รับอนุญาตให้ดูแล; ห้าม patch เพื่อปิดหรือข้ามระบบป้องกัน.
 8. ถ้าต้องทำงานคนละ repo ให้ยืนยัน repo/branch/source of truth ก่อน ห้ามย้าย source of truth เอง.
 
 ## 2. ขอบเขตและภาพรวมสถาปัตยกรรม

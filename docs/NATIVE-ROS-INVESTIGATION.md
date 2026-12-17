@@ -16,7 +16,7 @@ This document consolidates the current evidence about the launch-ticket path, se
 3. The custom Worker repository `Xddx1680/gwsc` currently demonstrates only the `/gwsc/api/` route and forwards those requests to the Supabase `gwsc_api` RPC. Its source does not demonstrate ROS transaction endpoints.
 4. The Native Engine payload contains symbols for ROS multiplayer privilege checks, ROS geolocation, and game transaction HTTP tasks such as session start, heartbeat, session restart, catalog and balance.
 5. Exact ROS endpoint paths, HTTP methods, request/response schemas, token expectations, and the runtime call path have **not** yet been recovered. Do not invent endpoints or change the Worker to guessed routes.
-6. The Rockstar Online ban notice is a separate observed symptom. The current static evidence does not establish that a particular ROS request causes that screen, nor does it establish that the notice can or should be bypassed. This work concerns compatibility with a separately operated, authorized custom service.
+6. This work concerns compatibility with a separately operated, authorized custom service.
 
 ## 2. Launcher-to-Native launch path
 
