@@ -63,7 +63,7 @@ jobs:
           mkdir -p "$out"
           timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
             -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-            -postScript ExportRosOptionXrefs.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-xref.log" 2>&1
+            -postScript ExportRosOptionXrefs.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-v2-xref.log" 2>&1
           test -s "$out/option-xrefs.tsv"
           echo "===== $payload option XREFs ====="
           cat "$out/option-xrefs.tsv"
@@ -76,7 +76,7 @@ jobs:
           out="$GITHUB_WORKSPACE/analysis/ghidra/launcherV2/assets/engine/${payload}.bin"
           timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
             -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-            -postScript ExportRosHostInitHelpers.java "$out/ros-host-init-helpers.c" > "analysis/ghidra/${payload}-host-init.log" 2>&1
+            -postScript ExportRosHostInitHelpers.java "$out/ros-host-init-helpers.c" > "analysis/ghidra/${payload}-v2-host-init.log" 2>&1
           test -s "$out/ros-host-init-helpers.c"
 
       - name: Discover e173 ROS option descriptors and consumers
@@ -88,7 +88,7 @@ jobs:
           mkdir -p "$out"
           timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
             -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-            -postScript ExportRosOptionXrefsE173.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-xref.log" 2>&1
+            -postScript ExportRosOptionXrefsE173.java "$out/option-xrefs.tsv" > "analysis/ghidra/${payload}-v2-xref.log" 2>&1
           test -s "$out/option-xrefs.tsv"
           echo "===== $payload option XREFs ====="
           cat "$out/option-xrefs.tsv"
@@ -102,7 +102,7 @@ jobs:
             mkdir -p "$out"
             timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
               -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-              -postScript ExportRosHostResultXrefs.java "$out/ros-host-result-xrefs.tsv" > "analysis/ghidra/${payload}-host-result.log" 2>&1
+              -postScript ExportRosHostResultXrefs.java "$out/ros-host-result-xrefs.tsv" > "analysis/ghidra/${payload}-v2-host-result.log" 2>&1
             test -s "$out/ros-host-result-xrefs.tsv"
             test -s "$out/ros-host-result-functions.c"
             cat "$out/ros-host-result-xrefs.tsv"
