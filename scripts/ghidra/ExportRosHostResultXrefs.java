@@ -184,18 +184,22 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         // The final two vtables are observed in the credential callback constructors:
         // primary task object at offset 0 and HTTP-task subobject at +0x7c0.
         // Addresses are independently recovered per payload; never infer one engine from another.
+        // launch_credential_task slot 24 constructs this generic outer HTTP task
+        // (primary vptr at object base, HTTP-base subobject at +0x7c0) for CreateTicketSc3.
+        // The nested CreateScAuthToken request has a distinct primary task vtable.
         String[] vtableRoles = new String[] {
             "manager_access_info_task", "per_service_refresh_task", "launch_credential_task",
-            "create_ticket_http_task", "create_ticket_http_task_http_base"
+            "launch_credential_http_request_task", "create_ticket_http_task",
+            "create_ticket_http_task_http_base"
         };
         String[] vtableAddresses;
         if (programName.contains("e161")) {
             vtableAddresses = new String[] {
-                "0329cfc8", "0329fe30", "0329cdf8", "0329d2d8", "0329d0b0"
+                "0329cfc8", "0329fe30", "0329cdf8", "0329cd10", "0329d2d8", "0329d0b0"
             };
         } else {
             vtableAddresses = new String[] {
-                "032bf120", "032c1f88", "032bef50", "032bf430", "032bf208"
+                "032bf120", "032c1f88", "032bef50", "032bee68", "032bf430", "032bf208"
             };
         }
         File vtableXrefOutput = new File(parent, "ros-access-info-vtable-xrefs.tsv");
@@ -237,6 +241,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     // did not define as functions. Recover only those executable entries; never
                     // turn data/RTTI pointers into functions.
                     if (function == null && ("launch_credential_task".equals(vtableRole) ||
+                        "launch_credential_http_request_task".equals(vtableRole) ||
                         "create_ticket_http_task".equals(vtableRole) ||
                         "create_ticket_http_task_http_base".equals(vtableRole))) {
                         ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(target);
