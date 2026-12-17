@@ -16,7 +16,7 @@ FUZZY = "Lcom/thegwchr/fuzzy/"
 ADDON_SKIN_FILES = (
     ["CleanAddonSkins.smali"]
     + [f"CleanAddonSkins$$ExternalSyntheticLambda{i}.smali" for i in range(9)]
-    + ["CleanKit.smali", "CleanKit$1.smali", "CleanKit$2.smali"]
+    + ["CleanKit.smali", "CleanKit$1.smali", "CleanKit$1$1.smali", "CleanKit$2.smali"]
     + [f"CleanKit$$ExternalSyntheticLambda{i}.smali" for i in range(12)]
 )
 

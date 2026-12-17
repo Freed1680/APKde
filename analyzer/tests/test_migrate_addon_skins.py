@@ -115,7 +115,7 @@ class AddonSkinsMigrationTests(unittest.TestCase):
             apply_block = mod.method_block(skin, ".method private static apply(")
             render_block = mod.method_block(skin, ".method static render(")
 
-            self.assertEqual(result["copied_count"], 25)
+            self.assertEqual(result["copied_count"], 26)
             self.assertEqual(result["menu_adapter_rewrites"], 2)
             self.assertEqual(result["language_adapter_rewrites"], 1)
             self.assertEqual(result["unresolved_app_descriptors"], [])
@@ -161,7 +161,7 @@ class AddonSkinsMigrationTests(unittest.TestCase):
             before = skin.read_bytes()
             (
                 v2
-                / "smali_classes5/com/thegwchr/fuzzy/CleanKit$$ExternalSyntheticLambda11.smali"
+                / "smali_classes5/com/thegwchr/fuzzy/CleanKit$1$1.smali"
             ).unlink()
             with self.assertRaises(FileNotFoundError):
                 mod.patch(legacy, v2)
