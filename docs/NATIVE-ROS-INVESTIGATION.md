@@ -430,3 +430,18 @@ This proves that the launch ticket delivered by the Android launcher is consumed
 The e161 artifact contains a separate response parser at its own engine-specific addresses; its field schema must be traced independently before claiming parity with e173. The complete endpoint path, HTTP method enum mapping, exact wire serialization, positive writer of the service-indexed refresh-ticket buffer, and whether the custom GWSC Worker implements this exchange remain unknown.
 
 The corrected cached-project export is already running as APKde Run #20 (50008735335). Poll this run and inspect its artifact for corrected manager-level and per-service vtable evidence in both e161 and e173. Do not dispatch another full Ghidra analysis or APK build.
+
+
+## 12. Launcher credential task vtable identified (2026-12-17)
+
+Source: corrected cached-project export Run #20 (`50008735335`), artifact `17095061704`, from `launcherV2/assets/engine/e161.bin` and `e173.bin`. This run successfully exports manager-level and per-service Access Info vtables for both engines.
+
+The previously identified environment consumers install a third, distinct task vtable after object initialization:
+- e161 `FUN_02d44970`: `PTR_FUN_0329cdf8`;
+- e173 `FUN_02d6578c`: `PTR_FUN_032bef50`.
+
+The earlier vtable pointers (`PTR_FUN_0329c2f0` / `PTR_FUN_032be448`) are assigned during base-object initialization, then replaced with the task-specific pointers above before email/token fields are copied and the object is queued. The `0xa58`-byte task therefore has a distinct callback table from both the manager Access Info response task and the per-service refresh task.
+
+This closes the previous “unknown task vtable” gap and provides exact, independently recovered per-engine anchors. It does **not** yet prove that the task writes the per-service ticket buffers (`DAT_047950b8` in e161 / `DAT_047ca4b8` in e173), nor that its response populates the service Access Info records. The callback slots must be decompiled and traced for those data-flow edges. No GWSC Worker or Supabase changes are justified yet.
+
+The exporter was extended in APKde commit `ba33f7a` to include this third role (`launch_credential_task`) with the per-engine addresses above. Run #21 (`50011216058`) was dispatched from the corrected cached Ghidra projects to export all three task vtables for e161 and e173. It is queued/in progress; inspect its artifact before drawing callback conclusions.

@@ -189,3 +189,11 @@
 - Older option parser artifact run #12: https://github.com/Freed1680/APKde/actions/runs/49827616143
 
 **เมื่อ AI ตัวใหม่เข้ามารับช่วง:** ให้เริ่มจากส่วนนี้และงานข้อ 1 ในหัวข้อ 5 เท่านั้น อย่าเริ่ม reverse engineer ใหม่ตั้งแต่ต้น และอย่าแก้ HANDOFF.txt หลักเพื่อบันทึกความคืบหน้าของงาน ROS นี้ เว้นแต่เป็นการเพิ่ม cross-reference สั้น ๆ ที่จำเป็นจริง ๆ.
+
+
+### 2026-12-17 — Launcher credential task vtable identified
+
+- **CONFIRMED (static, corrected V2 artifact):** Run #20 (`50008735335`), artifact `17095061704`, shows that the `0xa58`-byte task created by the `GTAV_LAUNCH_EMAIL` / `GTAV_LAUNCH_TOKEN` consumer switches from its initial base vtable (`PTR_FUN_0329c2f0` e161 / `PTR_FUN_032be448` e173) to a dedicated task vtable before copying the credentials and enqueueing. Dedicated vtable: e161 `PTR_FUN_0329cdf8`; e173 `PTR_FUN_032bef50`.
+- **INTERPRETATION:** This is a third task class, separate from manager-level Access Info response and per-service refresh tasks. It gives a precise callback-table anchor for tracing how the native launcher credential is processed.
+- **NOT YET PROVEN:** No direct data-flow edge yet connects this task to per-service ticket buffers `DAT_047950b8` / `DAT_047ca4b8` or to the response parser that populates the Access Info record. No Worker/API changes are justified from this alone.
+- **TOOLING:** APKde exporter commit `ba33f7a` adds the `launch_credential_task` table to the existing three-class export. Run #21 (`50011216058`) has been dispatched against cached V2 Ghidra projects; inspect its artifact for all callback slots on both engines. Do not start duplicate exports.
