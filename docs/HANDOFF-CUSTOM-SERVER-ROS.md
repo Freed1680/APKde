@@ -118,6 +118,11 @@
 - **UNKNOWN:** ยังไม่พบคำสั่งเขียน hostname/token ที่ระบุปลายทางตรงใน excerpts ที่ตรวจ; มี indirect calls จึงยังตัดความเป็นไปได้ของ indirect writes ไม่ได้. ไม่ได้ยืนยันต้นทางจาก launcher หรือ network.
 - **NEXT:** ตรวจ helper `FUN_02d1fb00` และ counterpart e161 รวมถึง virtual call targets ที่รับ pointer ก่อน state completion เพื่อแยกการ copy/reset ออกจากการรับข้อมูลจริง. ไม่แก้เกมหรืออ้างผล Online.
 
+### ตรวจชื่อ config ใน repo (2026-12-17)
+
+- **CONFIRMED (ขอบเขตการค้น):** ค้น `GWSC_API_HOST` และ `ROS_SERVICE_HOST` ในไฟล์ข้อความที่เครื่องมืออ่านได้บน `main` พบเฉพาะเอกสาร handoff และ native investigation; ไม่พบชื่อทั้งสองในไฟล์ implementation ที่ค้นได้. เครื่องมือข้ามไฟล์ binary/เกิน 400 KB จำนวน 26 ไฟล์ จึงสรุปไม่ได้ว่า APK ไม่มี config ที่เทียบเท่ากัน.
+- **UNKNOWN:** ยังไม่มี contract ของ ROS service ที่ยืนยันจากเอกสารหรือระบบทดสอบที่ได้รับอนุญาต จึงไม่เพิ่ม endpoint หรือเปลี่ยน config จากชื่อที่เสนอไว้.
+
 ## 4. สิ่งที่ยังไม่สำเร็จ / ห้ามกล่าวอ้าง
 
 1. ยังไม่ได้พิสูจน์ว่า ROS transaction requests วิ่งไป host ที่ตั้งผ่าน -rosHost.
