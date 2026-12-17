@@ -111,7 +111,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 "FUN_02da0fc4", "FUN_02d801a8",
                 // Launch-credential HTTP task configuration/request-path helpers.
                 // Independently recovered per engine; export to inspect response-body plumbing.
-                "FUN_02d795c4", "FUN_02da8324"
+                "FUN_02d795c4", "FUN_02da8324",
+                // Discover named task framework completion candidates, not just enqueue.
+                "rlTaskBase::Update", "rlTaskBase::Complete", "rlTaskBase::Process",
+                "rlHttpTask::Update", "rlHttpTask::Complete", "rlHttpTask::Process",
+                "rlHttpTask::On", "rlTaskManager::Update", "rlTaskManager::Process"
             };
             FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
             while (allFunctions.hasNext() && !monitor.isCancelled()) {
