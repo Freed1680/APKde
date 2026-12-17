@@ -168,7 +168,7 @@
 
 ## 5. งานถัดไปตามลำดับ
 
-1. ผล run #14 และ #15/#16 ตรวจแล้ว ไม่ต้องรันซ้ำเพียงเพื่อยืนยันสถานะ. ตรวจ Worker และ RPC แบบอ่านอย่างเดียวแล้ว: ยืนยันเฉพาะ GWSC routes ที่พบ ไม่ใช่ ROS transaction contract.
+1. Run #14 และ #15/#16 ไม่ต้องรันซ้ำ; run #17 (`49989045605`) เป็น exact V2 static XREF artifact ที่ตรวจแล้ว. Runs #18/#19 ยังเป็น exporter รุ่นก่อนและกำลังทำงาน; รอให้จบ แล้ว dispatch workflow ใหม่เพียงครั้งเดียวบน commit `2689da3` เพื่อ export vtables ครบทั้ง manager/per-service ของ e161/e173. ตรวจ Worker/RPC แบบอ่านอย่างเดียวแล้ว: ยืนยันเฉพาะ GWSC routes ไม่ใช่ ROS transaction contract.
 2. ขอหรือใช้ contract ของบริการ ROS custom ที่ได้รับอนุญาต: base URL, route, method, รูปแบบ request/response, error และข้อกำหนด authentication โดยไม่ส่ง token/secret จริง. หากมี runtime log ให้ใช้เฉพาะข้อมูลที่ลบความลับแล้ว.
 3. เมื่อมี contract ที่ตรวจสอบได้ ค่อยเทียบกับขอบเขต GWSC/ROS ที่ยืนยันแล้ว และพิจารณาว่าจำเป็นต้องแยก config `GWSC_API_HOST` / `ROS_SERVICE_HOST` หรือไม่. อย่า deploy route ที่เดาจากชื่อ symbol.
 4. ทดสอบกับบริการ custom ที่ได้รับอนุญาตทีละระดับ โดยบันทึกเฉพาะสถานะ/เส้นทางที่ไม่เปิดเผยความลับ; อย่าแก้หรือข้าม ban/privilege enforcement และอย่าอ้างว่า Online สำเร็จจนกว่าจะมีผลทดสอบจริง.
