@@ -91,7 +91,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 "GetAccessInfoForService", "GetUrlHostName", "rlRosServiceAccessTokenStore",
                 "GetServicePath", "GetServiceName", "UsesGSToken", "UseHttps",
                 // CreateTicketSc3 response-to-ticket-buffer follow-up helpers (version-specific).
-                "FUN_02da0fc4", "FUN_02d801a8"
+                "FUN_02da0fc4", "FUN_02d801a8",
+                // Launch-credential HTTP task configuration/request-path helpers.
+                // Independently recovered per engine; export to inspect response-body plumbing.
+                "FUN_02d795c4", "FUN_02da8324"
             };
             FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
             while (allFunctions.hasNext() && !monitor.isCancelled()) {
