@@ -180,6 +180,33 @@ public class ExportRosHostResultXrefs extends GhidraScript {
 
 
 
+
+            // Some compiler-generated request helpers are referenced by address but are not
+            // reliably named/decompiled by the general symbol-hint scan. Recover only these
+            // independently observed executable addresses for the two payloads.
+            String[] requestBuilderHelperAddresses = programName.contains("e161")
+                ? new String[] {"02d012f8", "02cfcd00"}
+                : new String[] {"02d1cbcc", "02d1db1c"};
+            for (String value : requestBuilderHelperAddresses) {
+                Address address = toAddr(value);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    if (block != null && block.isExecute()) {
+                        try {
+                            function = createFunction(address, null);
+                            println("REQUEST_BUILDER_FORCE_FUNCTION " + value + " " +
+                                (function == null ? "not_created" : function.getName()));
+                        } catch (Exception ex) {
+                            println("REQUEST_BUILDER_FORCE_FUNCTION_FAILED " + value + " " + ex.getMessage());
+                        }
+                    }
+                }
+                if (function != null) decompile(function, "REQUEST_BUILDER_HELPER");
+                else println("REQUEST_BUILDER_HELPER_MISSING " + value);
+            }
+
             // The request wrapper stores its method selector at netHttpRequest +0x4fc.
             // The response/signature path indexes one of these engine-specific pointer tables
             // with that same selector. Export the raw pointer and pointed-to C string for each
