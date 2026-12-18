@@ -682,6 +682,13 @@
 - **RUN COMPLETE:** Ghidra ROS Option Xrefs Run #46 (`50356641260`) completed/success on commit `8372dc0`; artifact `17254158468` (`GhidraOptionXrefs`, 450.9 KB). Earlier `in_progress` status was stale; the completed run log and artifact are now available.
 - **BASE CONSTRUCTOR:** e173 `rage::rlHttpTask::rlHttpTask` at `FUN_02d999b0`; e161 at `FUN_02d78b94`. Both call an embedded builder constructor at `this + 0xa0` (e173 `FUN_02d1c338`; e161 `FUN_02cfb51c`), then the request-builder reset helper (`FUN_02d1c704` / `FUN_02cfb8e8`), then set only bit0 at task `+0x740` (`this[0x740] |= 1`).
 - **RESET MASKS CORRECTED:** reset helper clears bit2 using `& 0xfb` and later bits1+2 using `& 0xf9`; neither changes bit3. Previous HANDOFF wording `& 0xfd` was incomplete/incorrect and is superseded. This means reset preserves bit3, but its initial value is not yet known.
+
+
+## CONTINUATION UPDATE — Builder-constructor exporter added and tests passed (2026-12-19)
+- **EXPORTER CHANGE:** commit `5d6f5ad` extends the per-service task export: after exporting `rlHttpTask` constructor, it also decompiles direct nested builder constructors `FUN_02cfb51c` (e161) and `FUN_02d1c338` (e173) under `SERVICE_TASK_BUILDER_CONSTRUCTOR`.
+- **TEST:** Tests Run #387 (`50358455366`) completed/success on commit `5d6f5ad`; the nested builder-constructor export assertions pass.
+- **RUN #47 LIMITATION:** Run #47 (`50357425413`) remains reported `in_progress` on older commit `d096de6`; it cannot include the new builder-constructor export. Do not treat its output (if it arrives) as resolving mode bit3.
+- **NEXT:** after Run #47 is no longer active, dispatch one updated Ghidra export from current main (including commit `5d6f5ad`) and inspect the builder-constructor bodies for writes to builder byte `+0x6a0` / task `+0x740`, especially bit3. No additional test run required unless exporter code changes again.
 - **UNRESOLVED OWNER:** builder constructor `FUN_02d1c338` / `FUN_02cfb51c` is not included as a function body in artifact #46. The new exporter change on commit `5d6f5ad` adds direct-callee export of this constructor under `SERVICE_TASK_BUILDER_CONSTRUCTOR`.
 - **TEST STATUS:** Tests run #387 (`50358455366`) was push-triggered by commit `5d6f5ad` and is `in_progress` at this check. Do not dispatch another Tests run; once passed, use the existing active Ghidra run only if it contains the new builder-constructor export, otherwise dispatch one updated export after #47 settles.
 - **ARTIFACT PROVENANCE:** `17254158468`, e173 `ros-host-result-functions.c` lines 5804–5892 and reset helper lines 5655–5800; e161 constructor lines 5574–5663 and reset helper `FUN_02cfb8e8` in the same file. Protocol §4.4 records the remaining constructor gap.
