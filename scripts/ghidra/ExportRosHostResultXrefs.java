@@ -160,8 +160,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             emitted = new LinkedHashSet<>();
 
             // The service-helper XREFs are data references into transaction vtables, not direct
-            // code callsites. Export a bounded qword window around each DATA reference so the
-            // adjacent virtual slots and RTTI/typeinfo pointers can be identified in the next pass.
+            // code callsites. Export a bounded qword window around each DATA reference. Extend the
+            // positive range through +0x180 so virtual slots +0xa8 (Configure's unresolved vcall)
+            // and +0x110 (ApplyServiceTokenHeader's unresolved predicate vcall) are both captured.
             File serviceIndexVtableContextOutput = new File(parent, "ros-service-index-vtable-context.tsv");
             try (BufferedWriter contextWriter = new BufferedWriter(
                     new FileWriter(serviceIndexVtableContextOutput, StandardCharsets.UTF_8))) {
@@ -174,7 +175,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         Reference ref = refs.next();
                         if (!ref.getReferenceType().isData()) continue;
                         Address from = ref.getFromAddress();
-                        for (long delta = -0x80; delta <= 0x80; delta += 8) {
+                        for (long delta = -0x80; delta <= 0x180; delta += 8) {
                             Address cell = from.add(delta);
                             if (!currentProgram.getMemory().contains(cell) ||
                                 !currentProgram.getMemory().contains(cell.add(7))) continue;

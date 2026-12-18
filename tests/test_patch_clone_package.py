@@ -222,7 +222,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         )
         self.assertIn('new File(parent, "ros-service-index-vtable-context.tsv")', source)
         self.assertIn("ref.getReferenceType().isData()", source)
-        self.assertIn("for (long delta = -0x80; delta <= 0x80; delta += 8)", source)
+        self.assertIn("for (long delta = -0x80; delta <= 0x180; delta += 8)", source)
         self.assertIn('"02d74cec", "02d72028"', source)
 
 
