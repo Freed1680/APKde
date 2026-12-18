@@ -241,12 +241,9 @@
 - **OBSERVER CALLBACK EXPORT EXTENSION:** APKde commit `54f0b03` extends the Ghidra export with XREF owners for observer-list head/tail/count and registered nodes in both engines, plus callback candidates e161 `FUN_02d8d89c` / `FUN_02dbc374` and e173 `FUN_02dde108`. Push Tests #324 (`50229153975`) and manual Tests #325 (`50229460881`) both passed. Ghidra Run #32 (`50229587880`) was dispatched on `main` to inspect observer callbacks and remaining response-buffer readers. No runtime/backend edits.
 
 
-### 2026-12-18 — observer callback argument narrowed (Run #31 artifact follow-up)
+### 2026-12-18 — preliminary observer callback note (superseded)
 
-- **CONFIRMED (static, e161/e173; Run #31 artifact `17195920548`):** observer traversal lives in e161 `FUN_027ae1c8` / e173 `FUN_027cc2e0`. Under state `DAT_04795e38 == 2` / `DAT_047cb238 == 2`, it initializes local pointer `local_c0` to `&DAT_032a31d0` / `&DAT_032c5328`, then invokes the observer function pointer at node `+8` with `&local_c0`; node linkage advances through `+0x10`. This identifies the callback argument shape as the address of a local pointer variable, not the direct response-buffer pointer at outer task `+0xe88`.
-- **UNKNOWN:** exact object type/role behind those engine-specific addresses, whether callbacks mutate the local pointer, and whether callback bodies access the response buffer. Candidate callbacks are e161 `FUN_02d8d89c` / `FUN_02dbc374` and e173 `FUN_02dde108`; their bodies still need dedicated export.
-- **NEXT:** use Ghidra Run #32 (`50229587880`) artifact, once published, to inspect the candidate bodies and remaining `datGrowBuffer` readers/lifetime. Then map `Services.ep` match identities to transaction service-index/task selection. No Worker, Supabase, client, APK or native runtime edits until the protocol contract is independently established.
-- **WORK ORDER:** Native reverse engineering → evidence-backed protocol contract → Custom Server implementation → runtime validation. Do not invent endpoint, method, headers, or field schemas ahead of the native evidence.
+The initial Run #31 inspection established that the observer dispatcher passes `&local_c0` in its callback calls, but did not distinguish its one-argument and two-argument dispatch forms. That simplified description is superseded by the Run #32 callback-body analysis immediately below. Use the per-callback call signatures and behaviors in the Run #32 section as the current evidence.
 
 
 ### 2026-12-18 — Run #32 observer callback bodies recovered
