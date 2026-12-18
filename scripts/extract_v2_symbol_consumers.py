@@ -8,9 +8,13 @@ import re
 from pathlib import Path
 
 HEADER = re.compile(r"^/\* (?:[A-Za-z0-9_]+:)?([0-9a-fA-F]{8}) (.+) \*/$")
-TARGETS = {
-    "e161": ("DAT_0405fab8", "DAT_0405fe28"),
-    "e173": ("DAT_0408f1b8", "DAT_0408f528"),
+GLOBAL_TARGETS = {
+    "e161": ("DAT_0405fab8", "DAT_0405fe28", "DAT_0405fe30", "DAT_0405fe38"),
+    "e173": ("DAT_0408f1b8", "DAT_0408f528", "DAT_0408f530", "DAT_0408f538"),
+}
+CALL_TARGETS = {
+    "e161": ("FUN_019c5558", "FUN_02094b70"),
+    "e173": ("FUN_019e0bd0", "FUN_020b179c"),
 }
 CONTEXT_LINES = 45
 FULL_FUNCTION_LIMIT = 120_000
@@ -53,22 +57,31 @@ def _excerpt(lines: list[str], hits: list[int]) -> list[str]:
 
 def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, str, str, int, str]]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    symbols = TARGETS[engine]
+    globals_ = GLOBAL_TARGETS[engine]
+    call_targets = CALL_TARGETS[engine]
     destination = out_dir / f"{engine}-refresh-rate-consumers.txt"
     rows = []
     with destination.open("w", encoding="utf-8") as out:
-        out.write(f"/* V2 {engine}: Ghidra pseudocode functions referencing refresh-rate JNI globals. */\n\n")
+        out.write(f"/* V2 {engine}: pseudocode functions referencing refresh-rate globals or their consumers. */\n\n")
         for header, lines in iter_functions(source):
-            hit_lines = [
-                i for i, line in enumerate(lines)
-                if any(symbol in line for symbol in symbols)
-            ]
-            if not hit_lines:
-                continue
             header_match = HEADER.match(header)
             assert header_match is not None
             address, name = header_match.groups()
-            found = sorted({symbol for line in lines for symbol in symbols if symbol in line})
+            global_hits = [
+                i for i, line in enumerate(lines)
+                if any(symbol in line for symbol in globals_)
+            ]
+            call_hits = [] if any(target in name for target in call_targets) else [
+                i for i, line in enumerate(lines)
+                if any(target in line for target in call_targets)
+            ]
+            hit_lines = sorted(set(global_hits + call_hits))
+            if not hit_lines:
+                continue
+            found = sorted({symbol for line in lines for symbol in globals_ if symbol in line})
+            if not any(target in name for target in call_targets):
+                found += sorted({target for line in lines for target in call_targets if target in line})
+            found = sorted(set(found))
             body_chars = sum(len(line) for line in lines)
             mode = "full" if body_chars <= FULL_FUNCTION_LIMIT else "context excerpts"
             rows.append((address.lower(), name, ",".join(found), len(hit_lines), mode))
@@ -91,7 +104,7 @@ def main() -> int:
     summary = [
         "# V2 refresh-rate global consumers",
         "",
-        "Static Ghidra pseudocode extraction only; this does not prove runtime reachability or frame-pacing impact.",
+        "Static Ghidra pseudocode extraction only; reference matches do not prove runtime reachability or frame-pacing impact.",
         "",
     ]
     for engine in ("e161", "e173"):
@@ -105,7 +118,7 @@ def main() -> int:
         summary += [f"## {engine}", "", f"Matching functions: {len(rows)}", ""]
         if rows:
             summary += [
-                "| ELF address | Function | Referenced globals | Matching lines | Export |",
+                "| ELF address | Function | Matched globals/calls | Matching lines | Export |",
                 "|---|---|---|---:|---|",
             ]
             summary += [
@@ -115,7 +128,7 @@ def main() -> int:
         else:
             summary.append("No functions referenced the selected globals.")
         summary.append("")
-        print(f"{engine}: {len(rows)} function(s) reference {', '.join(TARGETS[engine])}")
+        print(f"{engine}: {len(rows)} function(s) reference refresh-rate data or functions")
 
     (args.out / "refresh-rate-consumer-index.md").write_text(
         "\n".join(summary) + "\n", encoding="utf-8"
