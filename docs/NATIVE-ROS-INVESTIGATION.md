@@ -932,6 +932,12 @@ Run #36 artifact `17200564628`, e161 `FUN_02d83ddc` and e173 `FUN_02da4bf8`, lin
 - **UNKNOWN:** numeric values written to +0x7c0 by each transaction task constructor/factory remain unmapped. Conductor POST is confirmed, but its request body and Content-Type remain unknown. Do not attribute launch-auth form helpers to Conductor without a callsite.
 - **PROVENANCE:** Run #39 50248426331, artifact 17204393953; both engines' ros-access-info-vtable-functions.c and ros-access-info-functions.c.
 
+### 14.41 Run #40 — transaction vtable code owners / service-index assignment
+
+- **TOOLING:** APKde commits `cffa6bd` and `7f36070` add `ros-service-task-vtable-xrefs.tsv`. For each engine, the exporter scans references to six vtable starts (four derived transaction task vtables, manager Access Info task, and per-service refresh task), records reference type/address and containing function owner, then decompiles non-thunk code owners into the vtable pseudocode output.
+- **TESTS:** Tests #350 (`50264932585`) passed on `cffa6bd`; Tests #351 (`50265012896`) passed on delimiter-corrected commit `7f36070`.
+- **RUN #40:** Ghidra Run #40 (`50265421218`) is in progress on APKde `main` commit `23fc8a9`. It is expected to produce the new TSV for e161/e173 and code-owner pseudocode. No Run #40 artifact has been observed yet; do not infer service-index values until it is inspected.
+- **NEXT:** inspect vtable references and decompiled owner functions for writes to transaction task `+0x7c0`, constructor/factory paths and per-service refresh creation. If direct code XREFs are absent, extend only the missing owner-resolution path. Do not modify Worker/Supabase/client/APK/native runtime.
 
 ### 14.39 Run #38 body-helper review — form field encoding scope and Conductor boundary
 
