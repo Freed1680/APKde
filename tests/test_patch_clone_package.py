@@ -233,8 +233,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("getReferencesTo(target)", source)
         self.assertIn('"SERVICE_TASK_VTABLE_OWNER"', source)
         self.assertIn('vtable_address_point', source)
-        self.assertIn('{"HeartBeatGameTransactionHttpTask", "03277058", "032770d8"}', source)
-        self.assertIn('{"GetBalanceGameTransactionHttpTask", "032997c8", "03299848"}', source)
+        self.assertIn('{"HeartBeatGameTransactionHttpTask", "03276fe0", "03276ff0"}', source)
+        self.assertIn('{"GetBalanceGameTransactionHttpTask", "03299750", "03299760"}', source)
         self.assertIn('{"manager_access_info_task", "0329cfc8", "0329cfc8"}', source)
         self.assertIn('{"per_service_refresh_task", "032c1f88", "032c1f88"}', source)
 

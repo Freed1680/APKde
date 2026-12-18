@@ -218,24 +218,24 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
             println("SERVICE_INDEX_VTABLE_CONTEXT_EXPORTED " + serviceIndexVtableContextOutput.getAbsolutePath());
 
-            // For the four C++ transaction classes, the object vptr points to the
-            // Itanium ABI address point, 0x80 bytes after the RTTI-prefixed table start.
-            // The two Access Info task tables are custom tables whose start is their
-            // address point. Scan the actual object-facing address points in both cases.
+            // For the four C++ transaction vtables, the symbol marks the ABI header:
+            // offset-to-top followed by the RTTI pointer. The object-facing vptr is the
+            // first virtual-function slot at symbol +0x10. The Access Info task tables
+            // are custom tables whose start is already their address point.
             String[][] taskVtableTargets = programName.contains("e161")
                 ? new String[][] {
-                    {"HeartBeatGameTransactionHttpTask", "03277058", "032770d8"},
-                    {"GetCatalogGameTransactionHttpTask", "032773b0", "03277430"},
-                    {"SessionRestartGameTransactionHttpTask", "03277510", "03277590"},
-                    {"GetBalanceGameTransactionHttpTask", "03277670", "032776f0"},
+                    {"HeartBeatGameTransactionHttpTask", "03276fe0", "03276ff0"},
+                    {"GetCatalogGameTransactionHttpTask", "03277338", "03277348"},
+                    {"SessionRestartGameTransactionHttpTask", "03277498", "032774a8"},
+                    {"GetBalanceGameTransactionHttpTask", "032775f8", "03277608"},
                     {"manager_access_info_task", "0329cfc8", "0329cfc8"},
                     {"per_service_refresh_task", "0329fe30", "0329fe30"}
                 }
                 : new String[][] {
-                    {"HeartBeatGameTransactionHttpTask", "032991b0", "03299230"},
-                    {"GetCatalogGameTransactionHttpTask", "03299508", "03299588"},
-                    {"SessionRestartGameTransactionHttpTask", "03299668", "032996e8"},
-                    {"GetBalanceGameTransactionHttpTask", "032997c8", "03299848"},
+                    {"HeartBeatGameTransactionHttpTask", "03299138", "03299148"},
+                    {"GetCatalogGameTransactionHttpTask", "03299490", "032994a0"},
+                    {"SessionRestartGameTransactionHttpTask", "032995f0", "03299600"},
+                    {"GetBalanceGameTransactionHttpTask", "03299750", "03299760"},
                     {"manager_access_info_task", "032bf120", "032bf120"},
                     {"per_service_refresh_task", "032c1f88", "032c1f88"}
                 };
