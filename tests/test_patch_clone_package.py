@@ -200,9 +200,20 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         for output in (
             "ros-http-method-table.tsv",
             "ros-service-index-callers.tsv",
+            "ros-service-index-vtable-context.tsv",
             "ros-access-info-vtable-functions.c",
         ):
             self.assertIn(output, workflow)
+
+    def test_service_index_vtable_context_export_scans_data_references(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('new File(parent, "ros-service-index-vtable-context.tsv")', source)
+        self.assertIn("ref.getReferenceType().isData()", source)
+        self.assertIn("for (long delta = -0x80; delta <= 0x80; delta += 8)", source)
+        self.assertIn('"02d74cec", "02d72028"', source)
 
 
 if __name__ == "__main__":
