@@ -334,7 +334,7 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **RUN ORDER:** Run #35 completed on snapshot `6270bb3` and predates the method-table TSV exporter and forced helper decompilation. APKde commit `e38d3bf` exports both method pointer tables to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed. Commit `2e07ced` adds forced decompilation for e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc` and both ticket field append helpers; Tests #332 (`50238643180`) passed. Ghidra Run #36 (`50238676508`) is now `in_progress` on commit `2e07ced`, with no artifact yet.
 
 
-### 2026-12-18 — method table and field serialization export running
+### 2026-12-18 — method table and field serialization export results (Run #36)
 
 - APKde commit `e38d3bf` exports selector tables e161 `DAT_0338bfd8` / e173 `DAT_033ae918` to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed.
 - APKde commit `2e07ced` forces targeted decompilation of e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc`, and both `ticket` field append helpers. It creates missing functions only for executable-memory targets.
