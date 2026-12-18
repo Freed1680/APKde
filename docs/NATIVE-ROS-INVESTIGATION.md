@@ -889,3 +889,13 @@ Run #36 artifact `17200564628`, e161 `FUN_02d83ddc` and e173 `FUN_02da4bf8`, lin
 - **CROSS-ENGINE:** e161/e173 code at the same lines has the same behavior.
 
 **Next:** inspect the lifecycle/reset export and all writes that set `datGrowBuffer +0x0c` to zero, especially before the outer CreateTicketSc3 HTTP task is dispatched. Do not conclude cross-request concatenation until those reset points are ruled out.
+
+
+### 14.36 Run #37 exporter failure: caller-writer lifetime bug found and corrected
+
+- **RUN RESULT:** Run #37 (`50241133500`) failed in the combined e161/e173 helper-result export step and produced no artifact. The original job redirected each engine's Ghidra script output to a log file but did not print that file when the script failed, so the exact thrown exception was not captured.
+- **LIKELY ROOT CAUSE FOUND IN SOURCE:** the new service-index caller export block assigned `functionWriter = callerFunctions` inside a try-with-resources, then closed `callerFunctions` at the end of the block without restoring the main `ros-host-result-functions.c` writer. Subsequent `decompile()` calls could therefore write to a closed stream and throw before the method-table TSV and remaining outputs were generated. This is a source-level diagnosis consistent with the failure order, not a stack trace recovered from Run #37.
+- **FIX:** APKde commit `b53ca98` restores `functionWriter = funcs` and resets the `emitted` set immediately after the caller-writer block. Tests #338 (`50242057821`) passed.
+- **DIAGNOSTICS:** APKde commit `7276c5b` prints the last 160 lines of the per-engine Ghidra log when the helper export script fails or a required output is missing. Tests #339 (`50242081978`) passed.
+- **REGRESSION COVERAGE:** commit `898e12b` adds tests for writer restoration and workflow failure diagnostics. The test workflow previously did not trigger on `tests/**`; commit `7434e62` adds that path filter so future changes to the regression tests run automatically. A follow-on Tests run should confirm these new tests actually executed.
+- **NEXT:** after the test run for `tests/**` succeeds, dispatch Run #38 from latest APKde `main`. It must generate both method-table TSVs, service-index caller outputs, lifecycle outputs and helper pseudocode into one artifact. Do not reuse or infer any missing evidence from failed Run #37.
