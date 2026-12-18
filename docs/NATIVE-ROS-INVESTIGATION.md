@@ -701,3 +701,26 @@ The Run #32 artifact `17197300960` includes matching `GameTransactionSessionMgr:
 - **LIMIT:** this proves the service index for this manager-initialization refresh path only. It does not identify the semantic name of index 0, prove indices used by other transaction task classes, or map `Services.ep` strings to numeric indices. The `InitManager(int)` argument is not this service index; it rejects nonzero input before the shown initialization path.
 
 **Next:** after Run #33 resolves manager slot18, compare its route identity with the per-service refresh task's distinct slot13/slot18 targets and trace the service-index source for non-manager transaction task constructors. Static Ghidra evidence only; no runtime protocol wire format or Online success claim.
+
+
+### 14.21 Per-service Access Info response handler fields (Run #32)
+
+Run #32 artifact `17197300960` decompiles the per-service refresh-task success handler in both builds: e161 vtable slot19 `FUN_02d8cee8`; e173 slot19 `FUN_02dadd04`. These are distinct from the outer CreateTicketSc3 slot19 parser.
+
+- **CONFIRMED — generic HTTP envelope:** the shared HTTP response handler first parses the top-level `Status` integer and `Error` metadata (`Code`, `CodeEx`, `Context`, `Location`, `Msg`). When `Status == 1`, it dispatches the parsed property-tree root to the task's slot19 success handler; otherwise it invokes slot20 failure handling. The per-service handler receives that parsed root at its `param_3` and starts from the property list at `param_3 + 0x30`.
+- **CONFIRMED — successful assignment branch:** slot19 searches for `Route`, then a child `assignedServer`. Under `assignedServer`, it reads:
+  - `port`: parsed with `%d` and stored at Access Info record offset `+0x84`.
+  - `id`: parsed with `%d` and stored at record offset `+0x80`.
+  - `url`: value string copied to the record start (maximum 127 bytes plus terminator in this handler).
+  - `serviceAccessToken`: value string; `strlen` must be strictly less than `0x801` (maximum accepted length 2048 bytes), copied to record offset `+0x88`.
+  - The handler also calls e161 `FUN_02d58f58` / e173 `FUN_02d79d74` to copy/process part of the `assignedServer` subtree into record offset `+0x88c`; the exact meaning of that additional substructure is UNKNOWN.
+- **CONFIRMED — success validation:** the assignment handler requires valid integer parsing for `port` and `id`, non-null value nodes for `url` and `serviceAccessToken`, the token length bound above, and non-empty resulting `url` and token buffers. On success it writes `*param_4 = 0` and returns `1`. No explicit numeric range validation for port/id is visible in this helper beyond integer parsing.
+- **CONFIRMED — delay branch:** when the route/assignment path is not present, the handler also recognizes a `Delay` object with `reason` and `delaySeconds`. `delaySeconds` must parse as an integer. Recognized, case-sensitive reason values are:
+  - `NO_SERVER_AVAILABLE`: result code `2`, boolean return `0`.
+  - `GEO_MOVE`: stores `delaySeconds` through the pointer at task `+0xe08`, result code `1`, boolean return `1`.
+  - `NO_SERVERS_INGRESS`: result code `3`, boolean return `0`.
+  Unknown reasons or malformed/missing required values fall through to failure (`*param_4 = -1`, return `0`). The names are confirmed wire values; their higher-level retry/business semantics are not inferred here.
+- **CONFIRMED — engine parity:** e161 and e173 slot19 bodies use the same `Route.assignedServer` / `Delay` field names and control flow, with engine-specific helper addresses. This is stronger than the earlier legacy e173-only note: both V2 engines now have direct parser evidence from the same Run #32 artifact.
+- **LIMIT — raw wire encoding:** the native code parses a memory-backed property tree and strips a namespace prefix before some name comparisons. This proves the field names and value handling but not whether the server must serialize JSON, XML, or another format, nor all casing/namespace rules. `Status`/`Error` are handled by the shared HTTP layer; `Route`/`Delay` are consumed by this per-service slot19 handler. Do not confuse this response with CreateTicketSc3's `Result` envelope.
+
+**Next:** recover manager slot18 and per-service slots13/18 with the pending Ghidra runs; map the exact `Services.ep` candidate identity and nonzero service-index sources; finish outer `+0xe88` buffer ownership. Endpoint path, method, request body encoding, and runtime server compatibility remain unresolved. This is static evidence only; do not implement Custom Server routes yet.
