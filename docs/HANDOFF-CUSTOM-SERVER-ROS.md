@@ -402,3 +402,8 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **INDEX CONSUMER:** transaction GetUrlHostName uses task +0x7c0 to retrieve the corresponding Access Info hostname; ApplyServiceTokenHeader uses either per-service RSACCESS token or session GSTOKEN. Numeric service-index assignment remains unknown.
 - **UNKNOWN:** Conductor request body/Content-Type, numeric service-index writes in transaction constructors/factories, per-request buffer reset and e173 cleanup.
 
+### 2026-12-18 — Run #40 in progress: transaction vtable code owners
+
+- APKde exporter commit `cffa6bd` adds `ros-service-task-vtable-xrefs.tsv` for six transaction/Access Info vtable starts per engine, recording references and containing-function owners and decompiling code owners. Commit `7f36070` corrected TSV tab delimiters. Tests #350 (`50264932585`) and #351 (`50265012896`) both passed.
+- Ghidra Run #40 (`50265421218`) is in progress on APKde `main` commit `23fc8a9`. No artifact/result is available yet.
+- Next: inspect owner pseudocode for constructor/factory writes to service-index field `+0x7c0` and per-service task creation. Keep V-Clean changes on `custom-server-release`; no Worker/Supabase/client/APK/native runtime modifications.
