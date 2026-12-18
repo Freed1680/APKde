@@ -884,3 +884,10 @@
 ## STATUS CORRECTION — manual Tests #399 also blocked at checkout (2026-12-19)
 - Tests #399 (`50377537197`) is now `completed/failure`, but again failed in `actions/checkout@v4` before repository checkout or test commands. The log shows `github.com:443` connection failure and TLS `early EOF` / invalid index-pack; no unittest log exists.
 - Tests #398 and #399 are both infrastructure/network failures, not test assertion failures. Exporter commit `bf359e8` remains unvalidated by Actions. Do not dispatch Ghidra Run #54 until a Tests run successfully checks out and passes. Next retry the Tests workflow once connectivity recovers; keep the existing verified Run #53 evidence usable independently.
+
+
+## CONTINUATION UPDATE — GameTransactions service-path component sources clarified (2026-12-19)
+- **RUN #53 ARTIFACT:** `17261263894` also decompiles e161 `GameTransactionBaseHttpTask::GetServicePath` at `0x027b2ee8` and e173 at `0x027d1000`. The format is `"%s/%d/%s/%s/%s"`.
+- **COMPONENT SOURCE ORDER — CONFIRMED:** component 1 is the NUL-terminated C-string at config pointer e161 `DAT_047afdc0` / e173 `DAT_047e51c0`; component 2 is the 32-bit value at config `+0x10`; components 3–5 come from task virtuals `+0x90`, `+0xa0`, `+0x88`. Base virtuals provide component 3 `GamePlayServices` and component 4 `GameTransactions.asmx`; concrete task endpoint virtual supplies component 5 (`UpdateData`, `GetCatalog`, `SessionRestart`, `GetBalance`). The config string/number's actual runtime values and semantics remain unknown; do not label them `titleId`/`version` without stronger evidence and do not treat the template as a complete URL.
+- **PROTOCOL UPDATE:** commit `9f14a9e26c9492ea12432b580d54a8f772b6c11d` records the five component sources/order and remaining limits.
+- Tests #398/#399 remain checkout/network failures before tests; do not dispatch Ghidra Run #54 until the updated predicate exporter commit has a passing Tests workflow.
