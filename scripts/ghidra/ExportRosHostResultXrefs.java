@@ -218,6 +218,48 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
             println("SERVICE_INDEX_VTABLE_CONTEXT_EXPORTED " + serviceIndexVtableContextOutput.getAbsolutePath());
 
+            // Find code owners that install/use the recovered transaction and Access Info
+            // vtables. Constructor/factory owners are the next evidence layer for mapping
+            // writes to GameTransactionBaseHttpTask +0x7c0 (service index).
+            String[] taskVtableAddresses = programName.contains("e161")
+                ? new String[] {"03277058", "032773b0", "03277510", "03277670", "0329cfc8", "0329fe30"}
+                : new String[] {"032991b0", "03299508", "03299668", "032997c8", "032bf120", "032c1f88"};
+            File taskVtableXrefsOutput = new File(parent, "ros-service-task-vtable-xrefs.tsv");
+            try (BufferedWriter taskVtableWriter = new BufferedWriter(
+                    new FileWriter(taskVtableXrefsOutput, StandardCharsets.UTF_8))) {
+                taskVtableWriter.write("program\\tvtable_address\\tvtable_symbol\\treference_address\\treference_type\\towner_function\\towner_entry\\n");
+                Set<String> emittedOwners = new LinkedHashSet<>();
+                for (String value : taskVtableAddresses) {
+                    Address target = toAddr(value);
+                    Symbol targetSymbol = currentProgram.getSymbolTable().getPrimarySymbol(target);
+                    String targetName = targetSymbol == null ? "" : targetSymbol.getName(true);
+                    ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                    int count = 0;
+                    while (refs.hasNext() && !monitor.isCancelled()) {
+                        Reference ref = refs.next();
+                        Address from = ref.getFromAddress();
+                        Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                        String ownerName = owner == null ? "<no_function>" : owner.getName();
+                        String ownerEntry = owner == null ? "" : owner.getEntryPoint().toString();
+                        taskVtableWriter.write(programName + "\\t" + value + "\\t" +
+                            targetName.replace("\\t", " ") + "\\t" + from + "\\t" +
+                            ref.getReferenceType().getName() + "\\t" +
+                            ownerName.replace("\\t", " ") + "\\t" + ownerEntry + "\\n");
+                        count++;
+                        if (owner != null && !owner.isThunk() &&
+                            !owner.getName().startsWith("_INIT_") &&
+                            !owner.getName().startsWith("_GLOBAL__sub_I_")) {
+                            String ownerKey = owner.getEntryPoint().toString();
+                            if (emittedOwners.add(ownerKey)) {
+                                decompile(owner, "SERVICE_TASK_VTABLE_OWNER");
+                            }
+                        }
+                    }
+                    println("SERVICE_TASK_VTABLE_XREFS " + value + " references=" + count);
+                }
+            }
+            println("SERVICE_TASK_VTABLE_XREFS_EXPORTED " + taskVtableXrefsOutput.getAbsolutePath());
+
             for (String value : helperAddresses) {
                 Address address = toAddr(value);
                 Function function = currentProgram.getFunctionManager().getFunctionAt(address);

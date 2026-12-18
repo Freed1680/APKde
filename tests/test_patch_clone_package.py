@@ -201,6 +201,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             "ros-http-method-table.tsv",
             "ros-service-index-callers.tsv",
             "ros-service-index-vtable-context.tsv",
+            "ros-service-task-vtable-xrefs.tsv",
             "ros-access-info-vtable-functions.c",
         ):
             self.assertIn(output, workflow)
@@ -214,6 +215,18 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("ref.getReferenceType().isData()", source)
         self.assertIn("for (long delta = -0x80; delta <= 0x80; delta += 8)", source)
         self.assertIn('"02d74cec", "02d72028"', source)
+
+
+    def test_service_task_vtable_owner_export_traces_code_xrefs(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('new File(parent, "ros-service-task-vtable-xrefs.tsv")', source)
+        self.assertIn("getReferencesTo(target)", source)
+        self.assertIn('"SERVICE_TASK_VTABLE_OWNER"', source)
+        self.assertIn('"0329cfc8", "0329fe30"', source)
+        self.assertIn('"032bf120", "032c1f88"', source)
 
 
 if __name__ == "__main__":
