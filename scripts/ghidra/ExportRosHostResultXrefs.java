@@ -1025,7 +1025,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     if (block != null && block.isExecute()) targetFunction = createFunction(targetAddress, null);
                 }
                 if (targetFunction == null) {
-                    funcs.write("\\n/* FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\\n");
+                    funcs.write("\n/* FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\n");
                     println("FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1]);
                 } else {
                     decompile(targetFunction, targetInfo[1], funcs, emitted);
