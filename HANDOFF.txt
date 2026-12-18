@@ -704,3 +704,15 @@
 - **RUN #47:** `50357425413` is now `completed/success`; artifact `17255265522` exists but uses old exporter commit `d096de6`, so it does not include the new `SERVICE_TASK_BUILDER_CONSTRUCTOR` output.
 - **RUN #48:** dispatched current APKde `main` as Run #48 (`50359248120`) after Tests #387 passed; workflow `export-ros-option-xrefs.yml`, source test run `50358455366`; latest status at dispatch is `queued`.
 - **NEXT:** wait for #48, inspect artifact for builder constructor pseudocode, determine initial bit3 and any writes before form serialization, then update §§4.4 and 9–10 plus HANDOFF. No changes to Launcher V2 APK, V-Clean, Worker or Supabase.
+
+
+## CONTINUATION UPDATE — GameTransactions internal request serializers mapped (2026-12-19)
+- **SOURCE ARTIFACT:** reused Run #45 artifact `17252381225`; inspected `ros-transaction-task-owner-functions.c` for both e161 and e173 plus `ros-service-index-vtable-context.tsv`. No new Ghidra job was dispatched for this finding.
+- **HEARTBEAT:** `GameTransactionSessionMgr::SendHeartBeat` serializes `NetworkGameTransactions::GameTransactionItems` through `GameTransactionItems::Serialize` into a `RsonWriter`, then passes that writer through the `HeartBeatGameTransactionHttpTask` Configure path. Caller also gates creation using manager heartbeat interval/state.
+- **SESSION RESTART:** `GameTransactionSessionMgr::TriggerSessionRefresh` serializes a `SessionStartTransaction` object via `SessionStartTransaction::Serialize`, then passes it to `GameTransactionBaseHttpTask::Configure` and attaches manager-owned response/state pointers.
+- **GET BALANCE:** `GameTransactionSessionMgr::TriggerGetBalance(bool,bool)` also serializes `SessionStartTransaction`; its two bool arguments are copied into two one-byte fields before serialization.
+- **GET CATALOG:** e173 owner `FUN_027c4b78` / e161 `FUN_027a6bbc` supplies an empty/zero-initialized RsonWriter state to Configure; this does not yet prove the outgoing wire body is empty.
+- **BASE CONFIGURE:** Both e161 and e173 reject nonzero first argument, set transaction service index `+0x7c0` to 0, store second argument at `+0x7c4`, and conditionally apply the RsonWriter through the task's virtual serialization/configuration path. HeartBeat, SessionRestart and GetBalance derive that first argument from manager `+0x10`, so successful configuration requires it to be zero.
+- **LIMIT:** RsonWriter proves only the native serialization abstraction, not JSON wire format. Endpoint paths, HTTP verbs, serialized property names, exact body bytes and response schemas remain unresolved. Protocol §6.4 and unresolved-items list updated accordingly.
+- **PROVENANCE:** Run #45 `17252381225`, e173 `ros-transaction-task-owner-functions.c` lines 1–166, 402–455, 459–674, 678–905; e161 corresponding sections in the same file. e173 vtable context lines 167–298 confirms the task-specific method slots and accessors.
+- **RUN #48:** still `in_progress` with no artifact; log endpoint returns 404. Do not queue another builder export while it remains active. Once its artifact becomes available, inspect `SERVICE_TASK_BUILDER_CONSTRUCTOR` for mode bit3.

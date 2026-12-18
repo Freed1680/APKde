@@ -262,6 +262,22 @@ The method selector is stored at request field +0x4fc. It is distinct from the t
 
 The base transaction ContentType() virtual returns the literal Content-Type: application/text followed by CRLF in the inspected native method. Its final placement/usage in every outgoing GameTransactions request has not been fully traced; do not apply the Conductor form Content-Type to all GameTransactions calls.
 
+
+### 6.4 Recovered transaction request construction (internal serializer layer)
+
+Run #45 artifact `17252381225` exposes more of the manager-side callers in both e161 and e173. This recovers which native serializer objects feed the transaction task, but **does not** recover the complete wire bytes, JSON property names, endpoint path, or response schema.
+
+| Transaction task | Manager caller | Native object serialized into `RsonWriter` | What is confirmed |
+|---|---|---|---|
+| HeartBeatGameTransactionHttpTask | `GameTransactionSessionMgr::SendHeartBeat` | `NetworkGameTransactions::GameTransactionItems` | Calls `GameTransactionItems::Serialize`, then passes the writer to the task's Configure path. The manager applies a heartbeat interval/state gate before creating the task. |
+| SessionRestartGameTransactionHttpTask | `GameTransactionSessionMgr::TriggerSessionRefresh` | `SessionStartTransaction` | Calls `SessionStartTransaction::Serialize`, then passes the writer to `GameTransactionBaseHttpTask::Configure`; associated manager response/state pointers are attached to the task. |
+| GetBalanceGameTransactionHttpTask | `GameTransactionSessionMgr::TriggerGetBalance(bool,bool)` | `SessionStartTransaction` | Also calls `SessionStartTransaction::Serialize`; the two boolean arguments are copied into two one-byte fields of the transaction object before serialization. |
+| GetCatalogGameTransactionHttpTask | manager owner `FUN_027c4b78` (e173) / `FUN_027a6bbc` (e161) | Empty/zero-initialized `RsonWriter` state supplied to Configure | The task is configured without a separately recovered populated transaction object in this owner. Do not infer that the final request has no body until the common serializer path is fully traced. |
+
+The base Configure path in both engines rejects a nonzero first argument, writes service index `0` to task `+0x7c0`, copies its second argument to `+0x7c4`, invokes the task's request configuration path, and applies the supplied RsonWriter data when the task's serializer flags require it. The HeartBeat caller, SessionRestart caller and GetBalance caller all derive that first argument from manager state `+0x10`; successful configuration therefore requires that value to be zero.
+
+**Implementation boundary:** preserve these as distinct internal request-building paths. `RsonWriter` is a native writer abstraction and is not proof that the HTTP body is JSON. Do not invent transaction field names, HTTP verbs, endpoint strings, or response shapes from the serializer class names alone. Those still require the serializer implementations, task accessors, and live or further static wire-path evidence.
+
 ## 7. Response buffering and lifecycle
 
 The shared outer HTTP response reader appends response text at the current datGrowBuffer +0x0c used-size offset, grows the buffer as needed, copies bytes, updates the used size, and writes a NUL terminator when the buffer flag requires it.
@@ -295,8 +311,9 @@ The following is a safe decomposition of the observed contract, not a claim that
 3. Confirm whether any other body fields are appended after the explicit Conductor ticket field; the per-service owner currently shows only ticket.
 4. Resolve response-buffer reset/reuse and e173 teardown behavior.
 5. Recover the business meaning of the first two Conductor route-identity components and the semantics of each Services.Hosts entry.
-6. Complete the optional/nested CreateTicketSc3 response schema and obtain live request/response samples before treating the static parser as a complete server specification.
-7. Confirm the first-run ticket state; the client explicitly sends an empty ticket when the per-service availability flag is clear.
+6. Recover the concrete GameTransactions endpoint paths, HTTP verbs, per-task token predicate, serializer implementations / field names, and full response schemas. Current caller evidence only identifies the internal RsonWriter source objects for HeartBeat, SessionRestart and GetBalance; it does not establish their wire format.
+7. Complete the optional/nested CreateTicketSc3 response schema and obtain live request/response samples before treating the static parser as a complete server specification.
+8. Confirm the first-run ticket state; the client explicitly sends an empty ticket when the per-service availability flag is clear.
 
 ## 11. Evidence provenance
 
@@ -306,5 +323,5 @@ The following is a safe decomposition of the observed contract, not a claim that
 - **Access Info response fields and task vtables:** Runs #20–#21; see §§11–12.
 - **Conductor Route identity / response parser / host selection:** Run #39 (50248426331), artifact 17204393953; see §14.40.
 - **Conductor POST, form Content-Type and ticket body field:** Run #44 (50305823516), artifact 17231207863; see §14.42.
-- **HeartBeat + four transaction service-index mapping:** Run #45 (50350938989), artifact 17252381225; see §14.43.
+- **HeartBeat + four transaction service-index mapping + internal RsonWriter caller objects:** Run #45 (50350938989), artifact 17252381225; see §14.43 and `ros-transaction-task-owner-functions.c` (e161/e173).
 - **HTTP method table and request field helpers:** Run #38 (50242421832), artifact 17202358213; see §§14.37–14.39.
