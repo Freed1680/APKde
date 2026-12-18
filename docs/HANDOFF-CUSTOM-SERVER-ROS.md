@@ -308,6 +308,6 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 ### 2026-12-18 — targeted request method-helper export added
 
 - **TOOLING:** APKde commit `aa59ece` adds decompilation hints for e161 `FUN_02cfbdb0` (method-selector helper) and e173 `FUN_02d9a3e0` (per-service request configuration helper).
-- **TEST:** Tests Run #329 (`50236229506`) was queued on this commit; no result claimed yet.
-- **RUN ORDER:** Run #34 (`50235787665`) remains active on earlier commit `3215935`, so its artifact will not include `aa59ece`. After #34 completes and Tests #329 passes, run one follow-up Ghidra export on latest main to extract method/header mapping. No overlapping Ghidra runs.
+- **TEST:** Tests Run #329 (`50236229506`) completed/success on `aa59ece`.
+- **RUN ORDER:** Run #34 (`50235787665`) remains active on earlier commit `3215935`, so its artifact will not include `aa59ece`. After #34 completes, run one follow-up Ghidra export on latest main to extract method/header mapping. No overlapping Ghidra runs.
 - **LIMIT:** method selector `2` remains unmapped; no HTTP verb or server endpoint inferred. No Worker/Supabase/client/APK/native runtime changes.

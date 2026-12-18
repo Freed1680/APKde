@@ -754,9 +754,9 @@ The Run #33 export (`17199157148`) contains the full e161 per-service refresh co
 **Next:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify method selector mapping and confirm e173 header behavior. Keep this partial request-configuration evidence separate from the unresolved per-service slot13/18 endpoint/identity and raw wire format.
 
 
-### 14.25 Targeted request method-helper export (Tests #329 pending)
+### 14.25 Targeted request method-helper export (Tests #329 passed)
 
 - **IMPLEMENTED (analysis tooling only):** APKde commit `aa59ece` adds `FUN_02cfbdb0` (e161 method-selector mapper) and `FUN_02d9a3e0` (e173 per-service request configuration helper) to the targeted function-decompilation hints.
-- **TEST:** Tests Run #329 (`50236229506`) was queued on commit `aa59ece` when this note was written; no pass result is claimed yet.
-- **NEXT:** after Tests #329 passes and Run #34 completes, dispatch one subsequent Ghidra export on the latest main commit to recover these helper bodies. Do not overlap equivalent Ghidra exports; Run #34 was dispatched before this script change and therefore does not contain it.
+- **TEST:** Tests Run #329 (`50236229506`) completed/success on commit `aa59ece`.
+- **RUN ORDER:** Ghidra Run #34 (`50235787665`) remains in progress on earlier commit `3215935`, so its artifact will not include this script update. After Run #34 completes, dispatch one follow-up export on latest main to recover these helpers. Do not overlap equivalent Ghidra exports.
 - **LIMIT:** these are reverse-engineering tooling changes only; no native binary/runtime or server code changed.
