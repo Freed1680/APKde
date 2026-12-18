@@ -16,6 +16,10 @@ CALL_TARGETS = {
     "e161": ("FUN_019c5558", "FUN_02094b70"),
     "e173": ("FUN_019e0bd0", "FUN_020b179c"),
 }
+EXACT_FUNCTION_ADDRESSES = {
+    "e161": {"007e8a98", "019c1784", "019c1898"},
+    "e173": {"007eecb8", "019dcdfc", "019dcf10"},
+}
 CONTEXT_LINES = 45
 FULL_FUNCTION_LIMIT = 120_000
 
@@ -75,12 +79,15 @@ def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, 
                 i for i, line in enumerate(lines)
                 if any(target in line for target in call_targets)
             ]
-            hit_lines = sorted(set(global_hits + call_hits))
+            address_hit = address.lower() in EXACT_FUNCTION_ADDRESSES[engine]
+            hit_lines = sorted(set(global_hits + call_hits + ([0] if address_hit else [])))
             if not hit_lines:
                 continue
             found = sorted({symbol for line in lines for symbol in globals_ if symbol in line})
             if not any(target in name for target in call_targets):
                 found += sorted({target for line in lines for target in call_targets if target in line})
+            if address_hit:
+                found.append("EXACT_ADDRESS")
             found = sorted(set(found))
             body_chars = sum(len(line) for line in lines)
             mode = "full" if body_chars <= FULL_FUNCTION_LIMIT else "context excerpts"
