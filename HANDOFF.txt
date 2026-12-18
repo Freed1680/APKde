@@ -951,7 +951,7 @@
 
 ## CONTINUATION UPDATE — Ghidra Run #54 dispatched after Tests pass (2026-12-19)
 - Tests #404 (`50384919024`) completed successfully on branch `main`, commit `26462b831961d3e17abaea48747ecc0b802a1378`. This is the first passing Tests run after the exporter/test updates; it covers the request-header helper targets, required-output checks, and upload wiring.
-- Dispatched `export-ros-option-xrefs.yml` once on `main`: Run #54, id `50385079185`. It is queued at the latest status check. Do not dispatch another export while #54 is queued/running.
+- Dispatched `export-ros-option-xrefs.yml` once on `main`: Run #54, id `50385079185`. Latest status: `in_progress`; `get_run_log` currently returns GitHub 404 for the active job and no artifact is listed yet. Do not dispatch another export while #54 is running.
 - After #54 completes, inspect both e161/e173 `ros-rlinit-callers.tsv`, `ros-rlinit-callers.c`, `ros-rsonwriter-helper-functions.c`, and `ros-http-header-helper-functions.c` from its artifact. Confirm outputs are complete and decompiles succeeded before updating the protocol with further findings. Continue tracing the actual HTTP send path; do not equate request-config staging with wire serialization. No server implementation or out-of-scope repo changes.
 
 ## CONTINUATION CHECK — earlier Actions checkout outage (2026-12-19; superseded)
