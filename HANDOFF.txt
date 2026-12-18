@@ -900,6 +900,12 @@
 - Tests #398/#399 remain network failures before test commands; latest exporter commit `bf359e8` remains unvalidated and Run #54 remains gated on a passing Tests workflow.
 
 
+## STATUS CORRECTION — Tests #400/#401 blocked at checkout; new exports remain unvalidated (2026-12-19)
+- Tests #400 (`50378433171`, commit `e2a1731`) and #401 (`50378457360`, commit `f3738e0`) are now `completed/failure`. Both failed in `actions/checkout@v4` before repository checkout/test commands because the runner could not connect to `github.com:443`; neither produced `unittest.log`.
+- These are infrastructure/network failures, not assertion/compile failures. The new `rlInit` caller and `RsonWriter` helper exporter code is committed, but its regression tests and Ghidra execution are unvalidated by Actions. Do not dispatch Run #54 until an Actions Tests run can checkout and pass.
+- Latest research commits: exporter `e2a1731872ed62698c941d6e0b01c9202dc397af`; workflow/tests `f3738e0135b25845a058078548bb6974f5f60a1e`; current HANDOFF update is this append. No implementation or out-of-scope repo changes.
+
+
 ## CONTINUATION UPDATE — targeted rlInit caller and RsonWriter helper exports added (2026-12-19)
 - **EXPORTER COMMIT:** `e2a1731872ed62698c941d6e0b01c9202dc397af` adds direct code-XREF export for `rlInit` (e161 `0x02d43ac4`, e173 `0x02d648e0`) into `ros-rlinit-callers.tsv` and caller pseudocode into `ros-rlinit-callers.c`. This should reveal the source and values passed as `rlTitleId* param_3`.
 - **RSONWRITER EXPORT:** same commit adds pseudocode targets for three helpers used by GameTransactions serializers: e161 `FUN_028ab134`, `FUN_028ab7c4`, `FUN_028abc4c`; e173 `FUN_028c9270`, `FUN_028c9900`, `FUN_028c9d88`. Output: `ros-rsonwriter-helper-functions.c`. These should clarify container finish and named-value write operations but do not prejudge final wire encoding.
