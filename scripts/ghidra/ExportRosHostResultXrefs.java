@@ -280,10 +280,13 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     }
                     Function function = currentProgram.getFunctionManager().getFunctionAt(target);
                     if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(target);
-                    // The launch-credential vtable contains several executable slots that Ghidra
-                    // did not define as functions. Recover only those executable entries; never
-                    // turn data/RTTI pointers into functions.
-                    if (function == null && ("launch_credential_task".equals(vtableRole) ||
+                    // Recover only targeted executable entries that Ghidra did not define
+                    // as functions; never turn data/RTTI pointers into functions. The manager
+                    // Access Info task's slot 18 is called by the shared slot-14 candidate builder
+                    // to supply its final Services.ep identity component.
+                    boolean managerServiceIdentity = "manager_access_info_task".equals(vtableRole) && slot == 18;
+                    if (function == null && (managerServiceIdentity ||
+                        "launch_credential_task".equals(vtableRole) ||
                         "launch_credential_http_request_task".equals(vtableRole) ||
                         "create_ticket_http_task".equals(vtableRole) ||
                         "create_ticket_http_task_http_base".equals(vtableRole))) {
