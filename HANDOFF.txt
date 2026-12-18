@@ -842,3 +842,11 @@
 - **TESTS #397:** manually dispatched Tests workflow after the exporter-window change, run `50375044218`, queued at dispatch. This is the single validation run for commit `282119f`; check its final status before dispatching another test.
 - **NEXT:** after #397 passes, run `export-ros-option-xrefs.yml` once using source run `50362682802`; inspect the newly extended context in e161/e173. Map Configure's `this` vptr to slot `+0xa8` and ApplyServiceTokenHeader's actual receiver to slot `+0x110`; do not infer these from the prior candidate labels. Update protocol only if exact virtual targets are identified.
 - No server implementation. No V-Clean, Worker, or Supabase changes.
+
+
+## CONTINUATION UPDATE — extended vtable export tests passed; Run #53 queued (2026-12-19)
+- **TESTS #396:** push-triggered run `50374999475` completed/success on exporter-window commit `282119f`. This is the definitive validation for the range change. A redundant manual Tests run #397 (`50375044218`) is also in progress; no further test dispatch is needed.
+- **RUN #53:** dispatched `export-ros-option-xrefs.yml` on `main` using source run `50374999475`; workflow run ID `50375140300`, queued at dispatch. Artifact should contain vtable context rows through relative offset `+0x180` for both e161 and e173.
+- **NEXT:** inspect the new `ros-service-index-vtable-context.tsv`, especially offsets `+0xa8` and `+0x110` for each relevant AP. Establish which AP is used by `GameTransactionBaseHttpTask::Configure` and by `ApplyServiceTokenHeader` through the actual call/receiver context, not merely nearby vtable addresses. The GetHttpVerb association and token predicate remain unresolved until proven.
+- **DOC STATUS:** protocol commit `71ebec82f6f995ab1c35bb8ae3879815b3cc1361` already records the exact selector setter chain. No protocol update based on Run #53 yet.
+- No server implementation. No V-Clean, Worker, or Supabase changes.
