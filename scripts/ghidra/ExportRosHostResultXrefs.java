@@ -796,7 +796,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
 
             // Each concrete transaction owner writes its primary task vptr at object offset 0.
             // The same primary address point has ApplyServiceTokenHeader at +0xe8; that method's
-            // virtual predicate call reads this vptr at +0x110. These are the verified +0x110
+            // virtual predicate call reads this vptr at vtable byte offset +0x110. These are the verified +0x110
             // cells for the four concrete manager tasks, not the earlier GetUrlHostName-relative
             // candidates. ApplyServiceTokenHeader uses the predicate's low bit: 1 => GSTOKEN,
             // 0 => RSACCESS. Export the exact targets so their constant return values stay auditable.
