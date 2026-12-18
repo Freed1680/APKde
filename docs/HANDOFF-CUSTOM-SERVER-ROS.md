@@ -329,9 +329,9 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 ### 2026-12-18 — request field append helpers added to exporter
 
-- **CONFIRMED (Run #34 artifact `17200645370` callsites):** per-service refresh constructor uses e161 `FUN_02cfcd00(task+0xa0, "ticket", value, length)` and e173 `FUN_02d1db1c(task+0xa0, "ticket", value, length)` to append the service-indexed ticket field. These helper bodies have not yet been inspected, so URL/form escaping is not established.
+- **CONFIRMED (Run #36 artifact `17200564628`):** per-service field append helpers e161 `FUN_02cfcd00` / e173 `FUN_02d1db1c` build a `"%s%s="` key prefix, append the key through e161 `FUN_02cfcdec` / e173 `FUN_02d1dc08`, then append nonempty value bytes via e161 `FUN_02cfd0b0` / e173 `FUN_02d1decc`; field counter `+0x5dc` increments. Encoding and escaping remain unresolved.
 - **TOOLING:** APKde commit `9a3fca3` adds these two per-engine helper names to Ghidra decompilation hints. Tests #330 (`50238049708`) completed/success on this commit.
-- **RUN ORDER:** Run #35 completed on snapshot `6270bb3` and predates the method-table TSV exporter and forced helper decompilation. APKde commit `e38d3bf` exports both method pointer tables to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed. Commit `2e07ced` adds forced decompilation for e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc` and both ticket field append helpers; Tests #332 (`50238643180`) passed. Ghidra Run #36 (`50238676508`) is now `in_progress` on commit `2e07ced`, with no artifact yet.
+- **RUN #36 COMPLETE:** Run #36 (`50238676508`) succeeded on snapshot `2e07ced`; artifact `17200564628` (395.9 KB) contains the request setup and field append pseudocode. The selector-table TSVs were generated according to the logs but omitted from the artifact upload, so selector 2's string remains unavailable.
 
 
 ### 2026-12-18 — method table and field serialization export results (Run #36)
@@ -347,7 +347,7 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 - APKde commit `f6b403e` adds lifecycle decompilation targets: e161 `FUN_02d511e8` / `FUN_02d52b9c`, e173 `FUN_02d739b8`. The e161 init path registers `LAB_02d511e8` with `__cxa_atexit`, allowing init and cleanup to be inspected together with response-buffer globals.
 - Tests #333 (`50239377669`) completed/success on `f6b403e`.
-- Run #36 (`50238676508`) remains active on earlier snapshot `2e07ced`; it does not include this lifecycle export change. After #36 closes, dispatch one follow-up Ghidra run on latest main.
+- Run #36 (`50238676508`) completed on earlier snapshot `2e07ced`, so its artifact does not include lifecycle targets from `f6b403e`. The next latest-main Ghidra run will include those init/cleanup targets.
 - **LIMIT:** no response-buffer ownership conclusion yet. Outer task `+0xe88` remains a confirmed `datGrowBuffer*`; construction/destruction/reuse/lifetime remain unknown.
 
 
@@ -356,7 +356,7 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **CONFIRMED (Run #34 artifact `17200645370`):** `GameTransactionBaseHttpTask::ApplyServiceTokenHeader(int)` e161 `027b3928` / e173 `027d1a40` compares its integer argument with the manager's current service index (`DAT_047972f8` / `DAT_047cc6f8`) and requires Access Info state `3` (`DAT_04797ba4` / `DAT_047ccfa4`). The actual record pointer is separate (`DAT_047972fc` / `DAT_047cc6fc`); when that pointer and its token at `+0x88` are nonempty, it adds `Authorization: RSACCESS token={serviceAccessToken}` via e161 `FUN_02cfca04` / e173 `FUN_02d1d820`. If `UsesGSToken` (vtable `+0x110`) is true, it instead reads `GameTransactionSessionMgr::Get()+0xc0` and adds `Authorization: GSTOKEN token={sessionToken}`.
 - **CONFIRMED:** `GetUrlHostName` e161 `027b2dd8` / e173 `027d0ef0` reads an integer at task `+0x7c0`, compares it against the manager's current service index, then returns the corresponding Access Info URL/base field when the record is ready. This shows service-scoped index use for both host and Authorization token selection.
 - **LIMIT:** no semantic names for nonzero index values are proven; individual task classes can select GSToken by their virtual flag. Do not confuse service index with `netHttpRequest +0x4fc` HTTP-method selector.
-- **NEXT:** export XREF callsites of `ApplyServiceTokenHeader` and trace `+0x7c0` initialization/nonzero service-index sources. No Worker/Supabase/client/APK/native runtime changes.
+- **NEXT:** APKde commit `a0157f6` adds caller XREF export for `ApplyServiceTokenHeader` and `GetUrlHostName` in both engines; Tests #334 (`50239954488`) passed. Inspect `ros-service-index-callers.tsv` and decompiled caller owners in the next Ghidra artifact to map task classes and nonzero service-index propagation. No Worker/Supabase/client/APK/native runtime changes.
 
 
 ### 2026-12-18 — outer response buffer global backing object confirmed
@@ -365,4 +365,4 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **BUFFER TYPE:** shared HTTP slot15 e161 `FUN_02d83ddc` / e173 `FUN_02da4bf8` treats `task+0xe88` as `rage::datGrowBuffer*` and appends HTTP response text. Thus the outer CreateTicketSc3 task's `+0xe88` points to a global/static backing object (`DAT_04795e00` / `DAT_047cb200`), not an inline body string.
 - **INIT EVIDENCE:** e161 `_INIT_126` initializes `DAT_047957c0` and grow-buffer object `DAT_04795e00` (including initial capacity/bookkeeping values) and registers `LAB_02d511e8` through `__cxa_atexit`. e173 XREFs confirm `_INIT_126` writes `DAT_047cb200`; the e173 initializer/cleanup counterpart is still to be decompiled.
 - **LIFETIME UNKNOWN:** cleanup callback body, exact destruction timing, and whether the grow buffer is reset/reused per request are not yet proven. Do not claim buffer lifecycle complete.
-- **TOOLING / NEXT:** APKde commit `f6b403e` adds lifecycle targets (e161 `02d511e8`, init owner `02d52b9c`; e173 init owner `02d739b8`); Tests #333 (`50239377669`) passed. Run #36 (`50238676508`) is still active on earlier snapshot `2e07ced`; after #36 ends, run a latest-main Ghidra export covering method table/serializer + lifecycle. No Worker/Supabase/client/APK/native runtime changes.
+- **TOOLING / NEXT:** APKde commit `f6b403e` adds lifecycle targets (e161 `02d511e8`, init owner `02d52b9c`; e173 init owner `02d739b8`); Tests #333 (`50239377669`) passed. The next Ghidra export on latest main includes these targets with method-table TSVs, request append/query helpers and service-index caller XREFs. Exact buffer cleanup/reset/reuse remains unknown. No Worker/Supabase/client/APK/native runtime changes.
