@@ -850,3 +850,8 @@
 - **NEXT:** inspect the new `ros-service-index-vtable-context.tsv`, especially offsets `+0xa8` and `+0x110` for each relevant AP. Establish which AP is used by `GameTransactionBaseHttpTask::Configure` and by `ApplyServiceTokenHeader` through the actual call/receiver context, not merely nearby vtable addresses. The GetHttpVerb association and token predicate remain unresolved until proven.
 - **DOC STATUS:** protocol commit `71ebec82f6f995ab1c35bb8ae3879815b3cc1361` already records the exact selector setter chain. No protocol update based on Run #53 yet.
 - No server implementation. No V-Clean, Worker, or Supabase changes.
+
+
+## STATUS CORRECTION — Tests #397 settled; Run #53 still active (2026-12-19)
+- Tests #397 (`50375044218`) is now `completed/success`; this supersedes the interim in-progress note in lines 846-847. Tests #396 and #397 both pass on commit `282119f`.
+- Run #53 (`50375140300`) remains `in_progress`; `list_artifacts` returns no artifact yet. Do not dispatch a duplicate export while this run remains active.
