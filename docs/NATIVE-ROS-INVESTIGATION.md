@@ -931,6 +931,8 @@ Run #36 artifact `17200564628`, e161 `FUN_02d83ddc` and e173 `FUN_02da4bf8`, lin
 - **CONFIRMED — transaction consumption:** GameTransactionBaseHttpTask::GetUrlHostName reads the task service index from this+0x7c0, looks up the corresponding Access Info record, and returns its hostname only when the record is valid. ApplyServiceTokenHeader selects either Authorization: RSACCESS token=<service token> from the per-service record or Authorization: GSTOKEN token=<session manager token> based on a task virtual predicate.
 - **UNKNOWN:** numeric values written to +0x7c0 by each transaction task constructor/factory remain unmapped. Conductor POST is confirmed, but its request body and Content-Type remain unknown. Do not attribute launch-auth form helpers to Conductor without a callsite.
 - **PROVENANCE:** Run #39 50248426331, artifact 17204393953; both engines' ros-access-info-vtable-functions.c and ros-access-info-functions.c.
+- **PARALLEL MANAGER HOST SELECTOR:** manager_access_info_task slot13 (`02d8c014` e161 / `02dace30` e173) also calls slot14, wildcard-matches the same Services.ep table and returns matching Services.h. Its no-match fallback is different from the per-service path: the manager-level e161 initialization registers the option key `rosHost`; slot13 uses its configured value when nonempty, otherwise the hard-coded `roscaelifer.thevakhovske.eu.org`, and may combine it with a manager prefix at state `+0x20c`. Keep this separate from the per-service fallback `conductor-<domain>.ros.rockstargames.com`.
+
 
 ### 14.41 Run #40 — transaction vtable code owners / service-index assignment
 
