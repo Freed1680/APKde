@@ -324,3 +324,11 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 
 - **RUN #35 REQUEST METHOD FOLLOW-UP:** APKde Run #35 (`50237059759`) was queued after Run #34 closed, on latest main including `aa59ece`. It exports e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify the literal HTTP method mapping and cross-engine request header/body configuration. No result claimed yet.
+
+
+### 2026-12-18 — request field append helpers added to exporter
+
+- **CONFIRMED (Run #34 artifact `17200645370` callsites):** per-service refresh constructor uses e161 `FUN_02cfcd00(task+0xa0, "ticket", value, length)` and e173 `FUN_02d1db1c(task+0xa0, "ticket", value, length)` to append the service-indexed ticket field. These helper bodies have not yet been inspected, so URL/form escaping is not established.
+- **TOOLING:** APKde commit `9a3fca3` adds these two per-engine helper names to Ghidra decompilation hints. Tests #330 (`50238049708`) completed/success on this commit.
+- **RUN ORDER:** Run #35 (`50237059759`) is still active on earlier commit `6270bb3` and does not include `9a3fca3`. After #35 finishes, dispatch one latest-main Ghidra export for method selector + e173 request config + both field append helpers together.
+- **UNKNOWN:** method selector 2 mapping; exact URL encoding/escaping and form-body layout; no HTTP verb claim. The confirmed e161 Content-Type header does not by itself establish serialization. No Worker/Supabase/client/APK/native runtime changes.

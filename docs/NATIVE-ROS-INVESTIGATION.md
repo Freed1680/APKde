@@ -811,3 +811,14 @@ The prefix arguments used by the shared Access Info slot14 builder are not arbit
 - **UNKNOWN:** exact contents and semantic field names of those `rlTitleId` fields, whether the string is a canonical title name/identifier, and the runtime integer value. No literal title-specific URL can be supplied from this artifact.
 
 This narrows the provenance of the path prefix but does not alter the existing route, verb, or wire-format limits.
+
+
+### 14.30 Per-service request field append helpers — export queued
+
+- **CONFIRMED — callsites (Run #34 artifact `17200645370`):** e161 per-service refresh constructor adds the `ticket` field using `FUN_02cfcd00(task+0xa0, "ticket", value, length)`; e173 counterpart uses `FUN_02d1db1c(task+0xa0, "ticket", value, length)`. Both receive the service-indexed ticket value already identified in §14.24. These are role-specific field-append helper addresses; their encoding semantics are not established by the callsite alone.
+- **IMPLEMENTED (analysis tooling only):** APKde commit `9a3fca3` adds decompilation hints for e161 `FUN_02cfcd00` and e173 `FUN_02d1db1c` to inspect the key/value append and body serialization logic.
+- **TEST:** Tests Run #330 (`50238049708`) completed/success on commit `9a3fca3`.
+- **RUN ORDER:** Ghidra Run #35 (`50237059759`) is still in progress on earlier commit `6270bb3`; it does not include the new field-helper hints from `9a3fca3`. Once Run #35 finishes, dispatch one follow-up export using latest main so method selector, e173 request config and both field-append helpers are inspected together.
+- **UNKNOWN:** URL encoding rules, escaping of key/value bytes, whether values are joined as `key=value&...`, charset behavior, and exact HTTP method. `application/x-www-form-urlencoded; charset=utf-8` is already confirmed on e161, but that header by itself does not prove the serializer implementation.
+
+No native runtime, application, Worker, Supabase or server code changed.
