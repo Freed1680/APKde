@@ -52,6 +52,7 @@ def _excerpt(lines: list[str], hits: list[int]) -> list[str]:
 
 
 def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, str, str, int, str]]:
+    out_dir.mkdir(parents=True, exist_ok=True)
     symbols = TARGETS[engine]
     destination = out_dir / f"{engine}-refresh-rate-consumers.txt"
     rows = []
