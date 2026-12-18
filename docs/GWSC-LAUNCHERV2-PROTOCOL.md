@@ -257,7 +257,7 @@ The native ApplyServiceTokenHeader helper uses a task virtual predicate (UsesGST
 
     Authorization: GSTOKEN token=<session-manager-token>
 
-The client checks that the relevant Access Info state is ready (state value 3) and that required host/token fields are non-empty. Do not assume every transaction uses the same Authorization scheme; the task's virtual predicate determines it.
+The client checks that the relevant Access Info state is ready (state value 3) and that required host/token fields are non-empty. `ApplyServiceTokenHeader` calls a task virtual predicate at vtable byte offset `+0x110`; its boolean result selects the two schemes above. The current artifacts establish the branch behavior but do not yet identify the concrete predicate target/value for each of the four traced transaction classes. Do not assume every transaction uses the same Authorization scheme.
 
 ### 6.3 HTTP method selector
 
@@ -325,7 +325,7 @@ The following is a safe decomposition of the observed contract, not a claim that
 2. Confirm whether any other body fields are appended after the explicit Conductor ticket field; the per-service owner currently shows only ticket.
 3. Resolve response-buffer reset/reuse and e173 teardown behavior.
 4. Recover the business meaning of the first two Conductor route-identity components and the semantics of each Services.Hosts entry.
-5. Recover the concrete GameTransactions endpoint paths, HTTP verbs, per-task token predicate, serializer implementations / field names, and full response schemas. Current caller evidence only identifies the internal RsonWriter source objects for HeartBeat, SessionRestart and GetBalance; it does not establish their wire format.
+5. Recover the concrete GameTransactions endpoint paths, HTTP verbs, per-task token predicate target at vtable offset `+0x110`, serializer implementations / field names, and full response schemas. Current caller evidence only identifies the internal RsonWriter source objects for HeartBeat, SessionRestart and GetBalance; it does not establish their wire format.
 6. Complete the optional/nested CreateTicketSc3 response schema and obtain live request/response samples before treating the static parser as a complete server specification.
 7. Confirm the first-run ticket state; the client explicitly sends an empty ticket when the per-service availability flag is clear.
 
