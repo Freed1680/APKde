@@ -661,3 +661,15 @@ A focused follow-up of the outer task's inherited lifecycle slots in artifact `1
 
 **Next target:** determine whether the `datGrowBuffer` retained at `+0xe88` is only an accumulator/logging mirror or is also consumed later by completion code, and map generated `Services.ep` identities to transaction service indices. The direct response-buffer role is now confirmed; exact buffer lifetime/ownership and any further readers remain to be traced. Static Ghidra evidence only; no backend/client/runtime changes and no live Online claim.
 These findings refine the `Result` contract and prove one manager Access Info host-routing path, but do not establish the full server API or numeric service-index mapping. No live ROS response was captured and no Online success is claimed. Do not change Worker/Supabase/client/native implementation based only on this static mapping.
+
+
+### 14.18 Access Info observer callback dispatch arguments (Run #31 artifact follow-up)
+
+A focused reread of the observer traversal in Run #31 artifact `17195920548` narrows the callback invocation interface in both V2 engines:
+
+- **CONFIRMED — traversal owner:** e161 `FUN_027ae1c8` and e173 `FUN_027cc2e0` contain the Access Info observer-list traversal. In the state branch `DAT_04795e38 == 2` (e161) / `DAT_047cb238 == 2` (e173), the code initializes local pointer `local_c0` to `&DAT_032a31d0` (e161) / `&DAT_032c5328` (e173).
+- **CONFIRMED — callback argument shape:** for a regular observer node, the function pointer stored at node offset `+8` is invoked with `&local_c0` (the address of that local pointer variable). The traversal advances through the node link at `+0x10`. Therefore the callback does not receive the `datGrowBuffer*` at task `+0xe88` directly through this call site; the callback receives a pointer to a local pointer initialized to an engine-specific object address.
+- **UNKNOWN — callback meaning:** the exact type/role of `DAT_032a31d0` / `DAT_032c5328`, whether callbacks replace or otherwise inspect the local pointer, and whether any candidate callback later accesses the response buffer are not established by this call site. Candidate functions registered in startup are e161 `FUN_02d8d89c` / `FUN_02dbc374` and e173 `FUN_02dde108`; the Run #31 artifact contains the registration/dispatch context but not their dedicated decompilations.
+- **NEXT:** inspect those callback bodies and all reads/lifetime operations for the response `datGrowBuffer*` using Ghidra Run #32 (`50229587880`) when its artifact becomes available. Continue to keep the observer callback interface separate from the response-buffer pointer until a direct data-flow edge proves a relationship.
+
+This is static pseudocode from e161/e173, not runtime tracing. It does not complete the ROS wire contract and does not justify Worker, Supabase, APK, or native-runtime changes.
