@@ -119,7 +119,7 @@ class ELF64:
         strings = self.data[str_header[3]:str_header[3] + str_header[4]]
         result = []
         for name, sh_type, sh_addr, sh_offset, sh_size in headers:
-            end = strings.find(b"\\x00", name)
+            end = strings.find(b"\x00", name)
             section_name = strings[name:end].decode("utf-8", errors="replace") if end >= 0 else ""
             result.append((section_name, sh_type, sh_addr, sh_offset, sh_size))
         return result
@@ -191,7 +191,7 @@ def extract(root: Path, out: Path) -> None:
                     report.append(f"| {name} | 0x{sh_addr:x}-0x{sh_addr + sh_size:x} | 0x{sh_offset:x} | 0x{sh_size:x} | {sh_type} |")
                     lines.append(f"SECTION {name} addr=0x{sh_addr:x} offset=0x{sh_offset:x} size=0x{sh_size:x} type={sh_type}")
             report.append("")
-            (out / f"{engine}-vtable-slots.txt").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            (out / f"{engine}-vtable-slots.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
             continue
         report += [
             "| Slot | Slot VA | Raw qword | Relocation | Candidate target | Executable PT_LOAD? |",
