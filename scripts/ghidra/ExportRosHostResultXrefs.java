@@ -151,8 +151,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 // CreateTicketSc3 response-to-ticket-buffer follow-up helpers (version-specific).
                 "FUN_02da0fc4", "FUN_02d801a8",
                 // Launch-credential HTTP task configuration/request-path helpers.
-                // Independently recovered per engine; export to inspect response-body plumbing.
+                // Independently recovered per engine; export to inspect request/response plumbing.
                 "FUN_02d795c4", "FUN_02da8324",
+                // Per-service Access Info request configuration helpers and method selector mapper.
+                "FUN_02d9a3e0", "FUN_02cfbdb0",
                 // Discover named task framework completion candidates, not just enqueue.
                 "rlTaskBase::Update", "rlTaskBase::Complete", "rlTaskBase::Process",
                 "rlHttpTask::Update", "rlHttpTask::Complete", "rlHttpTask::Process",
