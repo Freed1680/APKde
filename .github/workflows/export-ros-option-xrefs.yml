@@ -161,6 +161,7 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-method-table.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-service-index-callers.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-service-index-callers.c
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-service-index-vtable-context.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-vtable-xrefs.tsv
