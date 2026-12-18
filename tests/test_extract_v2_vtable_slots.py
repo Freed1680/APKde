@@ -35,6 +35,11 @@ class ELF64VTableSlotTests(unittest.TestCase):
             self.assertTrue(rows[8][5])
             self.assertFalse(rows[7][5])
 
+            elf.relocations[0x1080] = type("Reloc", (), {"kind": 1027, "symbol_index": 0, "addend": 0x1088})()
+            relocation_rows = list(elf.relocation_slots(0x1040, count=9))
+            self.assertEqual(relocation_rows[8][3], 0x1088)
+            self.assertTrue(relocation_rows[8][4])
+
 
 if __name__ == "__main__":
     unittest.main()
