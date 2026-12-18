@@ -920,3 +920,8 @@
 - **WORKFLOW/TEST WIRING:** commit `f3738e0135b25845a058078548bb6974f5f60a1e` marks all three new outputs required and uploads them; adds regression test `test_rlinit_callers_and_rsonwriter_helpers_are_exported`.
 - **TEST RUNS:** push-triggered Tests #400 (`50378433171`, commit `e2a1731`) and #401 (`50378457360`, commit `f3738e0`) were both `in_progress` at last check. They are duplicate queued/push validations; do not dispatch another Tests run. Do not dispatch Ghidra Run #54 until at least one run passes and a successful checkout is confirmed.
 - **NEXT:** inspect #400/#401 final status; after one pass, dispatch `export-ros-option-xrefs.yml` once with that passing run as `source_run`, then inspect the new per-engine output files. No server implementation; no V-Clean, Worker, Supabase changes.
+
+
+## STATUS CORRECTION — Tests #400/#401 finalized as checkout/network failures (2026-12-19)
+- The interim line 921 status `in_progress` is superseded: Tests #400 (`50378433171`) and #401 (`50378457360`) are both `completed/failure`. Both failed in `actions/checkout@v4` before checkout/test commands because the runner could not connect to `github.com:443`; no `unittest.log` was produced.
+- New exporter commit `e2a1731` and workflow/test wiring commit `f3738e0` are still unvalidated by Actions. Do not dispatch Ghidra Run #54 until a Tests run can checkout and pass. There is no active Tests run at the latest status check.
