@@ -246,7 +246,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('{"manager_access_info_task", "0329cfc8", "0329cfc8"}', source)
         self.assertIn('{"per_service_refresh_task", "032c1f88", "032c1f88"}', source)
         self.assertIn('taskName.equals("per_service_refresh_task")', source)
-        self.assertIn('callee.getName().contains("rlHttpTask")', source)
+        self.assertIn('calleeName.contains("rlHttpTask")', source)
         self.assertIn('"SERVICE_TASK_DIRECT_CALLEE"', source)
         self.assertIn('nested.getName().equals("FUN_02d1c704")', source)
 

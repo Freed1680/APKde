@@ -635,3 +635,9 @@
 - **REGRESSION TEST ADDED:** `tests/test_patch_clone_package.py` now asserts the per-service direct-callee export path and reset-helper targets.
 - **TEST STATUS:** the push-triggered Tests run #384 (`50355317823`) and manually dispatched Tests run #385 (`50355353342`) are both `in_progress` on commit `b24aa94`. These are duplicate test runs; do not start another Tests run. Wait for either verified result before exporting.
 - **NEXT ACTION:** once Tests #384 or #385 passes, dispatch the updated Export Ghidra ROS Option Xrefs workflow once from `main`, inspect the constructor/reset pseudocode for writes to task `+0x740` bit3, then update the protocol spec and this HANDOFF with the evidence. No other project changes.
+
+
+## CONTINUATION UPDATE — Corrected exporter regression assertion (2026-12-19)
+- **TEST RESULTS:** Runs #384 (`50355317823`) and #385 (`50355353342`) both failed in Unit tests because the new assertion searched for `callee.getName().contains("rlHttpTask")`, while the implementation correctly assigns `callee.getName()` to local `calleeName` and tests `calleeName.contains("rlHttpTask")`. The failure is a test-string mismatch; it did not execute the Ghidra workflow or indicate a native-analysis failure.
+- **CORRECTION — commit pending in this update:** Changed the assertion to match the implementation expression `calleeName.contains("rlHttpTask")`. No exporter logic changed in this correction.
+- **NEXT:** use only the push-triggered Tests run from this commit; do not manually dispatch another identical test. Dispatch the cached Ghidra export only after a passing test result.
