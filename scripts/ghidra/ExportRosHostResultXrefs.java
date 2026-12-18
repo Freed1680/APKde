@@ -155,6 +155,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 "FUN_02d795c4", "FUN_02da8324",
                 // Per-service Access Info request configuration helpers and method selector mapper.
                 "FUN_02d9a3e0", "FUN_02cfbdb0",
+                // Per-engine form-field append helpers used to add the ticket request field.
+                "FUN_02cfcd00", "FUN_02d1db1c",
                 // Discover named task framework completion candidates, not just enqueue.
                 "rlTaskBase::Update", "rlTaskBase::Complete", "rlTaskBase::Process",
                 "rlHttpTask::Update", "rlHttpTask::Complete", "rlHttpTask::Process",
