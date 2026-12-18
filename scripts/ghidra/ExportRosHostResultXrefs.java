@@ -227,7 +227,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             File taskVtableXrefsOutput = new File(parent, "ros-service-task-vtable-xrefs.tsv");
             try (BufferedWriter taskVtableWriter = new BufferedWriter(
                     new FileWriter(taskVtableXrefsOutput, StandardCharsets.UTF_8))) {
-                taskVtableWriter.write("program\\tvtable_address\\tvtable_symbol\\treference_address\\treference_type\\towner_function\\towner_entry\\n");
+                taskVtableWriter.write("program\tvtable_address\tvtable_symbol\treference_address\treference_type\towner_function\towner_entry\n");
                 Set<String> emittedOwners = new LinkedHashSet<>();
                 for (String value : taskVtableAddresses) {
                     Address target = toAddr(value);
@@ -241,10 +241,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                         String ownerName = owner == null ? "<no_function>" : owner.getName();
                         String ownerEntry = owner == null ? "" : owner.getEntryPoint().toString();
-                        taskVtableWriter.write(programName + "\\t" + value + "\\t" +
-                            targetName.replace("\\t", " ") + "\\t" + from + "\\t" +
-                            ref.getReferenceType().getName() + "\\t" +
-                            ownerName.replace("\\t", " ") + "\\t" + ownerEntry + "\\n");
+                        taskVtableWriter.write(programName + "\t" + value + "\t" +
+                            targetName.replace("\t", " ") + "\t" + from + "\t" +
+                            ref.getReferenceType().getName() + "\t" +
+                            ownerName.replace("\t", " ") + "\t" + ownerEntry + "\n");
                         count++;
                         if (owner != null && !owner.isThunk() &&
                             !owner.getName().startsWith("_INIT_") &&
