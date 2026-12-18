@@ -401,6 +401,8 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **RESPONSE SCHEMA (static parser contract):** slot19 reads Route.assignedServer.port, id, url, and Route.serviceAccessToken, then writes URL/id/port/token into Access Info storage (base, +0x80, +0x84, +0x88). It also handles Delay.reason / delaySeconds values NO_SERVER_AVAILABLE, GEO_MOVE, and NO_SERVERS_INGRESS as result codes 2, 1, and 3; malformed/unknown responses fail with -1.
 - **INDEX CONSUMER:** transaction GetUrlHostName uses task +0x7c0 to retrieve the corresponding Access Info hostname; ApplyServiceTokenHeader uses either per-service RSACCESS token or session GSTOKEN. Numeric service-index assignment remains unknown.
 - **UNKNOWN:** Conductor request body/Content-Type, numeric service-index writes in transaction constructors/factories, per-request buffer reset and e173 cleanup.
+- **HOST FALLBACK DISTINCTION:** manager_access_info_task slot13 (`02d8c014` / `02dace30`) uses the same Services.ep -> Services.h wildcard table, but its fallback is the manager `rosHost` option (e161 option key confirmed) or `roscaelifer.thevakhovske.eu.org`; the per-service Conductor task falls back to `conductor-<domain>.ros.rockstargames.com`. Do not merge the two fallback policies.
+
 
 ### 2026-12-18 — Run #40 in progress: transaction vtable code owners
 
