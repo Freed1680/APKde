@@ -324,20 +324,20 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **URL PREFIX PROVENANCE (Run #34 cross-check):** `rlInit` in e161 `FUN_02d43ac4` / e173 `FUN_02d648e0` is typed as `rage::rlInit(..., rlTitleId*, ...)` and copies `0x250` bytes from `param_3` into static objects at `DAT_0479220a` / `DAT_047c760a`. Slot14 passes the object base to `%s` and reads `+0x10` as `%d`. The first field's meaning/string and the integer value are not decoded; do not substitute a guessed title id or number.
 
 
-- **RUN #35 REQUEST METHOD FOLLOW-UP:** APKde Run #35 (`50237059759`) was queued after Run #34 closed, on latest main including `aa59ece`. It exports e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify the literal HTTP method mapping and cross-engine request header/body configuration. No result claimed yet.
+- **RUN #35 REQUEST METHOD FOLLOW-UP:** APKde Run #35 (`50237059759`) completed/success on snapshot `6270bb3`; artifact `17199913527` (393.1 KB). It recovered e161 selector storage at `netHttpRequest +0x4fc`, e173 request-config selector validation/dispatch, and showed HTTP-base slot12 indexing selector text tables `DAT_0338bfd8` / `DAT_033ae918`. The actual strings and lower-level dispatch were not exported in that artifact, so selector 2 is still not mapped to a literal verb.
 
 
 ### 2026-12-18 — request field append helpers added to exporter
 
 - **CONFIRMED (Run #34 artifact `17200645370` callsites):** per-service refresh constructor uses e161 `FUN_02cfcd00(task+0xa0, "ticket", value, length)` and e173 `FUN_02d1db1c(task+0xa0, "ticket", value, length)` to append the service-indexed ticket field. These helper bodies have not yet been inspected, so URL/form escaping is not established.
 - **TOOLING:** APKde commit `9a3fca3` adds these two per-engine helper names to Ghidra decompilation hints. Tests #330 (`50238049708`) completed/success on this commit.
-- **RUN ORDER:** Run #35 (`50237059759`) is still active on earlier commit `6270bb3` and does not include `9a3fca3`. After #35 finishes, dispatch one latest-main Ghidra export for method selector + e173 request config + both field append helpers together.
+- **RUN ORDER:** Run #35 completed on snapshot `6270bb3` and predates the method-table TSV exporter and forced helper decompilation. APKde commit `e38d3bf` exports both method pointer tables to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed. Commit `2e07ced` adds forced decompilation for e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc` and both ticket field append helpers; Tests #332 (`50238643180`) passed. Ghidra Run #36 (`50238676508`) is now `in_progress` on commit `2e07ced`, with no artifact yet.
 
 
-### 2026-12-18 — method table and field serialization export queued
+### 2026-12-18 — method table and field serialization export running
 
 - APKde commit `e38d3bf` exports selector tables e161 `DAT_0338bfd8` / e173 `DAT_033ae918` to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed.
 - APKde commit `2e07ced` forces targeted decompilation of e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc`, and both `ticket` field append helpers. It creates missing functions only for executable-memory targets.
-- Tests #332 (`50238643180`) was queued on `2e07ced`; no pass result yet. Once it passes, the next Ghidra run will extract the method table and request helpers from the latest main snapshot.
+- Tests #332 (`50238643180`) completed/success on `2e07ced`. Ghidra Run #36 (`50238676508`) was dispatched on this commit after the tests passed; it is currently `in_progress` and has no artifact yet.
 - Selector 2 remains unmapped; no HTTP verb or form-body encoding claim.
 - **UNKNOWN:** method selector 2 mapping; exact URL encoding/escaping and form-body layout; no HTTP verb claim. The confirmed e161 Content-Type header does not by itself establish serialization. No Worker/Supabase/client/APK/native runtime changes.
