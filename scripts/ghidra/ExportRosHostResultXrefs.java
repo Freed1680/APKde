@@ -158,7 +158,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             File serviceIndexVtableContextOutput = new File(parent, "ros-service-index-vtable-context.tsv");
             try (BufferedWriter contextWriter = new BufferedWriter(
                     new FileWriter(serviceIndexVtableContextOutput, StandardCharsets.UTF_8))) {
-                contextWriter.write("program\\tmethod_target\\treference_address\\treference_type\\trelative_offset\\tcell_address\\tcell_symbol\\traw_value\\tpointer_symbol\\tpointer_function\\n");
+                contextWriter.write("program\tmethod_target\treference_address\treference_type\trelative_offset\tcell_address\tcell_symbol\traw_value\tpointer_symbol\tpointer_function\n");
                 Set<String> emittedContext = new LinkedHashSet<>();
                 for (String value : serviceIndexMethodAddresses) {
                     Address target = toAddr(value);
@@ -177,9 +177,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                             try {
                                 pointer = currentProgram.getMemory().getLong(cell);
                             } catch (Exception ex) {
-                                contextWriter.write(programName + "\\t" + value + "\\t" + from + "\\t" +
-                                    ref.getReferenceType().getName() + "\\t" + delta + "\\t" + cell +
-                                    "\\t\\t<unreadable:" + ex.getClass().getSimpleName() + ">\\t\\t\\n");
+                                contextWriter.write(programName + "\t" + value + "\t" + from + "\t" +
+                                    ref.getReferenceType().getName() + "\t" + delta + "\t" + cell +
+                                    "\t\t<unreadable:" + ex.getClass().getSimpleName() + ">\t\t\n");
                                 continue;
                             }
                             Symbol cellSymbol = currentProgram.getSymbolTable().getPrimarySymbol(cell);
@@ -207,11 +207,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                             } else {
                                 pointerSymbolName = "<null>";
                             }
-                            contextWriter.write(programName + "\\t" + value + "\\t" + from + "\\t" +
-                                ref.getReferenceType().getName() + "\\t" + delta + "\\t" + cell + "\\t" +
-                                cellSymbolName.replace("\\t", " ") + "\\t" + rawValue + "\\t" +
-                                pointerSymbolName.replace("\\t", " ") + "\\t" +
-                                pointerFunctionName.replace("\\t", " ") + "\\n");
+                            contextWriter.write(programName + "\t" + value + "\t" + from + "\t" +
+                                ref.getReferenceType().getName() + "\t" + delta + "\t" + cell + "\t" +
+                                cellSymbolName.replace("\t", " ") + "\t" + rawValue + "\t" +
+                                pointerSymbolName.replace("\t", " ") + "\t" +
+                                pointerFunctionName.replace("\t", " ") + "\n");
                         }
                     }
                 }
