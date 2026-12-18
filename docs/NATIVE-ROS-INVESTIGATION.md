@@ -754,12 +754,17 @@ The Run #33 export (`17199157148`) contains the full e161 per-service refresh co
 **Next:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify method selector mapping and confirm e173 header behavior. Keep this partial request-configuration evidence separate from the unresolved per-service slot13/18 endpoint/identity and raw wire format.
 
 
-### 14.25 Targeted request method-helper export (Tests #329 passed)
+### 14.25 Targeted request method-helper export (Run #35 complete)
 
-- **IMPLEMENTED (analysis tooling only):** APKde commit `aa59ece` adds `FUN_02cfbdb0` (e161 method-selector mapper) and `FUN_02d9a3e0` (e173 per-service request configuration helper) to the targeted function-decompilation hints.
+- **IMPLEMENTED (analysis tooling only):** APKde commit `aa59ece` adds e161 `FUN_02cfbdb0` (request method-selector/task setup) and e173 `FUN_02d9a3e0` (per-service request configuration helper) to the targeted decompilation hints.
 - **TEST:** Tests Run #329 (`50236229506`) completed/success on commit `aa59ece`.
-- **RUN #35:** after Run #34 completed, Ghidra Run #35 (`50237059759`) was dispatched on latest APKde `main` (which includes `aa59ece` method-helper export hints). It targets e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; it was queued at the time of this note and has no artifact/result yet.
-- **LIMIT:** exporter/test activity is not protocol evidence by itself; method selector mapping and e173 request-config semantics remain unknown until Run #35's helper bodies are inspected. No native binary/runtime or server code changed.
+- **RUN #35:** Ghidra Run #35 (`50237059759`) completed/success on snapshot `6270bb3`; artifact `GhidraOptionXrefs` id `17199913527` (393.1 KB).
+- **CONFIRMED — e161 selector storage:** `FUN_02cfbdb0` stores its `param_2` selector at `netHttpRequest +0x4fc`, then configures/schedules the request. For the per-service refresh constructor this incoming selector is `2`. The function delegates request setup to `FUN_02d012f8`; that lower-level helper's body was not recovered in Run #35.
+- **CONFIRMED — e173 selector dispatch/config:** `FUN_02d9a3e0` reads the request config selector at `param_2+0x2c`, accepts values 1, 2, and 3, and forwards the selected integer to `FUN_02d1cbcc` (selector 1 or 3 explicitly; otherwise 2). With the constructor tuple, the selected value is `2`. Its body has the same shape as the e161 helper and conditionally adds `Content-Type: application/x-www-form-urlencoded; charset=utf-8` when the config flag is set and the header is not already present; it also stores the optional request-data node/pointer into task state. The `FUN_02d1cbcc` body is not yet recovered.
+- **CONFIRMED — selector-indexed text table exists:** the HTTP-base slot12 response/signature path e161 `FUN_02d8bb80` / e173 `FUN_02dac99c` reads `netHttpRequest +0x4fc`, uses it to index pointer tables `DAT_0338bfd8` / `DAT_033ae918`, and incorporates the pointed-to string into request-associated digest/validation material. This is strong evidence that the selector indexes a textual method-like value, but the actual table strings have not yet been exported; do not label selector `2` as GET/POST/PUT yet.
+- **LIMIT:** Run #35 does not prove a literal HTTP verb, exact request-body serialization or form escaping. It also predates the later field-append helper export hints in commit `9a3fca3`.
+
+**Next:** run the latest exporter after Tests #332 to read both method tables, recover e161 `FUN_02d012f8` / e173 `FUN_02d1cbcc`, and inspect e161 `FUN_02cfcd00` / e173 `FUN_02d1db1c` field serializers. Keep body and method semantics open until those results are available.
 
 
 ### 14.26 Access Info URL assembler and manager route template (Run #33)
@@ -808,15 +813,27 @@ The prefix arguments used by the shared Access Info slot14 builder are not arbit
 - e161 `rlInit` `FUN_02d43ac4` copies `0x250` bytes from `param_3` to static storage at `DAT_0479220a`, then sets `DAT_047afdc0 = &DAT_0479220a`.
 - e173 `rlInit` `FUN_02d648e0` copies `0x250` bytes from `param_3` to static storage at `DAT_047c760a`, then sets `DAT_047e51c0 = &DAT_047c760a`.
 - Slot14 passes the object base as the first `%s` argument and reads the 32-bit value at object `+0x10` as the `%d` argument. This supports a dynamic path prefix `{rlTitleId string-compatible base field}/{rlTitleId integer at +0x10}`.
-- **UNKNOWN:** exact contents and semantic field names of those `rlTitleId` fields, whether the string is a canonical title name/identifier, and the runtime integer value. No literal title-specific URL can be supplied from this artifact.
+### 14.30 Per-service request field append helpers — export expanded
 
-This narrows the provenance of the path prefix but does not alter the existing route, verb, or wire-format limits.
+- **CONFIRMED — callsites (Run #34 artifact `17200645370`):** e161 per-service refresh constructor appends `ticket` through `FUN_02cfcd00(task+0xa0, "ticket", value, length)`; e173 uses `FUN_02d1db1c(task+0xa0, "ticket", value, length)`. Both values come from the service-indexed ticket buffer.
+- **IMPLEMENTED (analysis tooling only):** APKde commit `9a3fca3` added these helpers to decompilation hints; Tests #330 (`50238049708`) passed. Commit `e38d3bf` added export of the selector-indexed method-string pointer tables at e161 `DAT_0338bfd8` and e173 `DAT_033ae918` into `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed.
+- **RUN #35 LIMIT:** artifact `17199913527` does not include the serializer hints from `9a3fca3` or method-table TSV export from `e38d3bf`; its success does not resolve the body encoding or method string.
+- **IMPLEMENTED (analysis tooling only, commit `2e07ced`):** force-decompile hints were added for e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc`, and both field append helpers, creating a function only when the target address is in executable memory. This avoids depending on Ghidra's prior function discovery.
+- **TEST:** Tests Run #332 (`50238643180`) was queued on commit `2e07ced` at this update; no pass result is claimed yet.
+- **NEXT:** after Tests #332 passes, run Ghidra on the latest main snapshot to export the method string table, lower-level dispatch helpers and form-field serializers together.
+- **UNKNOWN:** actual values in the selector-indexed string table, selector-2 literal verb, URL/form encoding rules, escaping of key/value bytes, whether values serialize as `key=value&...`, charset conversion details and full body layout. The e161 Content-Type header alone does not prove encoding.
 
 
-### 14.30 Per-service request field append helpers — export queued
+### 14.31 Run #35 request selector evidence and method-string table XREF
 
-- **CONFIRMED — callsites (Run #34 artifact `17200645370`):** e161 per-service refresh constructor adds the `ticket` field using `FUN_02cfcd00(task+0xa0, "ticket", value, length)`; e173 counterpart uses `FUN_02d1db1c(task+0xa0, "ticket", value, length)`. Both receive the service-indexed ticket value already identified in §14.24. These are role-specific field-append helper addresses; their encoding semantics are not established by the callsite alone.
-- **IMPLEMENTED (analysis tooling only):** APKde commit `9a3fca3` adds decompilation hints for e161 `FUN_02cfcd00` and e173 `FUN_02d1db1c` to inspect the key/value append and body serialization logic.
+Run #35 (`50237059759`) successfully decompiled the request setup wrappers in both builds:
+
+- e161 `FUN_02cfbdb0` stores its selector in `netHttpRequest +0x4fc`; its per-service constructor passes selector `2`. It configures request state and delegates into `FUN_02d012f8`, which was not decompiled in Run #35.
+- e173 `FUN_02d9a3e0` is structurally parallel; its config selector at `param_2+0x2c` is valid for values 1–3 and is passed into `FUN_02d1cbcc`. For the per-service constructor this value is also `2`. Its flag-controlled header behavior adds `application/x-www-form-urlencoded; charset=utf-8` if requested and absent. It stores the optional data node/pointer in task state on success.
+- HTTP-base slot12 e161 `FUN_02d8bb80` / e173 `FUN_02dac99c` reads `netHttpRequest +0x4fc` and uses it as an index into `DAT_0338bfd8` / `DAT_033ae918`, then feeds the pointed-to C string into a request-associated digest/validation routine. This proves a selector-indexed text table is consumed, but does not prove its string values are standard HTTP verbs until exported.
+- The serializer helpers e161 `FUN_02cfcd00` / e173 `FUN_02d1db1c` are still not in Run #35's snapshot. They are targeted, along with lower-level setup helpers `FUN_02d012f8` / `FUN_02d1cbcc`, by the newest exporter.
+
+**Next:** inspect Run #36 for `ros-http-method-table.tsv` and forced helper bodies, then determine whether the text table truly maps selector 2 to a standard verb and how the `ticket` value is encoded.
 - **TEST:** Tests Run #330 (`50238049708`) completed/success on commit `9a3fca3`.
 - **RUN ORDER:** Ghidra Run #35 (`50237059759`) is still in progress on earlier commit `6270bb3`; it does not include the new field-helper hints from `9a3fca3`. Once Run #35 finishes, dispatch one follow-up export using latest main so method selector, e173 request config and both field-append helpers are inspected together.
 - **UNKNOWN:** URL encoding rules, escaping of key/value bytes, whether values are joined as `key=value&...`, charset behavior, and exact HTTP method. `application/x-www-form-urlencoded; charset=utf-8` is already confirmed on e161, but that header by itself does not prove the serializer implementation.

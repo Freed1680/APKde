@@ -305,12 +305,13 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **NEXT:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; resolve per-service task slots13/18 via Run #34. Do not label this request POST or implement a server endpoint yet.
 
 
-### 2026-12-18 — targeted request method-helper export added
+### 2026-12-18 — request method selector helpers recovered (Run #35)
 
-- **TOOLING:** APKde commit `aa59ece` adds decompilation hints for e161 `FUN_02cfbdb0` (method-selector helper) and e173 `FUN_02d9a3e0` (per-service request configuration helper).
-- **TEST:** Tests Run #329 (`50236229506`) completed/success on `aa59ece`.
-- **RUN #35:** after Run #34 completed, Ghidra Run #35 (`50237059759`) was dispatched on latest APKde `main`, including the `aa59ece` helper hints. It targets e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; it is queued and has no artifact/result yet.
-- **LIMIT:** method selector `2` remains unmapped until the follow-up artifact is inspected; no HTTP verb or request encoding inference yet.
+- **TOOLING:** APKde commit `aa59ece` added hints for e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; Tests #329 (`50236229506`) passed.
+- **RUN #35:** completed/success on snapshot `6270bb3`, artifact `17199913527` (393.1 KB).
+- **CONFIRMED:** e161 `FUN_02cfbdb0` stores its selector at `netHttpRequest +0x4fc`; per-service constructor supplies selector `2`; it then configures/schedules the request via `FUN_02d012f8` (not yet decompiled). e173 `FUN_02d9a3e0` accepts selector values 1–3, passes selector `2` to `FUN_02d1cbcc` for this task, and conditionally adds `Content-Type: application/x-www-form-urlencoded; charset=utf-8`; it stores the optional request-data pointer into task state.
+- **METHOD TABLE CLUE:** HTTP-base slot12 e161 `FUN_02d8bb80` / e173 `FUN_02dac99c` indexes string-pointer tables `DAT_0338bfd8` / `DAT_033ae918` with `netHttpRequest +0x4fc` and incorporates the pointed-to string into request-associated digest/validation material. Table text not yet exported, so selector `2` is not mapped to GET/POST/PUT.
+- **LIMIT:** Run #35 snapshot predates the serializer and method-table export commits; no literal verb, body encoding or form escaping proven.
 
 
 ### 2026-12-18 — Access Info URL assembler recovered (Run #33)
@@ -331,4 +332,12 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **CONFIRMED (Run #34 artifact `17200645370` callsites):** per-service refresh constructor uses e161 `FUN_02cfcd00(task+0xa0, "ticket", value, length)` and e173 `FUN_02d1db1c(task+0xa0, "ticket", value, length)` to append the service-indexed ticket field. These helper bodies have not yet been inspected, so URL/form escaping is not established.
 - **TOOLING:** APKde commit `9a3fca3` adds these two per-engine helper names to Ghidra decompilation hints. Tests #330 (`50238049708`) completed/success on this commit.
 - **RUN ORDER:** Run #35 (`50237059759`) is still active on earlier commit `6270bb3` and does not include `9a3fca3`. After #35 finishes, dispatch one latest-main Ghidra export for method selector + e173 request config + both field append helpers together.
+
+
+### 2026-12-18 — method table and field serialization export queued
+
+- APKde commit `e38d3bf` exports selector tables e161 `DAT_0338bfd8` / e173 `DAT_033ae918` to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed.
+- APKde commit `2e07ced` forces targeted decompilation of e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc`, and both `ticket` field append helpers. It creates missing functions only for executable-memory targets.
+- Tests #332 (`50238643180`) was queued on `2e07ced`; no pass result yet. Once it passes, the next Ghidra run will extract the method table and request helpers from the latest main snapshot.
+- Selector 2 remains unmapped; no HTTP verb or form-body encoding claim.
 - **UNKNOWN:** method selector 2 mapping; exact URL encoding/escaping and form-body layout; no HTTP verb claim. The confirmed e161 Content-Type header does not by itself establish serialization. No Worker/Supabase/client/APK/native runtime changes.
