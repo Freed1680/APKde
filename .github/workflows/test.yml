@@ -5,7 +5,7 @@ name: Tests
 
 on:
   push:
-    paths: ['analyzer/**', 'scripts/**', 'project-template/**', 'native-reconstruction/**', '.github/workflows/**']
+    paths: ['analyzer/**', 'scripts/**', 'tests/**', 'project-template/**', 'native-reconstruction/**', '.github/workflows/**']
   workflow_dispatch:
 
 permissions:
