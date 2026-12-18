@@ -257,12 +257,14 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **NEXT:** identify any e173 counterpart, determine the first argument/context and service-index flow into `FUN_02d8d4ac`, complete XREF/lifetime analysis for outer task `+0xe88`, and map `Services.ep` identities to transaction service indices/task selection. No wire-format or endpoint claim; no Worker/Supabase/client/APK/native-runtime changes.
 
 
-### 2026-12-18 — targeted `Services.ep` identity method extraction
+### 2026-12-18 — manager `Services.ep` identity recovered (Run #33)
 
-- **CONFIRMED (Run #32 artifact `17197300960`):** shared slot-14 builder e161 `FUN_02d83d34` / e173 `FUN_02da4b50` formats `"%s/%d/%s/%s"` from config base, config `+0x10`, virtual slot 26, and virtual slot 18. Manager Access Info slot26 e161 `FUN_02d8bfe4` / e173 `FUN_02dace00` returns `launcherservices` when `+0xdf4 == 1`, else `gameservices`.
-- **UNKNOWN / TARGET:** manager Access Info vtable slot18 has e161 pointer `02d8697c`, e173 `02da7798`; both were executable-memory vtable pointers but lacked Ghidra function definitions in Run #32. Do not confuse these manager methods with outer CreateTicketSc3 task slot18 e161 `FUN_02d83d2c` / e173 `FUN_02da4b48`, which return `task+0xe00`.
-- **TOOLING:** APKde commit `9d758a1` adds executable-only recovery for manager Access Info slot18. Tests #326 (`50234371147`) passed. Ghidra Run #33 (`50234453175`) was dispatched on `main` using source cache run `49700042302`; artifact not yet available at this update.
-- **NEXT:** read recovered manager slot18 method from Run #33 and assess per-service refresh-task slot18 separately. `Services.ep` identity string and any numeric service-index mapping remain unknown; no Worker/Supabase/client/APK/native runtime changes.
+- **CONFIRMED (Run #33 artifact `17199157148`, 390.5 KB):** manager Access Info slot18 returns the same literal `presence.asmx/GetPresenceServers` in e161 `FUN_02d8697c` and e173 `FUN_02da7798`.
+- **CANDIDATE SHAPE:** shared slot14 builder formats `%s/%d/%s/%s` from config base, config `+0x10`, slot26 category (`launcherservices` if task `+0xdf4==1`, else `gameservices`), and slot18 operation `presence.asmx/GetPresenceServers`. Manager slot13 wildcard-matches this candidate against `Services.ep` and selects host `h` on match.
+- **LIMIT:** base value, integer value, runtime category branch and actual matching `ep` are unknown. This is a manager Access Info candidate, not a complete URL and not proof of a per-service transaction route or numeric service-index mapping.
+- **ROLE:** do not confuse manager slot18 with outer CreateTicketSc3 HTTP task slot18 (returns `task+0xe00`).
+- **TEST / PROVENANCE:** manager slot18 recovery was added in APKde commit `9d758a1`; Tests #326 (`50234371147`) passed; Run #33 (`50234453175`) completed/success and produced artifact `17199157148`.
+- **NEXT:** inspect per-service refresh-task slots13/18 from the targeted exporter added in APKde commit `02d9125`, and continue response-buffer ownership tracing. No Worker/Supabase/client/APK/native runtime changes.
 
 
 ### 2026-12-18 — manager Access Info refresh index confirmed
@@ -279,5 +281,8 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **HTTP envelope:** shared slot15 parses top-level `Status` and `Error` (`Code`, `CodeEx`, `Context`, `Location`, `Msg`); `Status==1` dispatches parsed property-tree root into per-service slot19. Otherwise slot20 failure path runs.
 - **`Route.assignedServer` fields:** `port` integer → Access Info record `+0x84`; `id` integer → `+0x80`; `url` value → record base (copy capped at 127 bytes plus terminator); `serviceAccessToken` value → `+0x88` (length must be `<0x801`, max 2048 bytes). Success also requires non-empty URL and token buffers. The handler calls e161 `FUN_02d58f58` / e173 `FUN_02d79d74` to process/copy part of the assignedServer subtree into record `+0x88c`; detailed structure meaning unknown. No additional port/id range validation is visible beyond integer parse.
 - **Delay response branch:** recognizes `Delay.reason` and integer `delaySeconds`. Case-sensitive reason values: `NO_SERVER_AVAILABLE` → result code 2/return false; `GEO_MOVE` → store delaySeconds through task `+0xe08`, code 1/return true; `NO_SERVERS_INGRESS` → code 3/return false. Unknown/malformed cases return failure (`*param_4=-1`, return 0). Higher-level retry semantics remain unproven.
+
+
+- **RUN #33 MANAGER OPERATION:** e161 manager slot18 `FUN_02d8697c` and e173 `FUN_02da7798` both return `presence.asmx/GetPresenceServers`. Together with the shared `%s/%d/%s/%s` builder and category slot26, this fixes the manager candidate form as `%s/%d/<launcherservices|gameservices>/presence.asmx/GetPresenceServers` before `Services.ep` wildcard matching. Config base/integer and actual `ep` value remain unknown; this is not the per-service refresh route. Artifact `17199157148`, APKde Run #33 `50234453175`. See APKde `docs/NATIVE-ROS-INVESTIGATION.md` §§14.19, 14.22.
 - **PARITY / LIMIT:** e161/e173 field names and behavior match. Property-tree parser evidence does not prove JSON/XML or complete namespace/casing behavior. This is distinct from CreateTicketSc3's `Result` response. No full endpoint, HTTP method, or request serialization recovered yet.
 - **NEXT:** resolve manager slot18 and per-service slots13/18 in pending Ghidra runs; map `Services.ep` identity plus nonzero service indices; finish `+0xe88` ownership. No Worker/Supabase/client/APK/native runtime changes or Custom Server route implementation yet.
