@@ -119,7 +119,7 @@ jobs:
               "$out/ros-http-method-table.tsv" \
               "$out/ros-service-index-callers.tsv" \
               "$out/ros-service-index-callers.c" \
-              "$out/ros-service-index-vtable-context.tsv" \\
+              "$out/ros-service-index-vtable-context.tsv" \
               "$out/ros-service-task-vtable-xrefs.tsv"; do
               if [[ ! -s "$required" ]]; then
                 echo "::error::Expected Ghidra export output missing or empty: $required"
