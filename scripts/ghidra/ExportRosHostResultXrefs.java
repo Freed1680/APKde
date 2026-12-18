@@ -108,6 +108,43 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 else decompile(function, "ACCESS_INFO_BUFFER_LIFECYCLE");
             }
 
+
+            // Trace callers of the service-scoped Authorization and host-selection helpers.
+            // These callsites reveal which transaction task classes supply the service index and
+            // help distinguish service IDs from the unrelated HTTP method selector at +0x4fc.
+            String[] serviceIndexMethodAddresses = programName.contains("e161")
+                ? new String[] {"027b3928", "027b2dd8"}
+                : new String[] {"027d1a40", "027d0ef0"};
+            File serviceIndexCallersOutput = new File(parent, "ros-service-index-callers.tsv");
+            File serviceIndexCallersFunctions = new File(parent, "ros-service-index-callers.c");
+            emitted = new LinkedHashSet<>();
+            try (BufferedWriter callerWriter = new BufferedWriter(new FileWriter(serviceIndexCallersOutput, StandardCharsets.UTF_8));
+                 BufferedWriter callerFunctions = new BufferedWriter(new FileWriter(serviceIndexCallersFunctions, StandardCharsets.UTF_8))) {
+                callerWriter.write("program\ttarget_method\tfrom_address\tfrom_function\treference_type\n");
+                callerFunctions.write("/* Callers of service-scoped Authorization/host helpers; Ghidra pseudocode, not original source. */\n");
+                functionWriter = callerFunctions;
+                for (String value : serviceIndexMethodAddresses) {
+                    Address target = toAddr(value);
+                    ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                    int count = 0;
+                    while (refs.hasNext() && !monitor.isCancelled()) {
+                        Reference ref = refs.next();
+                        Address from = ref.getFromAddress();
+                        Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                        String ownerName = owner == null ? "<no_function>" : owner.getName();
+                        callerWriter.write(programName + "\t" + value + "\t" + from + "\t" +
+                            ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                            ref.getReferenceType().getName() + "\n");
+                        count++;
+                        if (owner != null && !owner.getName().startsWith("_INIT_") &&
+                            !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                            decompile(owner, "SERVICE_INDEX_HELPER_CALLER");
+                        }
+                    }
+                    println("SERVICE_INDEX_HELPER_XREFS " + value + " references=" + count);
+                }
+            }
+
             for (String value : helperAddresses) {
                 Address address = toAddr(value);
                 Function function = currentProgram.getFunctionManager().getFunctionAt(address);
