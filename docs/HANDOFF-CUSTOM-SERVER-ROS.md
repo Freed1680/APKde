@@ -349,3 +349,12 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **CONFIRMED:** `GetUrlHostName` e161 `027b2dd8` / e173 `027d0ef0` reads an integer at task `+0x7c0`, compares it against the manager's current service index, then returns the corresponding Access Info URL/base field when the record is ready. This shows service-scoped index use for both host and Authorization token selection.
 - **LIMIT:** no semantic names for nonzero index values are proven; individual task classes can select GSToken by their virtual flag. Do not confuse service index with `netHttpRequest +0x4fc` HTTP-method selector.
 - **NEXT:** export XREF callsites of `ApplyServiceTokenHeader` and trace `+0x7c0` initialization/nonzero service-index sources. No Worker/Supabase/client/APK/native runtime changes.
+
+
+### 2026-12-18 — outer response buffer global backing object confirmed
+
+- **CONFIRMED (Run #34 artifact `17200645370`):** e161 outer constructor `FUN_02d848a8` assigns `task+0xe80=param_4`, `task+0xe88=param_5`; manager caller `FUN_02d44970` passes `&DAT_047957c0` and `&DAT_04795e00`. e173 constructor `FUN_02da56c4` does the same; manager caller `FUN_02d6578c` passes `&DAT_047cabc0` and `&DAT_047cb200`.
+- **BUFFER TYPE:** shared HTTP slot15 e161 `FUN_02d83ddc` / e173 `FUN_02da4bf8` treats `task+0xe88` as `rage::datGrowBuffer*` and appends HTTP response text. Thus the outer CreateTicketSc3 task's `+0xe88` points to a global/static backing object (`DAT_04795e00` / `DAT_047cb200`), not an inline body string.
+- **INIT EVIDENCE:** e161 `_INIT_126` initializes `DAT_047957c0` and grow-buffer object `DAT_04795e00` (including initial capacity/bookkeeping values) and registers `LAB_02d511e8` through `__cxa_atexit`. e173 XREFs confirm `_INIT_126` writes `DAT_047cb200`; the e173 initializer/cleanup counterpart is still to be decompiled.
+- **LIFETIME UNKNOWN:** cleanup callback body, exact destruction timing, and whether the grow buffer is reset/reused per request are not yet proven. Do not claim buffer lifecycle complete.
+- **TOOLING / NEXT:** APKde commit `f6b403e` adds lifecycle targets (e161 `02d511e8`, init owner `02d52b9c`; e173 init owner `02d739b8`); Tests #333 (`50239377669`) passed. Run #36 (`50238676508`) is still active on earlier snapshot `2e07ced`; after #36 ends, run a latest-main Ghidra export covering method table/serializer + lifecycle. No Worker/Supabase/client/APK/native runtime changes.
