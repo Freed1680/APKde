@@ -281,11 +281,13 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     Function function = currentProgram.getFunctionManager().getFunctionAt(target);
                     if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(target);
                     // Recover only targeted executable entries that Ghidra did not define
-                    // as functions; never turn data/RTTI pointers into functions. The manager
-                    // Access Info task's slot 18 is called by the shared slot-14 candidate builder
-                    // to supply its final Services.ep identity component.
+                    // as functions; never turn data/RTTI pointers into functions. Manager slot 18
+                    // supplies the final Services.ep candidate component; per-service slot 13 is
+                    // its host resolver and slot 18 supplies that task role's final component.
                     boolean managerServiceIdentity = "manager_access_info_task".equals(vtableRole) && slot == 18;
-                    if (function == null && (managerServiceIdentity ||
+                    boolean perServiceRoute = "per_service_refresh_task".equals(vtableRole) &&
+                        (slot == 13 || slot == 18);
+                    if (function == null && (managerServiceIdentity || perServiceRoute ||
                         "launch_credential_task".equals(vtableRole) ||
                         "launch_credential_http_request_task".equals(vtableRole) ||
                         "create_ticket_http_task".equals(vtableRole) ||
