@@ -846,5 +846,78 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
         }
         println("TRANSACTION_SPECIFIC_FUNCTIONS_EXPORTED " + transactionSpecificFunctionOutput.getAbsolutePath());
+
+        // Export direct callsites of rlInit so the runtime rlTitleId* argument source can
+        // be traced. The config value itself is copied inside rlInit; its creator is not
+        // visible from the current global-consumer export alone.
+        String rlInitAddressText = programName.contains("e161") ? "02d43ac4" : "02d648e0";
+        File rlInitCallerXrefOutput = new File(parent, "ros-rlinit-callers.tsv");
+        File rlInitCallerFunctionOutput = new File(parent, "ros-rlinit-callers.c");
+        emitted = new LinkedHashSet<>();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(rlInitCallerXrefOutput, StandardCharsets.UTF_8));
+             BufferedWriter funcs = new BufferedWriter(new FileWriter(rlInitCallerFunctionOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            writer.write("program\ttarget_address\tcallsite\tcaller\treference_type\n");
+            funcs.write("/* Direct callsites of rage::rlInit; Ghidra pseudocode, not original source. */\n");
+            Address rlInitAddress = toAddr(rlInitAddressText);
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(rlInitAddress);
+            int callCount = 0;
+            while (refs.hasNext() && !monitor.isCancelled()) {
+                Reference ref = refs.next();
+                Address from = ref.getFromAddress();
+                Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                String ownerName = owner == null ? "<no_function>" : owner.getName();
+                writer.write(programName + "\t" + rlInitAddress + "\t" + from + "\t" +
+                    ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                    ref.getReferenceType().getName() + "\n");
+                if (ref.getReferenceType().isCall() && owner != null) {
+                    callCount++;
+                    decompile(owner, "RL_INIT_CALLER", funcs, emitted);
+                }
+            }
+            println("RL_INIT_CALLERS_EXPORTED " + rlInitAddress + " callsites=" + callCount);
+        }
+
+        // Export the low-level helpers used by the recovered GameTransactions RsonWriter
+        // serializers. Inspect their bodies before asserting any wire encoding (e.g. JSON).
+        String[][] rsonWriterHelperTargets = programName.contains("e161")
+            ? new String[][] {
+                {"RsonWriter_ContainerFinish", "028ab134"},
+                {"RsonWriter_WriteNamedValueA", "028ab7c4"},
+                {"RsonWriter_WriteNamedValueB", "028abc4c"}
+            }
+            : new String[][] {
+                {"RsonWriter_ContainerFinish", "028c9270"},
+                {"RsonWriter_WriteNamedValueA", "028c9900"},
+                {"RsonWriter_WriteNamedValueB", "028c9d88"}
+            };
+        File rsonWriterHelperOutput = new File(parent, "ros-rsonwriter-helper-functions.c");
+        emitted = new LinkedHashSet<>();
+        try (BufferedWriter funcs = new BufferedWriter(new FileWriter(rsonWriterHelperOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            funcs.write("/* RsonWriter helpers called by GameTransactions serializers; Ghidra pseudocode, not original source. */\n");
+            for (String[] targetInfo : rsonWriterHelperTargets) {
+                Address address = toAddr(targetInfo[1]);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    if (block != null && block.isExecute()) {
+                        try {
+                            function = createFunction(address, null);
+                        } catch (Exception ex) {
+                            println("RSON_WRITER_HELPER_FORCE_FUNCTION_FAILED " + targetInfo[0] + " " + ex.getMessage());
+                        }
+                    }
+                }
+                if (function == null) {
+                    funcs.write("\n/* RSON_WRITER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\n");
+                    println("RSON_WRITER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1]);
+                } else {
+                    decompile(function, "RSON_WRITER_HELPER_" + targetInfo[0], funcs, emitted);
+                }
+            }
+        }
+        println("RSON_WRITER_HELPERS_EXPORTED " + rsonWriterHelperOutput.getAbsolutePath());
     }
 }
