@@ -338,9 +338,9 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 - APKde commit `e38d3bf` exports selector tables e161 `DAT_0338bfd8` / e173 `DAT_033ae918` to `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed.
 - APKde commit `2e07ced` forces targeted decompilation of e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc`, and both `ticket` field append helpers. It creates missing functions only for executable-memory targets.
-- Tests #332 (`50238643180`) completed/success on `2e07ced`. Ghidra Run #36 (`50238676508`) was dispatched on this commit after the tests passed; it is currently `in_progress` and has no artifact yet.
-- Selector 2 remains unmapped; no HTTP verb or form-body encoding claim.
-- **UNKNOWN:** method selector 2 mapping; exact URL encoding/escaping and form-body layout; no HTTP verb claim. The confirmed e161 Content-Type header does not by itself establish serialization. No Worker/Supabase/client/APK/native runtime changes.
+- Tests #332 (`50238643180`) passed on `2e07ced`. Ghidra Run #36 (`50238676508`) completed/success and produced artifact `17200564628` (395.9 KB).
+- Both engines decompile field helpers that build a `"%s%s="` prefix, append key and value separately, and increment request field count. e161 `FUN_02d012f8` parses URL scheme/host/optional port/path/query; e173 wrapper `FUN_02d1cbcc` delegates to URL parser `FUN_02d22114`.
+- The run log confirms both selector string tables were exported, but artifact `17200564628` omitted their TSV files. Selector 2 remains unmapped; percent-encoding/value escaping, separators and complete form-body layout also remain unproven.
 
 
 ### 2026-12-18 — response-buffer lifecycle exporter added
