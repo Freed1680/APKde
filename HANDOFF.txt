@@ -787,3 +787,10 @@
 - **TESTS #392:** `50365966018` completed/success on commit `75a82de`; corrected primary-vtable predicate-cell assertions, direct GetHttpVerb targets, and symbol-table serializer scan all pass repository unit tests. The earlier #391 failure was a stale intermediate commit run with the old test assertions.
 - **RUN #51:** dispatched `export-ros-option-xrefs.yml` from current `main` using source run `50362682802`; run ID `50366156866` (queued at dispatch). This is the first Ghidra export with primary-vtable predicate cells, direct GetHttpVerb exports and serializer symbol-table fallback.
 - **NEXT:** inspect Run #51's artifact once complete. Read actual pointer values at the corrected eight cells and their decompiled functions, check method body and mapping, and check whether serializer symbol scan finds executable function bodies. No new code changes until the artifact is examined.
+
+
+## CONTINUATION UPDATE — protocol note corrected; Run #51 remains active (2026-12-19)
+- **TEST #392 FINAL STATUS:** `50365966018` is confirmed completed/success; the relevant updated test commit is `75a82de`.
+- **PROTOCOL SPEC CORRECTION:** commit `adb0a13c5aceaf8d513fed7f36b180c31f372ffb` updates §6.2 and §6.4 to state the correct primary-vtable address-point basis and explicitly disqualifies the invalid Run #50 secondary-address-point values. It also clarifies that method-table selector 2 = POST does not, by itself, prove the mapping of the independent `GetHttpVerb` return value.
+- **RUN #51 CURRENT CHECK:** `50366156866` is still reported `in_progress`; no artifact was listed on the latest check, and its job-log endpoint currently returns 404. No conclusion about failure or timeout is supported yet.
+- **NEXT:** await the final Run #51 status/artifact, then inspect the eight corrected pointer cells, the exported `GetHttpVerb` body, and serializer symbol hits. If Ghidra returns missing function bodies, use the exact symbol/xref metadata from this run to choose one minimal follow-up rather than another broad export.
