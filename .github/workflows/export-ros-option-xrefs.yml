@@ -120,7 +120,6 @@ jobs:
               "$out/ros-service-index-callers.tsv" \
               "$out/ros-service-index-callers.c" \
               "$out/ros-service-index-vtable-context.tsv"; do
-              "$out/ros-service-index-vtable-context.tsv"; do
               if [[ ! -s "$required" ]]; then
                 echo "::error::Expected Ghidra export output missing or empty: $required"
                 echo "::group::Ghidra helper export log ($payload)"
