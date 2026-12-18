@@ -45,7 +45,7 @@ The recovered serializer emits at least these fields:
 | fuzzyBuild | Build identity string when the loaded-module check permits it; otherwise empty. |
 | email | Copied from the launcher-provided GTAV_LAUNCH_EMAIL. |
 
-The serializer uses a RAGE RsonWriter. This proves the native structured serialization path, but it does not by itself establish the exact HTTP payload bytes or whether the on-wire representation is JSON, form data, or another RSON transport encoding.
+Both e161 and e173 show that CreateTicketSc3 uses the shared key/value form-field builder, not the RsonWriter path: serializer slot 26 calls the field helper six times in this order: ticket, platformName, nickname, launchToken, fuzzyBuild, email. The request setup config sets method selector 2 (POST) and enables the form Content-Type; the common setup helper adds Content-Type: application/x-www-form-urlencoded; charset=utf-8 when absent. The request is therefore POST with a form-urlencoded body. Exact field separators and value escaping remain unresolved because the request-builder mode bit3 state has not yet been traced.
 
 ### 3.2 Important credential distinction
 
@@ -53,7 +53,7 @@ The launchToken field and the per-service ticket field are distinct values with 
 
 ### 3.3 Still unknown
 
-The complete base URL, HTTP verb, required headers, exact request wire encoding, and full semantics of the nested response objects remain unresolved. The core response parser contract and ticket-buffer writer are now recovered below.
+The complete base URL, any additional required headers, exact field separators/value escaping, and full semantics of the nested response objects remain unresolved. The HTTP verb, form Content-Type, request field names/order, core response parser contract, and ticket-buffer writer are now recovered below.
 
 
 ### 3.4 CreateTicketSc3 response parser contract
@@ -242,7 +242,7 @@ The outer CreateTicketSc3 task stores a pointer to a global/static datGrowBuffer
 2. Transaction service index +0x7c0 — selects the service-scoped Access Info record.
 3. RAGE cloud context / -rosHost — affects cloud URL construction; no direct proof yet that it populates the GameTransactions Access Info host.
 4. Launch token GTAV_LAUNCH_TOKEN — serialized as launchToken for CreateTicketSc3.
-5. Service ticket buffer — separately serialized as ticket by CreateTicketSc3 and by the Conductor route request; its positive writer remains unknown.
+5. Service ticket buffer — sent as ticket by CreateTicketSc3 and Conductor; refreshed from Result.Ticket by the successful CreateTicketSc3 response callback.
 6. Service Access Token — parsed from Route.assignedServer.serviceAccessToken and later used for RSACCESS authorization when the task chooses that path.
 7. Session-manager token — stored separately and used for GSTOKEN authorization on tasks whose predicate requests it.
 
@@ -250,26 +250,27 @@ The outer CreateTicketSc3 task stores a pointer to a global/static datGrowBuffer
 
 The following is a safe decomposition of the observed contract, not a claim that these endpoints are already implemented:
 
-- **Auth module:** model auth.asmx/CreateTicketSc3 separately, retaining launchToken, email, and service ticket as independent inputs. Do not invent a response until its schema is recovered.
-- **Conductor module:** accept the route identity components, resolve the category/operation against a Services.ep-equivalent routing table, and return either an assignedServer result or a recognized Delay result. Maintain separate per-service host, port, id, and access-token fields.
+- **Auth module:** implement auth.asmx/CreateTicketSc3 as POST form-urlencoded with the six observed fields in order. Retain launchToken, email, and service ticket as independent values. Return a Result object containing at least Ticket, SecsUntilExpiration, PlayerAccountId, and SessionKey; include the parsed Services.Hosts route map used by the client. Do not invent semantics for optional nested objects.
+- **Conductor module:** accept the route identity components, resolve them against the Services.Hosts table returned by CreateTicketSc3 (ep wildcard pattern -> h host), and return either an assignedServer result or a recognized Delay result. Maintain separate per-service host, port, id, and access-token fields.
 - **GameTransactions module:** support the observed method selector set and service-scoped Access Info lookup. Implement the two Authorization schemes as separate paths; do not force all tasks to RSACCESS.
 - **State store:** represent Access Info as a service-indexed record with host/url, id, port, service token, and readiness state. The current four transaction classes use index 0.
 - **Compatibility tests:** create request/response fixtures from confirmed field names and status branches only. Keep unknown payload bytes, additional form fields, untraced operations, and live error behavior as explicit TODOs until evidence is recovered.
 
 ## 10. Highest-priority unresolved items
 
-1. Determine the initial seed state/value of the per-service ticket buffer before the first successful CreateTicketSc3 response.
-2. Recover the request-builder mode-bit3 initialization for Conductor and prove the final ticket value bytes.
-3. Check whether any fields are appended after the explicit Conductor ticket field.
-4. Recover the complete CreateTicketSc3 base URL, verb, headers, and exact RSON/HTTP wire body.
-5. Resolve response-buffer reset/reuse and e173 teardown behavior.
-6. Recover the semantic mapping of the first two Conductor identity components and the server-side meaning of each Services.Hosts route entry.
-7. Confirm the full optional/nested CreateTicketSc3 response schema and live request/response samples before treating the static client parser as a complete server specification.
+1. Trace request-builder mode bit3 for CreateTicketSc3 and Conductor; prove final field escaping and byte-level separators.
+2. Recover the full CreateTicketSc3 base URL and any headers beyond Content-Type.
+3. Confirm whether any other body fields are appended after the explicit Conductor ticket field; the per-service owner currently shows only ticket.
+4. Resolve response-buffer reset/reuse and e173 teardown behavior.
+5. Recover the business meaning of the first two Conductor route-identity components and the semantics of each Services.Hosts entry.
+6. Complete the optional/nested CreateTicketSc3 response schema and obtain live request/response samples before treating the static parser as a complete server specification.
+7. Confirm the first-run ticket state; the client explicitly sends an empty ticket when the per-service availability flag is clear.
 
 ## 11. Evidence provenance
 
 - **LauncherV2 identity / payloads:** Analyze Single APK Run #29 (49731474249); V2 SHA-256 and e161/e173 payload provenance recorded in HANDOFF.txt.
-- **CreateTicketSc3 and credential fields:** Run #22 (50091835209), artifact 17134696441; see NATIVE-ROS-INVESTIGATION.md §13.
+- **CreateTicketSc3 request fields and POST/form config:** Run #45 (50350938989), artifact 17252381225; e161 slot 24/25/26 at FUN_02d848a8 / FUN_02dcce14 / FUN_02d85a1c and e173 at FUN_02da56c4 / FUN_02deeba8 / FUN_02da6838.
+- **CreateTicketSc3 response fields, ticket writer, and server-supplied Services.Hosts:** Run #45 (50350938989), artifact 17252381225; see e161/e173 ros-access-info-vtable-functions.c and ros-host-result-functions.c.
 - **Access Info response fields and task vtables:** Runs #20–#21; see §§11–12.
 - **Conductor Route identity / response parser / host selection:** Run #39 (50248426331), artifact 17204393953; see §14.40.
 - **Conductor POST, form Content-Type and ticket body field:** Run #44 (50305823516), artifact 17231207863; see §14.42.
