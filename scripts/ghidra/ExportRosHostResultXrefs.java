@@ -23,17 +23,22 @@ public class ExportRosHostResultXrefs extends GhidraScript {
     private Set<String> emitted = new LinkedHashSet<>();
 
     private void decompile(Function function, String label) throws Exception {
-        if (function == null || !emitted.add(function.getEntryPoint().toString())) return;
+        decompile(function, label, functionWriter, emitted);
+    }
+
+    private void decompile(Function function, String label, BufferedWriter destination,
+                           Set<String> emittedFunctions) throws Exception {
+        if (function == null || !emittedFunctions.add(function.getEntryPoint().toString())) return;
         println("RESULT_FLOW_DECOMPILE " + label + " " + function.getEntryPoint() + " " + function.getName());
         DecompileResults result = decompiler.decompileFunction(function, 60, monitor);
         if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
-            functionWriter.write("\n/* " + label + " " + function.getEntryPoint() + " " + function.getName() + " */\n");
-            functionWriter.write(result.getDecompiledFunction().getC());
-            functionWriter.write("\n");
+            destination.write("\n/* " + label + " " + function.getEntryPoint() + " " + function.getName() + " */\n");
+            destination.write(result.getDecompiledFunction().getC());
+            destination.write("\n");
             println("RESULT_FLOW_DECOMPILE_OK " + function.getEntryPoint());
         } else {
             String error = result == null ? "null_result" : result.getErrorMessage();
-            functionWriter.write("\n/* RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + ": " + error + " */\n");
+            destination.write("\n/* RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + ": " + error + " */\n");
             println("RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + " " + error);
         }
     }
@@ -82,6 +87,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             throw new Exception("Cannot create output directory: " + parent);
         }
         File functionOutput = new File(parent, "ros-host-result-functions.c");
+        File transactionTaskOwnerFunctionOutput = new File(parent, "ros-transaction-task-owner-functions.c");
         File accessInfoXrefOutput = new File(parent, "ros-access-info-xrefs.tsv");
         File accessInfoFunctionOutput = new File(parent, "ros-access-info-functions.c");
         decompiler = new DecompInterface();
@@ -241,9 +247,13 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 };
             File taskVtableXrefsOutput = new File(parent, "ros-service-task-vtable-xrefs.tsv");
             try (BufferedWriter taskVtableWriter = new BufferedWriter(
-                    new FileWriter(taskVtableXrefsOutput, StandardCharsets.UTF_8))) {
+                    new FileWriter(taskVtableXrefsOutput, StandardCharsets.UTF_8));
+                 BufferedWriter transactionTaskOwnerWriter = new BufferedWriter(
+                    new FileWriter(transactionTaskOwnerFunctionOutput, StandardCharsets.UTF_8))) {
                 taskVtableWriter.write("program\ttask_name\tvtable_start\tvtable_address_point\tvtable_symbol\treference_address\treference_type\towner_function\towner_entry\n");
+                transactionTaskOwnerWriter.write("/* Transaction task vtable XREF owners; Ghidra pseudocode, not original source. */\n");
                 Set<String> emittedOwners = new LinkedHashSet<>();
+                Set<String> emittedTransactionTaskOwners = new LinkedHashSet<>();
                 for (String[] descriptor : taskVtableTargets) {
                     String taskName = descriptor[0];
                     String tableStart = descriptor[1];
@@ -270,7 +280,12 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                             !owner.getName().startsWith("_GLOBAL__sub_I_")) {
                             String ownerKey = owner.getEntryPoint().toString();
                             if (emittedOwners.add(ownerKey)) {
-                                decompile(owner, "SERVICE_TASK_VTABLE_OWNER");
+                                if (taskName.endsWith("GameTransactionHttpTask")) {
+                                    decompile(owner, "TRANSACTION_TASK_VTABLE_OWNER",
+                                        transactionTaskOwnerWriter, emittedTransactionTaskOwners);
+                                } else {
+                                    decompile(owner, "SERVICE_TASK_VTABLE_OWNER");
+                                }
                             }
                         }
                     }
@@ -279,6 +294,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 }
             }
             println("SERVICE_TASK_VTABLE_XREFS_EXPORTED " + taskVtableXrefsOutput.getAbsolutePath());
+            println("TRANSACTION_TASK_OWNER_FUNCTIONS_EXPORTED " +
+                transactionTaskOwnerFunctionOutput.getAbsolutePath());
 
             for (String value : helperAddresses) {
                 Address address = toAddr(value);

@@ -209,6 +209,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             "ros-service-index-callers.tsv",
             "ros-service-index-vtable-context.tsv",
             "ros-service-task-vtable-xrefs.tsv",
+            "ros-transaction-task-owner-functions.c",
             "ros-access-info-vtable-functions.c",
         ):
             self.assertIn(output, workflow)
@@ -232,6 +233,10 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('new File(parent, "ros-service-task-vtable-xrefs.tsv")', source)
         self.assertIn("getReferencesTo(target)", source)
         self.assertIn('"SERVICE_TASK_VTABLE_OWNER"', source)
+        self.assertIn('"TRANSACTION_TASK_VTABLE_OWNER"', source)
+        self.assertIn('new File(parent, "ros-transaction-task-owner-functions.c")', source)
+        self.assertIn('decompile(owner, "TRANSACTION_TASK_VTABLE_OWNER",', source)
+        self.assertIn('taskName.endsWith("GameTransactionHttpTask")', source)
         self.assertIn('vtable_address_point', source)
         self.assertIn('{"HeartBeatGameTransactionHttpTask", "03276fe0", "03276ff0"}', source)
         self.assertIn('{"GetBalanceGameTransactionHttpTask", "03299750", "03299760"}', source)
