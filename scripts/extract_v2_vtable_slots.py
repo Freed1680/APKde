@@ -124,6 +124,14 @@ class ELF64:
             result.append((section_name, sh_type, sh_addr, sh_offset, sh_size))
         return result
 
+    def relocation_slots(self, vtable_va: int, count: int = SLOT_COUNT):
+        for slot in range(count):
+            slot_va = vtable_va + slot * 8
+            relocation = self.relocations.get(slot_va)
+            candidate = relocation.addend if relocation and relocation.kind == R_AARCH64_RELATIVE else None
+            executable = self.is_executable(candidate) if candidate is not None else False
+            yield slot, slot_va, relocation, candidate, executable
+
     def vtable_slots(self, vtable_va: int, count: int = SLOT_COUNT):
         start = self.virtual_to_offset(vtable_va, count * 8)
         for slot in range(count):
@@ -179,8 +187,20 @@ def extract(root: Path, out: Path) -> None:
             f"type={elf.e_type} machine={elf.e_machine} entry=0x{elf.entry:x}",
         ]
         if not mapped:
-            report += ["Vtable address is not currently mappable through a file-backed PT_LOAD VA.", "", "| PT_LOAD VA range | File offset | File size | Mem size | Flags |", "|---|---:|---:|---:|---:|"]
-            lines.append("Vtable VA not mapped by current PT_LOAD address model.")
+            report += ["Vtable address is not file-backed; inspect dynamic relocations at each slot instead of reading raw file bytes.", "", "| Slot | Slot VA | Relocation | Candidate target | Executable PT_LOAD? |", "|---:|---:|---|---:|---|"]
+            lines.append("Vtable VA not file-backed; dynamic relocation inspection follows.")
+            for slot, slot_va, reloc, candidate, executable in elf.relocation_slots(vtable_va):
+                if reloc:
+                    relocation_text = f"type={reloc.kind}, sym={reloc.symbol_index}, addend=0x{reloc.addend & 0xFFFFFFFFFFFFFFFF:016x}"
+                    candidate_text = f"0x{candidate:016x}" if candidate is not None else "unresolved (non-RELATIVE)"
+                    exec_text = "yes" if executable else "no/unknown"
+                else:
+                    relocation_text = "none"
+                    candidate_text = "—"
+                    exec_text = "—"
+                report.append(f"| {slot} | 0x{slot_va:08x} | {relocation_text} | {candidate_text} | {exec_text} |")
+                lines.append(f"slot={slot:02d} slot_va=0x{slot_va:08x} reloc={relocation_text} candidate={candidate_text} executable={exec_text}")
+            report += ["", "| PT_LOAD VA range | File offset | File size | Mem size | Flags |", "|---|---:|---:|---:|---:|"]
             for seg in elf.segments:
                 report.append(f"| 0x{seg.vaddr:x}-0x{seg.vaddr + seg.memsz:x} | 0x{seg.offset:x} | 0x{seg.filesz:x} | 0x{seg.memsz:x} | 0x{seg.flags:x} |")
                 lines.append(f"PT_LOAD vaddr=0x{seg.vaddr:x} end=0x{seg.vaddr + seg.memsz:x} offset=0x{seg.offset:x} filesz=0x{seg.filesz:x} memsz=0x{seg.memsz:x} flags=0x{seg.flags:x}")
