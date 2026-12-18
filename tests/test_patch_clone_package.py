@@ -285,7 +285,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"03277168"', '"032774c0"', '"03277620"', '"03277780"',
         ):
             self.assertIn(address, source)
-        self.assertIn('"TRANSACTION_TOKEN_PREDICATE_"', source)
+        self.assertIn('"TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED_"', source)
         self.assertIn("ros-transaction-specific-functions.c", workflow)
 
 

@@ -794,12 +794,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
 
             // ApplyServiceTokenHeader dispatches the RSACCESS/GSTOKEN choice through a
-            // virtual at vtable byte offset +0x110. The vptr in each concrete task points
-            // to its primary vtable address point: GetUrlHostName is slot 0 and
-            // ApplyServiceTokenHeader is at +0x80. The earlier secondary address point,
-            // where ApplyServiceTokenHeader is slot 0, is not the base for this lookup.
-            // Read the primary AP +0x110 cell and decompile the pointed-to target.
-            String[][] tokenPredicateSlots = programName.contains("e161")
+            // virtual at vtable byte offset +0x110. The actual runtime receiver/vptr and
+            // slot identity have not been proven. The cells below are only the previously
+            // tested primary-address-point candidates; observed targets include lifecycle
+            // functions/data, so they must never be labeled or treated as token predicates.
+            String[][] tokenVtableCandidateSlots = programName.contains("e161")
                 ? new String[][] {
                     {"HeartBeat_UsesGSToken", "03277168"},
                     {"GetCatalog_UsesGSToken", "032774c0"},
@@ -812,8 +811,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"SessionRestart_UsesGSToken", "03299778"},
                     {"GetBalance_UsesGSToken", "032998d8"}
                 };
-            for (String[] predicateSlot : tokenPredicateSlots) {
-                Address slotAddress = toAddr(predicateSlot[1]);
+            for (String[] candidateSlot : tokenVtableCandidateSlots) {
+                Address slotAddress = toAddr(candidateSlot[1]);
                 long pointer = currentProgram.getMemory().getLong(slotAddress);
                 Address predicateAddress = toAddr(Long.toUnsignedString(pointer, 16));
                 Function predicate = currentProgram.getFunctionManager().getFunctionAt(predicateAddress);
@@ -824,23 +823,23 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         try {
                             predicate = createFunction(predicateAddress, null);
                         } catch (Exception ex) {
-                            println("TRANSACTION_TOKEN_PREDICATE_FORCE_FUNCTION_FAILED " +
-                                predicateSlot[0] + " " + ex.getMessage());
+                            println("TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED_FORCE_FUNCTION_FAILED " +
+                                candidateSlot[0] + " " + ex.getMessage());
                         }
                     }
                 }
-                println("TRANSACTION_TOKEN_PREDICATE_SLOT " + predicateSlot[0] +
+                println("TRANSACTION_TOKEN_VTABLE_CANDIDATE_SLOT " + candidateSlot[0] +
                     " slot=" + slotAddress + " pointer=0x" +
                     Long.toUnsignedString(pointer, 16) + " function=" +
                     (predicate == null ? "<no_function>" : predicate.getName()));
                 if (predicate == null) {
-                    funcs.write("\\n/* TRANSACTION_TOKEN_PREDICATE_MISSING " +
-                        predicateSlot[0] + " slot=" + slotAddress + " pointer=0x" +
+                    funcs.write("\\n/* TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNRESOLVED " +
+                        candidateSlot[0] + " slot=" + slotAddress + " pointer=0x" +
                         Long.toUnsignedString(pointer, 16) + " */\\n");
                 } else {
-                    funcs.write("\\n/* TRANSACTION_TOKEN_PREDICATE " + predicateSlot[0] +
+                    funcs.write("\\n/* TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED " + candidateSlot[0] +
                         " slot=" + slotAddress + " target=" + predicateAddress + " */\\n");
-                    decompile(predicate, "TRANSACTION_TOKEN_PREDICATE_" + predicateSlot[0], funcs, emitted);
+                    decompile(predicate, "TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED_" + candidateSlot[0], funcs, emitted);
                 }
             }
         }
