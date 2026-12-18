@@ -9,8 +9,8 @@ from pathlib import Path
 
 HEADER = re.compile(r"^/\* (?:[A-Za-z0-9_]+:)?([0-9a-fA-F]{8}) (.+) \*/$")
 GLOBAL_TARGETS = {
-    "e161": ("DAT_0405fab8", "DAT_0405fe28", "DAT_0405fe30", "DAT_0405fe38"),
-    "e173": ("DAT_0408f1b8", "DAT_0408f528", "DAT_0408f530", "DAT_0408f538"),
+    "e161": ("DAT_0405fab8", "DAT_0405fe28", "DAT_0405fe30", "DAT_0405fe38", "DAT_04147358"),
+    "e173": ("DAT_0408f1b8", "DAT_0408f528", "DAT_0408f530", "DAT_0408f538", "DAT_0417c818"),
 }
 CALL_TARGETS = {
     "e161": ("FUN_019c5558", "FUN_02094b70"),
@@ -135,7 +135,7 @@ def main() -> int:
         else:
             summary.append("No functions referenced the selected globals.")
         summary.append("")
-        print(f"{engine}: {len(rows)} function(s) reference refresh-rate data or functions")
+        print(f"{engine}: {len(rows)} function(s) reference refresh-rate data, scheduler calls or update object")
 
     (args.out / "refresh-rate-consumer-index.md").write_text(
         "\n".join(summary) + "\n", encoding="utf-8"
