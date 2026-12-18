@@ -963,5 +963,46 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
         }
         println("HTTP_HEADER_HELPERS_EXPORTED " + requestHeaderHelperOutput.getAbsolutePath());
+        // Export the HTTP-base secondary vtable installed at rlHttpTask +0x7c0.
+        // This address point is assigned by the credential and per-service HTTP child constructors.
+        String httpBaseVtableAddress = programName.contains("e161") ? "0329d0b0" : "032bf208";
+        File httpBaseVtableOutput = new File(parent, "ros-http-task-base-vtable.tsv");
+        File httpBaseVtableFunctionOutput = new File(parent, "ros-http-task-base-vtable-functions.c");
+        emitted = new LinkedHashSet<>();
+        try (BufferedWriter tableWriter = new BufferedWriter(new FileWriter(httpBaseVtableOutput, StandardCharsets.UTF_8));
+             BufferedWriter funcs = new BufferedWriter(new FileWriter(httpBaseVtableFunctionOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            tableWriter.write("program\tvtable_address_point\tbyte_offset\tslot_index\tcell_address\traw_value\tpointer_symbol\tpointer_function\n");
+            funcs.write("/* HTTP-base secondary-vtable targets installed at rlHttpTask +0x7c0; Ghidra pseudocode, not original source. */\n");
+            Address addressPoint = toAddr(httpBaseVtableAddress);
+            for (int slot = -2; slot < 40; slot++) {
+                long byteOffset = slot * 8L;
+                Address cell = addressPoint.add(byteOffset);
+                if (!currentProgram.getMemory().contains(cell) || !currentProgram.getMemory().contains(cell.add(7))) continue;
+                long pointer = currentProgram.getMemory().getLong(cell);
+                String rawValue = "0x" + Long.toUnsignedString(pointer, 16);
+                String pointerSymbolName = "";
+                String pointerFunctionName = "";
+                Function targetFunction = null;
+                boolean executableTarget = false;
+                if (pointer != 0L) {
+                    Address targetAddress = toAddr(Long.toUnsignedString(pointer, 16));
+                    Symbol targetSymbol = currentProgram.getSymbolTable().getPrimarySymbol(targetAddress);
+                    if (targetSymbol != null) pointerSymbolName = targetSymbol.getName(true);
+                    ghidra.program.model.mem.MemoryBlock targetBlock = currentProgram.getMemory().getBlock(targetAddress);
+                    executableTarget = targetBlock != null && targetBlock.isExecute();
+                    targetFunction = currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                    if (targetFunction == null) targetFunction = currentProgram.getFunctionManager().getFunctionContaining(targetAddress);
+                    if (targetFunction == null && executableTarget) targetFunction = createFunction(targetAddress, null);
+                    if (targetFunction != null) pointerFunctionName = targetFunction.getName();
+                } else {
+                    pointerSymbolName = "<null>";
+                }
+                tableWriter.write(programName + "\t" + httpBaseVtableAddress + "\t" + byteOffset + "\t" + slot + "\t" + cell + "\t" + rawValue + "\t" + pointerSymbolName.replace("\t", " ") + "\t" + pointerFunctionName.replace("\t", " ") + "\n");
+                if (targetFunction != null && executableTarget) decompile(targetFunction, "HTTP_BASE_VTABLE_SLOT_" + slot, funcs, emitted);
+            }
+        }
+        println("HTTP_BASE_VTABLE_EXPORTED " + httpBaseVtableOutput.getAbsolutePath());
+        println("HTTP_BASE_VTABLE_FUNCTIONS_EXPORTED " + httpBaseVtableFunctionOutput.getAbsolutePath());
     }
 }
