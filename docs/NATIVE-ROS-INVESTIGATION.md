@@ -760,3 +760,16 @@ The Run #33 export (`17199157148`) contains the full e161 per-service refresh co
 - **TEST:** Tests Run #329 (`50236229506`) completed/success on commit `aa59ece`.
 - **RUN ORDER:** Ghidra Run #34 (`50235787665`) remains in progress on earlier commit `3215935`, so its artifact will not include this script update. After Run #34 completes, dispatch one follow-up export on latest main to recover these helpers. Do not overlap equivalent Ghidra exports.
 - **LIMIT:** these are reverse-engineering tooling changes only; no native binary/runtime or server code changed.
+
+
+### 14.26 Access Info URL assembler and manager route template (Run #33)
+
+Run #33 artifact `17199157148` also decompiles the shared Access Info vtable slot16 URL assembler:
+
+- **CONFIRMED — shared implementation:** e161 `FUN_02d78de4` and e173 `FUN_02d99c00` are slot16 on both the manager Access Info task vtable and the per-service refresh-task vtable.
+- **CONFIRMED — assembly sequence:** slot16 calls the current task's slot13 (`vtable +0x68`) to get a host into a 128-byte local buffer, then calls slot14 (`vtable +0x70`) to produce a path into a 256-byte local buffer. It calls slot11 (`vtable +0x58`) as a boolean: nonzero selects literal `https://`, zero selects `http://`. It formats the final URL string as `"%s%s/%s"` (scheme prefix + host + slash + path). If host/path generation or length validation fails, it writes an empty output string.
+- **CONFIRMED — manager URL template:** manager slot13 performs the `Services.ep` wildcard host lookup and returns matching `h`; manager slot14 builds `%s/%d/%s/%s`; manager slot18 returns `presence.asmx/GetPresenceServers`. The resulting manager URL template is therefore `https://{h}/{configBase}/{configInteger}/{category}/presence.asmx/GetPresenceServers` or the corresponding `http://` form according to slot11. `category` is `launcherservices` or `gameservices` according to slot26/task `+0xdf4`.
+- **LIMIT:** `{configBase}`, `{configInteger}`, actual `category` branch, `Services.ep` match and selected host are runtime/server-provided or configuration-dependent values not yet recovered. This is a grounded URL template, not a full literal endpoint for deployment.
+- **PER-SERVICE ROLE SEPARATION:** the per-service task shares slot14 and slot16 implementations, but has distinct slot13 and slot18 pointers: e161 slot13 `02dce7c8`, slot18 `02dce96c`; e173 slot13 `02df055c`, slot18 `02df0700`. These were `<no_function>` in Run #33 and are targeted by Run #34. Do not substitute the manager's slot13 or `presence.asmx/GetPresenceServers` for these per-service methods.
+
+**Next:** inspect Run #34 for those per-service slot13/18 implementations and the additional response-state/buffer XREFs. Then export the request-method helpers from §14.25 after Run #34 ends. HTTP verb, exact config values, request wire serialization and runtime compatibility remain unresolved.

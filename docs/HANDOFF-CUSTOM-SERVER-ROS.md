@@ -311,3 +311,11 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **TEST:** Tests Run #329 (`50236229506`) completed/success on `aa59ece`.
 - **RUN ORDER:** Run #34 (`50235787665`) remains active on earlier commit `3215935`, so its artifact will not include `aa59ece`. After #34 completes, run one follow-up Ghidra export on latest main to extract method/header mapping. No overlapping Ghidra runs.
 - **LIMIT:** method selector `2` remains unmapped; no HTTP verb or server endpoint inferred. No Worker/Supabase/client/APK/native runtime changes.
+
+
+### 2026-12-18 — Access Info URL assembler recovered (Run #33)
+
+- **CONFIRMED:** e161 `FUN_02d78de4` / e173 `FUN_02d99c00` are shared slot16 URL assemblers for manager and per-service Access Info task vtables. They call slot13 to obtain host, slot14 to obtain path, and slot11 for scheme choice (`https://` if nonzero, `http://` if zero), then format `%s%s/%s`.
+- **MANAGER URL TEMPLATE:** manager slot13 chooses `h` through `Services.ep`; slot14 formats `%s/%d/%s/%s`; slot26 provides `launcherservices`/`gameservices`; slot18 returns `presence.asmx/GetPresenceServers`. Thus the manager URL template is `https://{h}/{configBase}/{configInteger}/{category}/presence.asmx/GetPresenceServers` or `http://` depending on slot11. Config values and matched `ep`/host remain unknown; this is a URL template, not a deployable literal.
+- **PER-SERVICE:** slot14 and slot16 are shared, but the per-service vtable has distinct slot13/18 pointers e161 `02dce7c8` / `02dce96c`, e173 `02df055c` / `02df0700`. Run #33 had no function definitions for them; Run #34 targets these exact entries. Do not borrow the manager's `presence.asmx/GetPresenceServers` operation.
+- **NEXT:** inspect Run #34 slot13/18 and buffer XREFs; after it completes, run latest exporter with method-helper hints from `aa59ece`. HTTP verb and wire encoding still unresolved.
