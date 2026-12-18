@@ -758,8 +758,8 @@ The Run #33 export (`17199157148`) contains the full e161 per-service refresh co
 
 - **IMPLEMENTED (analysis tooling only):** APKde commit `aa59ece` adds `FUN_02cfbdb0` (e161 method-selector mapper) and `FUN_02d9a3e0` (e173 per-service request configuration helper) to the targeted function-decompilation hints.
 - **TEST:** Tests Run #329 (`50236229506`) completed/success on commit `aa59ece`.
-- **RUN ORDER:** Run #34 (`50235787665`) completed/success on earlier commit `3215935`; artifact `17200645370` is available. It does not contain the method-helper hints from `aa59ece`. Dispatch one follow-up Ghidra export on current `main` after recording Run #34's route/buffer results. Do not overlap equivalent Ghidra exports.
-- **LIMIT:** exporter/test activity is not protocol evidence by itself; helper mapping remains unknown until the follow-up artifact is inspected. No native binary/runtime or server code changed.
+- **RUN #35:** after Run #34 completed, Ghidra Run #35 (`50237059759`) was dispatched on latest APKde `main` (which includes `aa59ece` method-helper export hints). It targets e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; it was queued at the time of this note and has no artifact/result yet.
+- **LIMIT:** exporter/test activity is not protocol evidence by itself; method selector mapping and e173 request-config semantics remain unknown until Run #35's helper bodies are inspected. No native binary/runtime or server code changed.
 
 
 ### 14.26 Access Info URL assembler and manager route template (Run #33)
@@ -772,7 +772,7 @@ Run #33 artifact `17199157148` also decompiles the shared Access Info vtable slo
 - **LIMIT:** `{configBase}`, `{configInteger}`, actual `category` branch, `Services.ep` match and selected host are runtime/server-provided or configuration-dependent values not yet recovered. This is a grounded URL template, not a full literal endpoint for deployment.
 - **PER-SERVICE ROLE SEPARATION (resolved in Run #34):** the per-service task shares slot14 and slot16 implementations but has distinct slot13/18 methods. Slot18 e161 `FUN_02dce96c` / e173 `FUN_02df0700` returns `Conductor.asmx/Route`. Slot13 e161 `FUN_02dce7c8` / e173 `FUN_02df055c` performs its own host selection. Do not substitute the manager's `presence.asmx/GetPresenceServers` operation or the manager slot13 host fallback for these methods.
 
-**Next:** inspect Run #34 for those per-service slot13/18 implementations and the additional response-state/buffer XREFs. Then export the request-method helpers from §14.25 after Run #34 ends. HTTP verb, exact config values, request wire serialization and runtime compatibility remain unresolved.
+**Next:** inspect Run #35 for the method-selector mapper and e173 request-config helper. HTTP verb, exact config values, full request serialization, and runtime compatibility remain unresolved.
 
 
 ### 14.27 Per-service Conductor URL template and Services host-map flow (Run #34)
@@ -788,3 +788,14 @@ Run #34 (`50235787665`) completed successfully on APKde commit `3215935`; artifa
 - **LIMIT:** the actual config base string, integer, category branch, matching `ep` record, and final host are data-dependent and not recovered as one runtime literal. Slot11 is only confirmed as a boolean scheme selector here; no stronger semantic name is inferred. This is a verified URL template, not a live endpoint test.
 
 **Next:** determine exact method selector 2 from §14.25 helpers and the request body/header serialization; inspect `+0x88c` subtree helper meaning; trace response-buffer `+0xe88` allocation/ownership lifetime; map nonzero service-index callers. No Custom Server implementation until these request-side details and wire serialization are verified.
+
+
+### 14.28 Assigned-server `+0x88c` subtree helper — partial behavior (Run #34)
+
+Run #34 exports e161 `FUN_02d58f58` and e173 `FUN_02d79d74`, both called by per-service slot19 while filling the Access Info record at `+0x88c`.
+
+- **CONFIRMED:** both helpers traverse a parsed property-tree node list. They normalize namespace prefixes by stripping text before `:` for the first key comparison; the first comparison is case-insensitive, subsequent comparisons are case-sensitive. They require a candidate node with a nonzero integer type/flag at `param_2+0x40`, a non-null value string at node field `+0x38`, and parse that value using `sscanf("%d")` into the helper's first argument. They return true only when that parse succeeds.
+- **LIMIT:** the callsite passes a property-name literal by pointer (`DAT_00161e50` e161 / `DAT_00162078` e173), not an inline string in the pseudocode excerpt. The semantic name and meaning/unit of the value copied into record `+0x88c` remain unknown; do not invent a wire field name from the destination offset.
+- **PARITY:** the e161/e173 helper algorithms match apart from engine addresses and the property-name constant.
+
+**Next:** resolve the two property-name constants using string-data export or a focused Ghidra string/XREF read. Keep this supplemental assignedServer field separate from the confirmed `port`, `id`, `url`, and `serviceAccessToken` fields.

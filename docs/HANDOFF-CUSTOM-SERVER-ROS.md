@@ -309,7 +309,7 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 - **TOOLING:** APKde commit `aa59ece` adds decompilation hints for e161 `FUN_02cfbdb0` (method-selector helper) and e173 `FUN_02d9a3e0` (per-service request configuration helper).
 - **TEST:** Tests Run #329 (`50236229506`) completed/success on `aa59ece`.
-- **RUN ORDER:** Run #34 (`50235787665`) completed/success on earlier commit `3215935`; its artifact `17200645370` does not include the method-helper hints from `aa59ece`. Dispatch one follow-up Ghidra export on latest main to recover those helpers. No overlapping equivalent Ghidra runs.
+- **RUN #35:** after Run #34 completed, Ghidra Run #35 (`50237059759`) was dispatched on latest APKde `main`, including the `aa59ece` helper hints. It targets e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; it is queued and has no artifact/result yet.
 - **LIMIT:** method selector `2` remains unmapped until the follow-up artifact is inspected; no HTTP verb or request encoding inference yet.
 
 
@@ -319,3 +319,6 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **MANAGER URL TEMPLATE:** manager slot13 chooses `h` through `Services.ep`; slot14 formats `%s/%d/%s/%s`; slot26 provides `launcherservices`/`gameservices`; slot18 returns `presence.asmx/GetPresenceServers`. Thus the manager URL template is `https://{h}/{configBase}/{configInteger}/{category}/presence.asmx/GetPresenceServers` or `http://` depending on slot11. Config values and matched `ep`/host remain unknown; this is a URL template, not a deployable literal.
 - **PER-SERVICE (resolved in Run #34):** the task shares slot14/16 but its distinct slot13/18 are now decompiled: slot18 e161 `FUN_02dce96c` / e173 `FUN_02df0700` returns `Conductor.asmx/Route`; slot13 e161 `FUN_02dce7c8` / e173 `FUN_02df055c` selects host by wildcard-matching the generated path against the Services host map, with `conductor-{domain}.ros.rockstargames.com` fallback. The Services table is copied by outer CreateTicketSc3 consumers into e161 `DAT_04797bb8`/count `DAT_047afe18`, e173 `DAT_047ccfb8`/count `DAT_047e5218`, max 32 records, stride `0x140`, `ep` at `+0x40`, `h` at base. This proves the manager-issued Services records feed per-service host selection. See APKde `docs/NATIVE-ROS-INVESTIGATION.md` §14.27.
 - **LIMIT / NEXT:** this is a dynamic URL template, not a resolved literal endpoint. Config prefix/integer, category and matched host remain runtime-dependent. Finish method-selector mapping, full request serialization and `+0xe88` ownership before server implementation.
+
+
+- **RUN #35 REQUEST METHOD FOLLOW-UP:** APKde Run #35 (`50237059759`) was queued after Run #34 closed, on latest main including `aa59ece`. It exports e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify the literal HTTP method mapping and cross-engine request header/body configuration. No result claimed yet.
