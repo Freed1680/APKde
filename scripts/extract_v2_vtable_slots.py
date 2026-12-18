@@ -48,10 +48,12 @@ class ELF64:
             raise ValueError(f"{path} is not ELF64")
         if self.data[5] != 1:
             raise ValueError(f"{path} is not little-endian ELF")
+        self.e_type, self.e_machine = struct.unpack_from("<HH", self.data, 16)
+        self.entry = struct.unpack_from("<Q", self.data, 24)[0]
         self.phoff = struct.unpack_from("<Q", self.data, 32)[0]
         self.shoff = struct.unpack_from("<Q", self.data, 40)[0]
         self.phentsize, self.phnum = struct.unpack_from("<HH", self.data, 54)
-        self.shentsize, self.shnum = struct.unpack_from("<HH", self.data, 58)
+        self.shentsize, self.shnum, self.shstrndx = struct.unpack_from("<HHH", self.data, 58)
         if self.phentsize < 56 or self.phoff + self.phentsize * self.phnum > len(self.data):
             raise ValueError(f"{path} has an invalid ELF64 program-header table")
         self.segments: list[Segment] = []
@@ -102,6 +104,26 @@ class ELF64:
                     r_addend,
                 )
 
+    def section_rows(self):
+        if self.shnum == 0 or self.shstrndx >= self.shnum:
+            return []
+        headers = []
+        for i in range(self.shnum):
+            at = self.shoff + i * self.shentsize
+            name, sh_type = struct.unpack_from("<II", self.data, at)
+            sh_addr = struct.unpack_from("<Q", self.data, at + 16)[0]
+            sh_offset = struct.unpack_from("<Q", self.data, at + 24)[0]
+            sh_size = struct.unpack_from("<Q", self.data, at + 32)[0]
+            headers.append((name, sh_type, sh_addr, sh_offset, sh_size))
+        str_header = headers[self.shstrndx]
+        strings = self.data[str_header[3]:str_header[3] + str_header[4]]
+        result = []
+        for name, sh_type, sh_addr, sh_offset, sh_size in headers:
+            end = strings.find(b"\\x00", name)
+            section_name = strings[name:end].decode("utf-8", errors="replace") if end >= 0 else ""
+            result.append((section_name, sh_type, sh_addr, sh_offset, sh_size))
+        return result
+
     def vtable_slots(self, vtable_va: int, count: int = SLOT_COUNT):
         start = self.virtual_to_offset(vtable_va, count * 8)
         for slot in range(count):
@@ -136,21 +158,46 @@ def extract(root: Path, out: Path) -> None:
     for engine, vtable_va in VTABLES.items():
         elf_path = locate_engine(root, engine)
         elf = ELF64(elf_path)
+        try:
+            slot_rows = list(elf.vtable_slots(vtable_va))
+            mapped = True
+        except ValueError:
+            slot_rows = []
+            mapped = False
         report += [
             f"## {engine}",
             "",
             f"- ELF: {elf_path}",
             f"- Vtable VA: 0x{vtable_va:08x}",
             f"- Target virtual slot: +0x40 (slot {TARGET_SLOT})",
+            f"- ELF type/machine/entry: {elf.e_type}/{elf.e_machine}/0x{elf.entry:x}",
             "",
-            "| Slot | Slot VA | Raw qword | Relocation | Candidate target | Executable PT_LOAD? |",
-            "|---:|---:|---:|---|---:|---|",
         ]
         lines = [
             f"V2 {engine}: vtable=0x{vtable_va:08x}, target-slot=8 (+0x40)",
             f"ELF={elf_path}",
+            f"type={elf.e_type} machine={elf.e_machine} entry=0x{elf.entry:x}",
         ]
-        for slot, slot_va, raw, reloc, candidate, executable in elf.vtable_slots(vtable_va):
+        if not mapped:
+            report += ["Vtable address is not currently mappable through a file-backed PT_LOAD VA.", "", "| PT_LOAD VA range | File offset | File size | Mem size | Flags |", "|---|---:|---:|---:|---:|"]
+            lines.append("Vtable VA not mapped by current PT_LOAD address model.")
+            for seg in elf.segments:
+                report.append(f"| 0x{seg.vaddr:x}-0x{seg.vaddr + seg.memsz:x} | 0x{seg.offset:x} | 0x{seg.filesz:x} | 0x{seg.memsz:x} | 0x{seg.flags:x} |")
+                lines.append(f"PT_LOAD vaddr=0x{seg.vaddr:x} end=0x{seg.vaddr + seg.memsz:x} offset=0x{seg.offset:x} filesz=0x{seg.filesz:x} memsz=0x{seg.memsz:x} flags=0x{seg.flags:x}")
+            sections = elf.section_rows()
+            if sections:
+                report += ["", "| Section | VA range | File offset | Size | Type |", "|---|---|---:|---:|---:|"]
+                for name, sh_type, sh_addr, sh_offset, sh_size in sections:
+                    report.append(f"| {name} | 0x{sh_addr:x}-0x{sh_addr + sh_size:x} | 0x{sh_offset:x} | 0x{sh_size:x} | {sh_type} |")
+                    lines.append(f"SECTION {name} addr=0x{sh_addr:x} offset=0x{sh_offset:x} size=0x{sh_size:x} type={sh_type}")
+            report.append("")
+            (out / f"{engine}-vtable-slots.txt").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            continue
+        report += [
+            "| Slot | Slot VA | Raw qword | Relocation | Candidate target | Executable PT_LOAD? |",
+            "|---:|---:|---:|---|---:|---|",
+        ]
+        for slot, slot_va, raw, reloc, candidate, executable in slot_rows:
             if reloc:
                 relocation_text = f"type={reloc.kind}, sym={reloc.symbol_index}, addend=0x{reloc.addend & 0xFFFFFFFFFFFFFFFF:016x}"
             else:
