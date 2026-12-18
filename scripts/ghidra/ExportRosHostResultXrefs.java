@@ -144,6 +144,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     println("SERVICE_INDEX_HELPER_XREFS " + value + " references=" + count);
                 }
             }
+            // The caller pseudocode writer is closed at the end of the try-with-resources
+            // block above. Restore the main function writer before exporting any more helpers.
+            functionWriter = funcs;
+            emitted = new LinkedHashSet<>();
 
             for (String value : helperAddresses) {
                 Address address = toAddr(value);
