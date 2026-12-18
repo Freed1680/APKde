@@ -405,5 +405,5 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 ### 2026-12-18 — Run #40 in progress: transaction vtable code owners
 
 - APKde exporter commit `cffa6bd` adds `ros-service-task-vtable-xrefs.tsv` for six transaction/Access Info vtable starts per engine, recording references and containing-function owners and decompiling code owners. Commit `7f36070` corrected TSV tab delimiters. Tests #350 (`50264932585`) and #351 (`50265012896`) both passed.
-- Ghidra Run #40 (`50265421218`) is in progress on APKde `main` commit `23fc8a9`. No artifact/result is available yet.
-- Next: inspect owner pseudocode for constructor/factory writes to service-index field `+0x7c0` and per-service task creation. Keep V-Clean changes on `custom-server-release`; no Worker/Supabase/client/APK/native runtime modifications.
+- Ghidra Run #40 (`50265421218`) failed in the workflow shell before Ghidra started, due to a doubled line-continuation backslash; it produced no artifact/evidence. Commit `52e2ab8` fixes the workflow. Tests #352 (`50265922889`) passed; Tests #353 (`50265970084`) failed on an over-broad test assertion, corrected in `c6e0ce5`; Tests #354 (`50266012357`) passed.
+- Next: dispatch a fresh Ghidra export after Tests #354 passed; inspect owner pseudocode for constructor/factory writes to service-index field `+0x7c0` and per-service task creation. Keep V-Clean changes on `custom-server-release`; no Worker/Supabase/client/APK/native runtime modifications.
