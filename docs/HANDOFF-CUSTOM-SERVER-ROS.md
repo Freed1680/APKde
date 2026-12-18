@@ -303,3 +303,11 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **LIMIT:** `FUN_02cfbdb0` is not yet decompiled, so selector `2` is not mapped to POST/PUT/etc. The complete request body/encoding remains unknown.
 - **CROSS-ENGINE:** e173 constructor `FUN_02dae2c8` passes the same config tuple to `FUN_02d9a3e0` and then adds its `ticket` field, but the e173 helper body is not in Run #33. Its actual method/header mapping remains unverified.
 - **NEXT:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; resolve per-service task slots13/18 via Run #34. Do not label this request POST or implement a server endpoint yet.
+
+
+### 2026-12-18 — targeted request method-helper export added
+
+- **TOOLING:** APKde commit `aa59ece` adds decompilation hints for e161 `FUN_02cfbdb0` (method-selector helper) and e173 `FUN_02d9a3e0` (per-service request configuration helper).
+- **TEST:** Tests Run #329 (`50236229506`) was queued on this commit; no result claimed yet.
+- **RUN ORDER:** Run #34 (`50235787665`) remains active on earlier commit `3215935`, so its artifact will not include `aa59ece`. After #34 completes and Tests #329 passes, run one follow-up Ghidra export on latest main to extract method/header mapping. No overlapping Ghidra runs.
+- **LIMIT:** method selector `2` remains unmapped; no HTTP verb or server endpoint inferred. No Worker/Supabase/client/APK/native runtime changes.

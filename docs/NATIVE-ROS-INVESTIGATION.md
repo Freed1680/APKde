@@ -752,3 +752,11 @@ The Run #33 export (`17199157148`) contains the full e161 per-service refresh co
 - **CROSS-ENGINE LIMIT:** e173 `FUN_02dae2c8` passes the same tuple (`local_50=1`, `local_4c=2`, `local_48=0`) to `FUN_02d9a3e0`, then adds the same logical `ticket` field from its service-indexed buffer. The e173 helper body `FUN_02d9a3e0` was not present in Run #33; equivalent header/method interpretation still needs direct export.
 
 **Next:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify method selector mapping and confirm e173 header behavior. Keep this partial request-configuration evidence separate from the unresolved per-service slot13/18 endpoint/identity and raw wire format.
+
+
+### 14.25 Targeted request method-helper export (Tests #329 pending)
+
+- **IMPLEMENTED (analysis tooling only):** APKde commit `aa59ece` adds `FUN_02cfbdb0` (e161 method-selector mapper) and `FUN_02d9a3e0` (e173 per-service request configuration helper) to the targeted function-decompilation hints.
+- **TEST:** Tests Run #329 (`50236229506`) was queued on commit `aa59ece` when this note was written; no pass result is claimed yet.
+- **NEXT:** after Tests #329 passes and Run #34 completes, dispatch one subsequent Ghidra export on the latest main commit to recover these helper bodies. Do not overlap equivalent Ghidra exports; Run #34 was dispatched before this script change and therefore does not contain it.
+- **LIMIT:** these are reverse-engineering tooling changes only; no native binary/runtime or server code changed.
