@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Extract V2 engine functions that read the JNI refresh-rate globals."""
+
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+
+HEADER = re.compile(r"^/\* (?:[A-Za-z0-9_]+:)?([0-9a-fA-F]{8}) (.+) \*/$")
+TARGETS = {
+    "e161": ("DAT_0405fab8", "DAT_0405fe28"),
+    "e173": ("DAT_0408f1b8", "DAT_0408f528"),
+}
+CONTEXT_LINES = 45
+FULL_FUNCTION_LIMIT = 120_000
+
+
+def iter_functions(path: Path):
+    """Yield (header, lines) for each Ghidra function block, streaming the file."""
+    header = None
+    body: list[str] = []
+    with path.open("r", encoding="utf-8", errors="replace") as src:
+        for line in src:
+            clean = line.rstrip("\r\n")
+            if HEADER.match(clean):
+                if header is not None:
+                    yield header, body
+                header = clean
+                body = [line]
+            elif header is not None:
+                body.append(line)
+    if header is not None:
+        yield header, body
+
+
+def _excerpt(lines: list[str], hits: list[int]) -> list[str]:
+    windows = []
+    for hit in hits:
+        start = max(0, hit - CONTEXT_LINES)
+        end = min(len(lines), hit + CONTEXT_LINES + 1)
+        if windows and start <= windows[-1][1]:
+            windows[-1] = (windows[-1][0], max(windows[-1][1], end))
+        else:
+            windows.append((start, end))
+    result = []
+    for start, end in windows:
+        result.append(f"/* excerpt: source lines {start + 1}-{end} */\n")
+        result.extend(lines[start:end])
+        result.append("\n")
+    return result
+
+
+def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, str, str, int, str]]:
+    symbols = TARGETS[engine]
+    destination = out_dir / f"{engine}-refresh-rate-consumers.txt"
+    rows = []
+    with destination.open("w", encoding="utf-8") as out:
+        out.write(f"/* V2 {engine}: Ghidra pseudocode functions referencing refresh-rate JNI globals. */\n\n")
+        for header, lines in iter_functions(source):
+            hit_lines = [
+                i for i, line in enumerate(lines)
+                if any(symbol in line for symbol in symbols)
+            ]
+            if not hit_lines:
+                continue
+            header_match = HEADER.match(header)
+            assert header_match is not None
+            address, name = header_match.groups()
+            found = sorted({symbol for line in lines for symbol in symbols if symbol in line})
+            body_chars = sum(len(line) for line in lines)
+            mode = "full" if body_chars <= FULL_FUNCTION_LIMIT else "context excerpts"
+            rows.append((address.lower(), name, ",".join(found), len(hit_lines), mode))
+            out.write(header + "\n")
+            if mode == "full":
+                out.writelines(lines)
+            else:
+                out.writelines(_excerpt(lines, hit_lines))
+            out.write("\n\n")
+    return rows
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path, help="Unpacked CleanSourceProject artifact")
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    summary = [
+        "# V2 refresh-rate global consumers",
+        "",
+        "Static Ghidra pseudocode extraction only; this does not prove runtime reachability or frame-pacing impact.",
+        "",
+    ]
+    for engine in ("e161", "e173"):
+        candidates = [
+            path for path in args.root.rglob(f"{engine}.bin/functions-and-pseudocode.c")
+            if "launcherV2" in path.parts
+        ]
+        if len(candidates) != 1:
+            parser.error(f"expected exactly one launcherV2 {engine} pseudocode file, found {len(candidates)}")
+        rows = extract_engine(engine, candidates[0], args.out)
+        summary += [f"## {engine}", "", f"Matching functions: {len(rows)}", ""]
+        if rows:
+            summary += [
+                "| ELF address | Function | Referenced globals | Matching lines | Export |",
+                "|---|---|---|---:|---|",
+            ]
+            summary += [
+                f"| 0x{addr} | {name.replace('|', '/')} | {symbols} | {hits} | {mode} |"
+                for addr, name, symbols, hits, mode in rows
+            ]
+        else:
+            summary.append("No functions referenced the selected globals.")
+        summary.append("")
+        print(f"{engine}: {len(rows)} function(s) reference {', '.join(TARGETS[engine])}")
+
+    (args.out / "refresh-rate-consumer-index.md").write_text(
+        "\n".join(summary) + "\n", encoding="utf-8"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
