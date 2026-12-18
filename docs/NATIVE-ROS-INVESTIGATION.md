@@ -836,10 +836,11 @@ Run #35 (`50237059759`) successfully decompiled the request setup wrappers in bo
 - HTTP-base slot12 e161 `FUN_02d8bb80` / e173 `FUN_02dac99c` reads `netHttpRequest +0x4fc` and uses it as an index into `DAT_0338bfd8` / `DAT_033ae918`, then feeds the pointed-to C string into a request-associated digest/validation routine. This proves a selector-indexed text table is consumed, but does not prove its string values are standard HTTP verbs until exported.
 - The serializer helpers e161 `FUN_02cfcd00` / e173 `FUN_02d1db1c` are still not in Run #35's snapshot. They are targeted, along with lower-level setup helpers `FUN_02d012f8` / `FUN_02d1cbcc`, by the newest exporter.
 
-**Next:** inspect Run #36 for `ros-http-method-table.tsv` and forced helper bodies, then determine whether the text table truly maps selector 2 to a standard verb and how the `ticket` value is encoded.
-- **TEST:** Tests Run #330 (`50238049708`) completed/success on commit `9a3fca3`.
-- **RUN ORDER:** Run #35 completed on snapshot `6270bb3` and predates both the method-table TSV exporter (`e38d3bf`) and the forced helper decompilation hints (`2e07ced`). Run #36 (`50238676508`) is now active on `2e07ced` and includes those outputs.
-- **UNKNOWN:** URL encoding rules, escaping of key/value bytes, whether values are joined as `key=value&...`, charset behavior, and exact HTTP method. `application/x-www-form-urlencoded; charset=utf-8` is already confirmed on e161, but that header by itself does not prove the serializer implementation.
+**RUN #36 CORRECTION / TESTS:** artifact `17200564628` omitted method-table TSVs even though the run log confirmed they were generated. APKde commit `cd10ff5` now attaches both TSVs and checks for their existence; Tests #336 (`50240224410`) passed. Commit `104c42d` exports append-key/value helpers; Tests #335 (`50240205708`) passed. Commit `d2f6559` exports e173 URL parser `FUN_02d22114` and e161 query helper `FUN_02cfd310`; Tests #337 (`50240390074`) passed. Commit `a0157f6` exports service-index caller XREFs; Tests #334 (`50239954488`) passed.
+
+**RUN #37:** Ghidra Run #37 (`50241133500`) has been dispatched on latest APKde `main` after these tests passed; it is queued/in progress at this update. It targets both method-table TSVs, append-key/value helpers, e173 URL parser, e161 query helper, lifecycle targets and service-index caller XREFs.
+
+**UNKNOWN:** selector 2 literal method string, body value escaping/encoding, separator bytes and final HTTP body serialization remain unresolved until Run #37's artifact is inspected.
 
 No native runtime, application, Worker, Supabase or server code changed.
 
@@ -875,4 +876,4 @@ Run #34 artifact `17200645370` lets us connect the outer task constructor to the
 - **CONFIRMED — e173 global ownership edge:** the Access Info XREF export records `_INIT_126` writing `DAT_047cb200` and `FUN_02d6578c` passing its address as constructor param_5. Run #34 did not include the full e173 initializer or a named matching cleanup body.
 - **LIFETIME LIMIT:** the atexit callback body `LAB_02d511e8` has not yet been exported, and the e173 initializer/cleanup counterpart has not been resolved. We therefore know the buffer is global/static and passed to the outer request, but do not yet claim exact deallocation timing, per-request reset behavior, or whether its internal allocation is reused across all CreateTicketSc3 calls.
 
-**Next:** inspect the atexit/initializer code in both engines and grow-buffer reset/clear operations. The next Ghidra export on latest APKde `main` will include e161 lifecycle targets (`02d511e8`, `02d52b9c`), e173 init owner (`02d739b8`), service-index caller XREFs, method-table TSVs and request append/query helpers.
+**Next:** inspect Run #37 for the e161 atexit/init owner and e173 initializer/cleanup counterpart, then trace any grow-buffer reset/clear operations. Run #37 (`50241133500`) is dispatched on latest main and includes e161 lifecycle targets (`02d511e8`, `02d52b9c`), e173 init owner (`02d739b8`), service-index caller XREFs, method-table TSVs and request append/query helpers.
