@@ -292,8 +292,8 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 - **TEST:** APKde Tests #328 (`50235508139`) passed on commit `8e2ed19`.
 - **TOOLING:** commit `8e2ed19` adds XREF target globals for persistent CreateTicketSc3/response backing objects (e161 `047957c0` / `04795e00`; e173 `047cabc0` / `047cb200`) and helper exports for e161 `FUN_02d58f58` / e173 `FUN_02d79d74`, which process the per-service `assignedServer` subtree.
-- **RUN:** Ghidra Run #34 (`50235787665`) is dispatched on APKde `main` commit `3215935`, source cache `49700042302`; it is `in_progress` and has no artifact yet. Target includes per-service refresh-task slots13/18 and the added state/buffer XREFs/helpers.
-- **NEXT:** inspect the per-service role's own host resolver/operation component, then compare against manager `presence.asmx/GetPresenceServers`; inspect XREF owners/lifetime for `+0xe80` persistent state and `+0xe88` body buffer, plus `+0x88c` assignedServer subtree data. No Custom Server endpoint/method should be inferred from the manager operation. No Worker/Supabase/client/APK/native runtime changes.
+- **RUN:** Ghidra Run #34 (`50235787665`) completed/success on APKde `main` commit `3215935`; artifact `GhidraOptionXrefs` id `17200645370` (391.9 KB). It decompiled per-service slot13/18 in both engines and exported assigned-server subtree helpers and persistent state/buffer XREFs.
+- **RESULT:** see the per-service `Conductor.asmx/Route` candidate, `Services.ep` → host-map copy flow, fallback host and URL template in the Run #34 section below. The XREF list does not yet settle response-buffer allocation/ownership lifetime.
 
 
 ### 2026-12-18 — per-service refresh request configuration (partial)
@@ -309,13 +309,13 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 
 - **TOOLING:** APKde commit `aa59ece` adds decompilation hints for e161 `FUN_02cfbdb0` (method-selector helper) and e173 `FUN_02d9a3e0` (per-service request configuration helper).
 - **TEST:** Tests Run #329 (`50236229506`) completed/success on `aa59ece`.
-- **RUN ORDER:** Run #34 (`50235787665`) remains active on earlier commit `3215935`, so its artifact will not include `aa59ece`. After #34 completes, run one follow-up Ghidra export on latest main to extract method/header mapping. No overlapping Ghidra runs.
-- **LIMIT:** method selector `2` remains unmapped; no HTTP verb or server endpoint inferred. No Worker/Supabase/client/APK/native runtime changes.
+- **RUN ORDER:** Run #34 (`50235787665`) completed/success on earlier commit `3215935`; its artifact `17200645370` does not include the method-helper hints from `aa59ece`. Dispatch one follow-up Ghidra export on latest main to recover those helpers. No overlapping equivalent Ghidra runs.
+- **LIMIT:** method selector `2` remains unmapped until the follow-up artifact is inspected; no HTTP verb or request encoding inference yet.
 
 
 ### 2026-12-18 — Access Info URL assembler recovered (Run #33)
 
 - **CONFIRMED:** e161 `FUN_02d78de4` / e173 `FUN_02d99c00` are shared slot16 URL assemblers for manager and per-service Access Info task vtables. They call slot13 to obtain host, slot14 to obtain path, and slot11 for scheme choice (`https://` if nonzero, `http://` if zero), then format `%s%s/%s`.
 - **MANAGER URL TEMPLATE:** manager slot13 chooses `h` through `Services.ep`; slot14 formats `%s/%d/%s/%s`; slot26 provides `launcherservices`/`gameservices`; slot18 returns `presence.asmx/GetPresenceServers`. Thus the manager URL template is `https://{h}/{configBase}/{configInteger}/{category}/presence.asmx/GetPresenceServers` or `http://` depending on slot11. Config values and matched `ep`/host remain unknown; this is a URL template, not a deployable literal.
-- **PER-SERVICE:** slot14 and slot16 are shared, but the per-service vtable has distinct slot13/18 pointers e161 `02dce7c8` / `02dce96c`, e173 `02df055c` / `02df0700`. Run #33 had no function definitions for them; Run #34 targets these exact entries. Do not borrow the manager's `presence.asmx/GetPresenceServers` operation.
-- **NEXT:** inspect Run #34 slot13/18 and buffer XREFs; after it completes, run latest exporter with method-helper hints from `aa59ece`. HTTP verb and wire encoding still unresolved.
+- **PER-SERVICE (resolved in Run #34):** the task shares slot14/16 but its distinct slot13/18 are now decompiled: slot18 e161 `FUN_02dce96c` / e173 `FUN_02df0700` returns `Conductor.asmx/Route`; slot13 e161 `FUN_02dce7c8` / e173 `FUN_02df055c` selects host by wildcard-matching the generated path against the Services host map, with `conductor-{domain}.ros.rockstargames.com` fallback. The Services table is copied by outer CreateTicketSc3 consumers into e161 `DAT_04797bb8`/count `DAT_047afe18`, e173 `DAT_047ccfb8`/count `DAT_047e5218`, max 32 records, stride `0x140`, `ep` at `+0x40`, `h` at base. This proves the manager-issued Services records feed per-service host selection. See APKde `docs/NATIVE-ROS-INVESTIGATION.md` §14.27.
+- **LIMIT / NEXT:** this is a dynamic URL template, not a resolved literal endpoint. Config prefix/integer, category and matched host remain runtime-dependent. Finish method-selector mapping, full request serialization and `+0xe88` ownership before server implementation.
