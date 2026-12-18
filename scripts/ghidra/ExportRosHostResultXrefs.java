@@ -660,5 +660,88 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 println("ACCESS_INFO_TASK_VTABLE " + vtableRole + " " + vtableAddress + " slots_scanned=40");
             }
         }
+        // Export GameTransactions endpoint accessors and task-specific response methods by
+        // independently recovered e161/e173 addresses. The vtable context showed these slots,
+        // but their function bodies were not part of the earlier Run #45 export. Also export the
+        // native serializer implementations so internal RsonWriter objects can be mapped without
+        // assuming the wire body is JSON.
+        String[][] transactionFunctionTargets = programName.contains("e161")
+            ? new String[][] {
+                {"Base_GetServicePath", "027b2ee8"},
+                {"Base_GetServerAppName", "027b2dc0"},
+                {"Base_ContentType", "027b2dcc"},
+                {"Base_GetServiceName", "027b2db4"},
+                {"Base_ProcessResponse", "027b31f8"},
+                {"HeartBeat_GetServiceEndpoint", "027b68ec"},
+                {"HeartBeat_ProcessSuccess", "027aefe4"},
+                {"GetCatalog_GetServiceEndpoint", "027b6ddc"},
+                {"GetCatalog_ProcessResponse", "027adba0"},
+                {"SessionStart_GetServiceEndpoint", "027b6e84"},
+                {"SessionRestart_GetServiceEndpoint", "027b6f2c"},
+                {"SessionRestart_ProcessSuccess", "027af7f8"},
+                {"GetBalance_GetServiceEndpoint", "027b6fd4"},
+                {"GetBalance_ProcessSuccess", "027afac0"}
+            }
+            : new String[][] {
+                {"Base_GetServicePath", "027d1000"},
+                {"Base_GetServerAppName", "027d0ed8"},
+                {"Base_ContentType", "027d0ee4"},
+                {"Base_GetServiceName", "027d0ecc"},
+                {"Base_ProcessResponse", "027d1310"},
+                {"HeartBeat_GetServiceEndpoint", "027d4a04"},
+                {"HeartBeat_ProcessSuccess", "027cd0fc"},
+                {"GetCatalog_GetServiceEndpoint", "027d4ef4"},
+                {"GetCatalog_ProcessResponse", "027cbcb8"},
+                {"SessionStart_GetServiceEndpoint", "027d4f9c"},
+                {"SessionRestart_GetServiceEndpoint", "027d5044"},
+                {"SessionRestart_ProcessSuccess", "027cd910"},
+                {"GetBalance_GetServiceEndpoint", "027d50ec"},
+                {"GetBalance_ProcessSuccess", "027cdbd8"}
+            };
+        File transactionSpecificFunctionOutput = new File(parent, "ros-transaction-specific-functions.c");
+        emitted = new LinkedHashSet<>();
+        try (BufferedWriter funcs = new BufferedWriter(
+                new FileWriter(transactionSpecificFunctionOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            funcs.write("/* GameTransactions endpoint, response and serializer functions; Ghidra pseudocode, not original source. */\\n");
+            for (String[] targetInfo : transactionFunctionTargets) {
+                Address address = toAddr(targetInfo[1]);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    if (block != null && block.isExecute()) {
+                        try {
+                            function = createFunction(address, null);
+                            println("TRANSACTION_TARGET_FORCE_FUNCTION " + targetInfo[0] + " " +
+                                (function == null ? "not_created" : function.getName()));
+                        } catch (Exception ex) {
+                            println("TRANSACTION_TARGET_FORCE_FUNCTION_FAILED " + targetInfo[0] + " " + ex.getMessage());
+                        }
+                    }
+                }
+                if (function == null) {
+                    funcs.write("\\n/* TRANSACTION_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\\n");
+                    println("TRANSACTION_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1]);
+                } else {
+                    decompile(function, "TRANSACTION_TARGET_" + targetInfo[0], funcs, emitted);
+                }
+            }
+            String[] serializerNameHints = new String[] {
+                "GameTransactionItems::Serialize",
+                "SessionStartTransaction::Serialize"
+            };
+            FunctionIterator transactionFunctions = currentProgram.getFunctionManager().getFunctions(true);
+            while (transactionFunctions.hasNext() && !monitor.isCancelled()) {
+                Function function = transactionFunctions.next();
+                for (String hint : serializerNameHints) {
+                    if (function.getName().contains(hint)) {
+                        decompile(function, "TRANSACTION_SERIALIZER", funcs, emitted);
+                        break;
+                    }
+                }
+            }
+        }
+        println("TRANSACTION_SPECIFIC_FUNCTIONS_EXPORTED " + transactionSpecificFunctionOutput.getAbsolutePath());
     }
 }

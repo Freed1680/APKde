@@ -210,6 +210,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             "ros-service-index-vtable-context.tsv",
             "ros-service-task-vtable-xrefs.tsv",
             "ros-transaction-task-owner-functions.c",
+            "ros-transaction-specific-functions.c",
             "ros-access-info-vtable-functions.c",
         ):
             self.assertIn(output, workflow)
@@ -252,6 +253,25 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('nested.getName().equals("FUN_02cfb51c")', source)
         self.assertIn('nested.getName().equals("FUN_02d1c338")', source)
         self.assertIn('"SERVICE_TASK_BUILDER_CONSTRUCTOR"', source)
+
+    def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
+            encoding="utf-8"
+        )
+        workflow = (repo / ".github/workflows/export-ros-option-xrefs.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('new File(parent, "ros-transaction-specific-functions.c")', source)
+        for address in (
+            '"027d4a04"', '"027d4ef4"', '"027d5044"', '"027d50ec"',
+            '"027b68ec"', '"027b6ddc"', '"027b6f2c"', '"027b6fd4"',
+        ):
+            self.assertIn(address, source)
+        self.assertIn('"GameTransactionItems::Serialize"', source)
+        self.assertIn('"SessionStartTransaction::Serialize"', source)
+        self.assertIn('"TRANSACTION_SERIALIZER"', source)
+        self.assertIn("ros-transaction-specific-functions.c", workflow)
 
 
 if __name__ == "__main__":
