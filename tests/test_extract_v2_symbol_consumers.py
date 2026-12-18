@@ -53,6 +53,12 @@ void refresh_rate_callback(void)
 {
   return;
 }
+
+/* 00006000 Global::VTableReference */
+void vtable_reference(void)
+{
+  void *vptr = &PTR_FUN_03290360;
+}
 """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -61,15 +67,16 @@ void refresh_rate_callback(void)
             source.write_text(sample, encoding="utf-8")
 
             blocks = list(iter_functions(source))
-            self.assertEqual(len(blocks), 7)
+            self.assertEqual(len(blocks), 8)
             rows = extract_engine("e161", source, out)
 
-            self.assertEqual([row[0] for row in rows], ["00001000", "00003000", "00004000", "019c1784", "007e8a98"])
+            self.assertEqual([row[0] for row in rows], ["00001000", "00003000", "00004000", "019c1784", "007e8a98", "00006000"])
             self.assertEqual(rows[0][2], "DAT_0405fab8,DAT_0405fe28,DAT_04147358")
             self.assertEqual(rows[1][2], "DAT_0405fe28")
             self.assertEqual(rows[2][2], "FUN_019c5558")
             self.assertEqual(rows[3][2], "EXACT_ADDRESS,FUN_019c5558")
             self.assertEqual(rows[4][2], "EXACT_ADDRESS")
+            self.assertEqual(rows[5][2], "PTR_FUN_03290360")
             output = (out / "e161-refresh-rate-consumers.txt").read_text(encoding="utf-8")
             self.assertIn("Global::Writer", output)
             self.assertIn("Global::Reader", output)
@@ -77,6 +84,7 @@ void refresh_rate_callback(void)
             self.assertIn("Global::Caller", output)
             self.assertNotIn("Global::FUN_019c5558", output)
             self.assertIn("Global::RefreshRateCallback", output)
+            self.assertIn("Global::VTableReference", output)
 
 
 if __name__ == "__main__":
