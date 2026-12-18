@@ -218,19 +218,37 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
             println("SERVICE_INDEX_VTABLE_CONTEXT_EXPORTED " + serviceIndexVtableContextOutput.getAbsolutePath());
 
-            // Find code owners that install/use the recovered transaction and Access Info
-            // vtables. Constructor/factory owners are the next evidence layer for mapping
-            // writes to GameTransactionBaseHttpTask +0x7c0 (service index).
-            String[] taskVtableAddresses = programName.contains("e161")
-                ? new String[] {"03277058", "032773b0", "03277510", "03277670", "0329cfc8", "0329fe30"}
-                : new String[] {"032991b0", "03299508", "03299668", "032997c8", "032bf120", "032c1f88"};
+            // For the four C++ transaction classes, the object vptr points to the
+            // Itanium ABI address point, 0x80 bytes after the RTTI-prefixed table start.
+            // The two Access Info task tables are custom tables whose start is their
+            // address point. Scan the actual object-facing address points in both cases.
+            String[][] taskVtableTargets = programName.contains("e161")
+                ? new String[][] {
+                    {"HeartBeatGameTransactionHttpTask", "03277058", "032770d8"},
+                    {"GetCatalogGameTransactionHttpTask", "032773b0", "03277430"},
+                    {"SessionRestartGameTransactionHttpTask", "03277510", "03277590"},
+                    {"GetBalanceGameTransactionHttpTask", "03277670", "032776f0"},
+                    {"manager_access_info_task", "0329cfc8", "0329cfc8"},
+                    {"per_service_refresh_task", "0329fe30", "0329fe30"}
+                }
+                : new String[][] {
+                    {"HeartBeatGameTransactionHttpTask", "032991b0", "03299230"},
+                    {"GetCatalogGameTransactionHttpTask", "03299508", "03299588"},
+                    {"SessionRestartGameTransactionHttpTask", "03299668", "032996e8"},
+                    {"GetBalanceGameTransactionHttpTask", "032997c8", "03299848"},
+                    {"manager_access_info_task", "032bf120", "032bf120"},
+                    {"per_service_refresh_task", "032c1f88", "032c1f88"}
+                };
             File taskVtableXrefsOutput = new File(parent, "ros-service-task-vtable-xrefs.tsv");
             try (BufferedWriter taskVtableWriter = new BufferedWriter(
                     new FileWriter(taskVtableXrefsOutput, StandardCharsets.UTF_8))) {
-                taskVtableWriter.write("program\tvtable_address\tvtable_symbol\treference_address\treference_type\towner_function\towner_entry\n");
+                taskVtableWriter.write("program\\ttask_name\\tvtable_start\\tvtable_address_point\\tvtable_symbol\\treference_address\\treference_type\\towner_function\\towner_entry\\n");
                 Set<String> emittedOwners = new LinkedHashSet<>();
-                for (String value : taskVtableAddresses) {
-                    Address target = toAddr(value);
+                for (String[] descriptor : taskVtableTargets) {
+                    String taskName = descriptor[0];
+                    String tableStart = descriptor[1];
+                    String addressPoint = descriptor[2];
+                    Address target = toAddr(addressPoint);
                     Symbol targetSymbol = currentProgram.getSymbolTable().getPrimarySymbol(target);
                     String targetName = targetSymbol == null ? "" : targetSymbol.getName(true);
                     ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
@@ -241,10 +259,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                         String ownerName = owner == null ? "<no_function>" : owner.getName();
                         String ownerEntry = owner == null ? "" : owner.getEntryPoint().toString();
-                        taskVtableWriter.write(programName + "\t" + value + "\t" +
-                            targetName.replace("\t", " ") + "\t" + from + "\t" +
-                            ref.getReferenceType().getName() + "\t" +
-                            ownerName.replace("\t", " ") + "\t" + ownerEntry + "\n");
+                        taskVtableWriter.write(programName + "\\t" + taskName + "\\t" +
+                            tableStart + "\\t" + addressPoint + "\\t" +
+                            targetName.replace("\\t", " ") + "\\t" + from + "\\t" +
+                            ref.getReferenceType().getName() + "\\t" +
+                            ownerName.replace("\\t", " ") + "\\t" + ownerEntry + "\\n");
                         count++;
                         if (owner != null && !owner.isThunk() &&
                             !owner.getName().startsWith("_INIT_") &&
@@ -255,7 +274,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                             }
                         }
                     }
-                    println("SERVICE_TASK_VTABLE_XREFS " + value + " references=" + count);
+                    println("SERVICE_TASK_VTABLE_XREFS " + taskName +
+                        " address_point=" + addressPoint + " references=" + count);
                 }
             }
             println("SERVICE_TASK_VTABLE_XREFS_EXPORTED " + taskVtableXrefsOutput.getAbsolutePath());
