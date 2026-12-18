@@ -925,3 +925,12 @@
 ## STATUS CORRECTION — Tests #400/#401 finalized as checkout/network failures (2026-12-19)
 - The interim line 921 status `in_progress` is superseded: Tests #400 (`50378433171`) and #401 (`50378457360`) are both `completed/failure`. Both failed in `actions/checkout@v4` before checkout/test commands because the runner could not connect to `github.com:443`; no `unittest.log` was produced.
 - New exporter commit `e2a1731` and workflow/test wiring commit `f3738e0` are still unvalidated by Actions. Do not dispatch Ghidra Run #54 until a Tests run can checkout and pass. There is no active Tests run at the latest status check.
+
+
+## CONTINUATION UPDATE — Content-Type buffer tied to shared request-header config (2026-12-19)
+- **REQUEST-CONFIG OBJECT RELATION:** in Run #53, `Configure`/`FUN_02d795c4` (e161) and `FUN_02d9a3e0` (e173) append the `ContentType()` raw line into an `atStringBuilder` at task `+0x128`, i.e. offset `+0x88` within the request-config subobject at task `+0xa0`.
+- **AUTHORIZATION CORRELATION:** the same subobject `task +0xa0` is passed by `ApplyServiceTokenHeader` to e161 `FUN_02cfca04` / e173 `FUN_02d1d820`, with key `"Authorization"`, the constructed scheme/token string and its length. This ties the Content-Type raw string buffer to the same request-header configuration object used to add Authorization; it is stronger than merely calling it an unrelated request string builder.
+- **LIMIT:** helper bodies `FUN_02cfca04` / `FUN_02d1d820` were not exported in Run #53, and no confirmed downstream transport serialization was found. Record as header staging inside shared request-config object, not proof of final on-wire bytes/CRLF handling.
+- **SCHEDULER CORRECTION:** e161 `FUN_02d6eda4` / e173 counterpart (labelled `HTTP_TASK_DISPATCHER` in the old export) only inserts task/status/queue nodes into `rlTaskBase` manager maps; it is not the network-send or header-consumption routine. Do not use it as evidence for the final HTTP serialization path.
+- **PROTOCOL UPDATE:** commit `8d66a32ea544cb7646bb2c3e99a72785d8a2be0c` records the Content-Type/request-config correlation and the transport limitation.
+- **NEXT:** when Actions checkout connectivity recovers, validate pending exporter commits `e2a1731`/`f3738e0`, then run the updated Ghidra workflow once. Add direct decompilation targets for header helpers `02cfca04` / `02d1d820` and trace the `task +0x128` string buffer into the actual HTTP send path. No server implementation; no V-Clean, Worker, or Supabase changes.
