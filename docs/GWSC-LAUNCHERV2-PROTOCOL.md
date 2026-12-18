@@ -149,7 +149,7 @@ The shared request-builder value helper has conditional behavior:
 - If request-builder mode bit3 is set: spaces become +; ASCII letters, digits, ., _, ~, and - pass unchanged; other bytes are percent-escaped as %hh using lowercase hexadecimal.
 - If bit3 is clear: the value is appended raw.
 
-The code path that sets/initializes bit3 for this Conductor task is not yet established. The form Content-Type alone is not sufficient evidence that the ticket bytes are percent-encoded. Treat the final ticket transformation as unresolved until the mode state is traced or a live request is captured. The shared helper's `&` separator and `key=value` layout are confirmed.
+Both e161 and e173 Conductor owners zero-initialize the complete 0xe10-byte HTTP task object before invoking `rage::rlHttpTask::rlHttpTask(...)`. The shared request setup helper and reset path do not explicitly enable builder bit3 in the inspected pseudocode; reset clears bit1 and preserves other mode bits. Thus bit3 starts clear after `memset` and can become set only in the base constructor or by a later untraced setter. Do not conclude raw append until that constructor path is inspected. The form Content-Type alone is not evidence of percent-encoding. The shared helper's `&` separator and `key=value` layout are confirmed.
 
 ## 5. Conductor response contract
 
