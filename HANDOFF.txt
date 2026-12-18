@@ -898,3 +898,11 @@
 - The actual `rlTitleId` argument contents and the meaning/value of its `+0x10` dword are not in current Run #53 exports; no callsite to the `rlInit` entry has yet been exported. Do not assign field names or build concrete paths from assumptions.
 - Protocol refinement commit `6f48d621da611c0790115ed42e7e4a5267feed29` records the `rlTitleId*` source and unknown `+0x10` field. Next useful export is direct CODE XREFs to e161 `0x02d43ac4` and e173 `0x02d648e0`, with caller pseudocode and call arguments, to trace the actual object construction.
 - Tests #398/#399 remain network failures before test commands; latest exporter commit `bf359e8` remains unvalidated and Run #54 remains gated on a passing Tests workflow.
+
+
+## CONTINUATION UPDATE — targeted rlInit caller and RsonWriter helper exports added (2026-12-19)
+- **EXPORTER COMMIT:** `e2a1731872ed62698c941d6e0b01c9202dc397af` adds direct code-XREF export for `rlInit` (e161 `0x02d43ac4`, e173 `0x02d648e0`) into `ros-rlinit-callers.tsv` and caller pseudocode into `ros-rlinit-callers.c`. This should reveal the source and values passed as `rlTitleId* param_3`.
+- **RSONWRITER EXPORT:** same commit adds pseudocode targets for three helpers used by GameTransactions serializers: e161 `FUN_028ab134`, `FUN_028ab7c4`, `FUN_028abc4c`; e173 `FUN_028c9270`, `FUN_028c9900`, `FUN_028c9d88`. Output: `ros-rsonwriter-helper-functions.c`. These should clarify container finish and named-value write operations but do not prejudge final wire encoding.
+- **WORKFLOW/TEST WIRING:** commit `f3738e0135b25845a058078548bb6974f5f60a1e` marks all three new outputs required and uploads them; adds regression test `test_rlinit_callers_and_rsonwriter_helpers_are_exported`.
+- **TEST RUNS:** push-triggered Tests #400 (`50378433171`, commit `e2a1731`) and #401 (`50378457360`, commit `f3738e0`) were both `in_progress` at last check. They are duplicate queued/push validations; do not dispatch another Tests run. Do not dispatch Ghidra Run #54 until at least one run passes and a successful checkout is confirmed.
+- **NEXT:** inspect #400/#401 final status; after one pass, dispatch `export-ros-option-xrefs.yml` once with that passing run as `source_run`, then inspect the new per-engine output files. No server implementation; no V-Clean, Worker, Supabase changes.
