@@ -604,3 +604,19 @@ Run #28 exposed the exact outer HTTP-task constructor path in launch-credential 
 - **TOOLING CHANGE:** APKde commit `0042d8f` adds a separate `launch_credential_http_request_task` vtable export role for e161 `0329cd10` and e173 `032bee68`, and enables executable-only recovery for its slots. The next Ghidra export should reveal whether its slot 19/20 handlers deserialize the outer CreateTicketSc3 object at `+0xb0` or delegate elsewhere.
 
 Do not confuse this outer primary table with the nested CreateScAuthToken primary vtable or the shared HTTP-base secondary table. No native implementation changes.
+
+
+### 14.14 Outer CreateTicketSc3 response handler (Run #29)
+
+Run #29 (`50148170617`) succeeded; artifact `17160675883` (336.3 KB), exporter commit `4460879`. The outer primary vtable is resolved in both engines:
+
+- e161 `launch_credential_http_request_task` primary vptr `0329cd10`: slot 18 `FUN_02d83d2c`, slot 19 `FUN_02d846e4`, slot 20 `FUN_02d8c1bc`.
+- e173 primary vptr `032bee68`: slot 18 `FUN_02da4b48`, slot 19 `FUN_02da5500`, slot 20 `FUN_02dacfd8`.
+- **Slot 18 is the raw response-buffer accessor:** both implementations return `task + 0xe00`.
+- **Slot 19 is the outer response success handler:** if response argument `param_3` is non-null, it initializes a temporary parser/context object (20,216 bytes on stack), parses `param_3` into that object, then passes the parsed object plus `*(task + 0xe80)` to a second helper. It returns success only when both helper stages report success. e161 helper chain: `FUN_02d81088` -> `FUN_02d81b00(param_3, state)` -> `FUN_02d815d0(state, *(task+0xe80))`; e173: `FUN_02da1ea4` -> `FUN_02da291c(param_3, state)` -> `FUN_02da23ec(state, *(task+0xe80))`.
+- **Slot 20 is the outer failure handler:** sets the supplied status word to `-1` in both builds.
+- This definitively separates outer CreateTicketSc3 response processing from nested CreateScAuthToken Result-string extraction. It also shows `+0xe80` is passed as a response-consumer context/target to the second stage; its exact pointee type and field layout are not yet established. `+0xe88` has not yet been assigned a proven semantic.
+
+**Next analysis target:** export/decompile the six helper functions called by slot 19 and trace the values supplied to outer task constructor arguments stored at `+0xe80/+0xe88`. This is the remaining route to identify the outer response schema and how it populates embedded `+0xb0`. Do not yet claim specific wire keys or service-index mapping.
+
+Static Ghidra pseudocode from e161/e173 only; no live ROS response or Online success is claimed.
