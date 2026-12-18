@@ -29,6 +29,7 @@ jobs:
           mkdir -p ../test-output
           python3 -B -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | tee ../test-output/unittest.log
           python3 -B -m unittest discover -s ../tests -p 'test_patch_clone_package.py' -v 2>&1 | tee -a ../test-output/unittest.log
+          python3 -B -m unittest discover -s ../tests -p 'test_extract_v2_symbol_consumers.py' -v 2>&1 | tee -a ../test-output/unittest.log
 
       - uses: actions/setup-java@v4
         with:
