@@ -254,6 +254,18 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('nested.getName().equals("FUN_02d1c338")', source)
         self.assertIn('"SERVICE_TASK_BUILDER_CONSTRUCTOR"', source)
 
+
+    def test_rlinit_callers_and_rsonwriter_helpers_are_exported(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(encoding="utf-8")
+        workflow = (repo / ".github/workflows/export-ros-option-xrefs.yml").read_text(encoding="utf-8")
+        for address in ('"02d43ac4"', '"02d648e0"', '"028ab134"', '"028ab7c4"', '"028abc4c"', '"028c9270"', '"028c9900"', '"028c9d88"'):
+            self.assertIn(address, source)
+        self.assertIn("getReferenceType().isCall()", source)
+        self.assertIn('new File(parent, "ros-rlinit-callers.tsv")', source)
+        self.assertIn('new File(parent, "ros-rsonwriter-helper-functions.c")', source)
+        for output in ("ros-rlinit-callers.tsv", "ros-rlinit-callers.c", "ros-rsonwriter-helper-functions.c"):
+            self.assertIn(output, workflow)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
