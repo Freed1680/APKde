@@ -879,3 +879,8 @@
 ## STATUS UPDATE — Tests #398 network checkout failure; manual #399 dispatched (2026-12-19)
 - **TEST #398:** run `50377381407` failed during `actions/checkout@v4` before repository checkout or any test command. Runner log shows `Failed to connect to github.com port 443`; no unittest log exists. Treat this as runner/network infrastructure failure, not a code/test failure.
 - **TEST #399:** manually dispatched `test.yml` against `main`, run ID `50377537197`, queued at dispatch. This is the retry for exporter commit `bf359e8c6823d0ef840c5610d440375b0da1f13b`; inspect status/log before starting a new test or Ghidra export.
+
+
+## STATUS CORRECTION — manual Tests #399 also blocked at checkout (2026-12-19)
+- Tests #399 (`50377537197`) is now `completed/failure`, but again failed in `actions/checkout@v4` before repository checkout or test commands. The log shows `github.com:443` connection failure and TLS `early EOF` / invalid index-pack; no unittest log exists.
+- Tests #398 and #399 are both infrastructure/network failures, not test assertion failures. Exporter commit `bf359e8` remains unvalidated by Actions. Do not dispatch Ghidra Run #54 until a Tests run successfully checks out and passes. Next retry the Tests workflow once connectivity recovers; keep the existing verified Run #53 evidence usable independently.
