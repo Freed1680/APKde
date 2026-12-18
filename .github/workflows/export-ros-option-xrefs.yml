@@ -100,14 +100,33 @@ jobs:
             project="native_launcherV2_assets_engine_${payload}_bin"
             out="$GITHUB_WORKSPACE/analysis/ghidra/launcherV2/assets/engine/${payload}.bin"
             mkdir -p "$out"
-            timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
+            log="analysis/ghidra/${payload}-v2-host-result.log"
+            if ! timeout 5m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$project" \
               -process "${payload}.bin" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
-              -postScript ExportRosHostResultXrefs.java "$out/ros-host-result-xrefs.tsv" > "analysis/ghidra/${payload}-v2-host-result.log" 2>&1
-            test -s "$out/ros-host-result-xrefs.tsv"
-            test -s "$out/ros-host-result-functions.c"
-            test -s "$out/ros-access-info-vtable-xrefs.tsv"
-            test -s "$out/ros-access-info-vtable-functions.c"
-            test -s "$out/ros-http-method-table.tsv"
+              -postScript ExportRosHostResultXrefs.java "$out/ros-host-result-xrefs.tsv" > "$log" 2>&1; then
+              echo "::group::Ghidra helper export failure details ($payload)"
+              tail -n 160 "$log" || true
+              echo "::endgroup::"
+              exit 1
+            fi
+            for required in \
+              "$out/ros-host-result-xrefs.tsv" \
+              "$out/ros-host-result-functions.c" \
+              "$out/ros-access-info-xrefs.tsv" \
+              "$out/ros-access-info-functions.c" \
+              "$out/ros-access-info-vtable-xrefs.tsv" \
+              "$out/ros-access-info-vtable-functions.c" \
+              "$out/ros-http-method-table.tsv" \
+              "$out/ros-service-index-callers.tsv" \
+              "$out/ros-service-index-callers.c"; do
+              if [[ ! -s "$required" ]]; then
+                echo "::error::Expected Ghidra export output missing or empty: $required"
+                echo "::group::Ghidra helper export log ($payload)"
+                tail -n 160 "$log" || true
+                echo "::endgroup::"
+                exit 1
+              fi
+            done
             cat "$out/ros-host-result-xrefs.tsv"
           done
 
