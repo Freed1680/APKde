@@ -49,11 +49,51 @@ The serializer uses a RAGE RsonWriter. This proves the native structured seriali
 
 ### 3.2 Important credential distinction
 
-The launchToken field and the per-service ticket field are distinct values with separate source paths. The launch token is copied directly from GTAV_LAUNCH_TOKEN; the writer/population path for the service-indexed ticket buffer remains unresolved. Do not substitute one for the other.
+The launchToken field and the per-service ticket field are distinct values with separate source paths. The launch token is copied directly from GTAV_LAUNCH_TOKEN. The per-service ticket is refreshed by the response to this same CreateTicketSc3 flow: the response parser reads Result.Ticket, the launch_credential_task completion callback passes the parsed result to a ticket-store helper, and that helper copies it into the service-indexed global ticket buffer. That same buffer is subsequently read by the CreateTicketSc3 request serializer and by Conductor.asmx/Route. This is a ticket refresh cycle; the initial seed value before the first successful response remains unknown. Do not substitute launchToken for ticket.
 
 ### 3.3 Still unknown
 
-The complete base URL, HTTP verb, required headers, exact wire encoding, server response schema, and whether this operation is the writer of the per-service ticket buffer are not yet proven.
+The complete base URL, HTTP verb, required headers, exact request wire encoding, and full semantics of the nested response objects remain unresolved. The core response parser contract and ticket-buffer writer are now recovered below.
+
+
+### 3.4 CreateTicketSc3 response parser contract
+
+Both e161 and e173 parse a property tree under Result. The native parser is not evidence that the wire body is JSON; it only proves the client-side tree contract.
+
+**Required fields recovered from the parser:**
+
+| Result field | Expected value | Client handling |
+|---|---|---|
+| Ticket | non-null string, up to 511 characters | copied to the returned ticket structure and then to the service-indexed global ticket buffer. |
+| SecsUntilExpiration | integer | required parse; converted from seconds to milliseconds in cached ticket metadata. |
+| PlayerAccountId | integer | required parse; retained in the returned account/ticket record. |
+| SessionKey | string field must exist; empty string is accepted | copied into the returned record (44-character storage slot). |
+
+**Optional or nested fields observed:**
+
+- Region: optional integer.
+- Privileges: optional string.
+- Privs: optional array; entries parse id (0–27), g (boolean/integer boolean), and ed (unsigned 64-bit value). Semantics of individual privilege IDs are not recovered.
+- SslServices: optional string array, capped at 32 entries; entries are stored in a separate global list.
+- DisabledSecurityFlags: optional integer.
+- SessionId: optional 64-bit integer.
+- SessionTicket: optional string, stored in a 127-character slot.
+- CloudKey: optional string, stored in a 44-character slot.
+- PublicIp: optional value parsed by a helper.
+- PosixTime: optional unsigned 64-bit integer.
+- IsSubAccount: optional value handled by a dedicated helper.
+- RockstarAccount: optional nested object. When present, RockstarId is required as a 64-bit integer. Age, AvatarUrl, CountryCode, Email, LanguageCode, Nickname, and ZipCode are also read when present; other profile fields may exist beyond the inspected slice.
+- Services: optional nested object with Count and Hosts. Each parsed Hosts entry contains ep (wildcard pattern, up to 255 characters) and h (host, up to 63 characters); the client caps the table at 32 entries.
+
+**Ticket-store write path:**
+
+- e161 launch_credential_task slot 4 (FUN_02d84f64) calls FUN_02d801a8 with the parsed response record.
+- e173 launch_credential_task slot 4 (FUN_02da5d80) calls FUN_02da0fc4 with the parsed response record.
+- Those helpers copy the ticket record into the e161 global buffer based at DAT_047950b8 and the e173 buffer based at DAT_047ca4b8. The Conductor owner later reads the ticket string from that per-service buffer.
+
+**Server-supplied route table:** e173's response transformer copies Result.Services.Hosts into global table DAT_047ccfb8 (entry size 0x140) and stores the count in DAT_047e5218. The downstream per-service host selector iterates that same table, wildcard-matches the candidate against each entry's ep at offset +0x40, and uses the corresponding h field as the host. Therefore the Conductor Services.ep / Services.h match table is supplied by the CreateTicketSc3 response, not merely a hard-coded local default. The separate SslServices list is parsed into a different global list and must not be conflated with Services.Hosts.
+
+This recovers the ticket renewal and Conductor host-map data flow, but it does not establish server-side business semantics or the exact RSON/HTTP wire encoding.
 
 ## 4. Conductor per-service route request
 
@@ -74,7 +114,7 @@ The exact business meaning of the first two identity components is not yet estab
 
 ### 4.2 Host selection
 
-The per-service host selector performs a wildcard match of the candidate identity against the Services.ep pattern table. When a pattern matches, it returns the corresponding Services.h host entry.
+The per-service host selector performs a wildcard match of the candidate identity against the Services.ep pattern table. When a pattern matches, it returns the corresponding Services.h host entry. The e173 dataflow is direct: CreateTicketSc3 response Result.Services.Hosts is parsed into records containing ep and h, copied to global DAT_047ccfb8 with count DAT_047e5218, then consumed by the per-service selector. The equivalent route-table behavior is present in the e161 payload as well.
 
 When no pattern matches, the per-service route builds this fallback host pattern:
 
@@ -218,13 +258,13 @@ The following is a safe decomposition of the observed contract, not a claim that
 
 ## 10. Highest-priority unresolved items
 
-1. Identify every writer of the per-service ticket buffer and determine how it relates (if at all) to CreateTicketSc3.
+1. Determine the initial seed state/value of the per-service ticket buffer before the first successful CreateTicketSc3 response.
 2. Recover the request-builder mode-bit3 initialization for Conductor and prove the final ticket value bytes.
 3. Check whether any fields are appended after the explicit Conductor ticket field.
-4. Recover complete CreateTicketSc3 base URL, verb, headers, wire body, and response schema.
+4. Recover the complete CreateTicketSc3 base URL, verb, headers, and exact RSON/HTTP wire body.
 5. Resolve response-buffer reset/reuse and e173 teardown behavior.
-6. Recover the semantic mapping of the first two Conductor identity components and the live Services.ep / Services.h configuration.
-7. Capture/verify live request and response samples before treating the static client parser as a complete server specification.
+6. Recover the semantic mapping of the first two Conductor identity components and the server-side meaning of each Services.Hosts route entry.
+7. Confirm the full optional/nested CreateTicketSc3 response schema and live request/response samples before treating the static client parser as a complete server specification.
 
 ## 11. Evidence provenance
 
