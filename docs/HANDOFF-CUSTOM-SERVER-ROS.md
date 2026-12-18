@@ -341,3 +341,11 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - Tests #332 (`50238643180`) completed/success on `2e07ced`. Ghidra Run #36 (`50238676508`) was dispatched on this commit after the tests passed; it is currently `in_progress` and has no artifact yet.
 - Selector 2 remains unmapped; no HTTP verb or form-body encoding claim.
 - **UNKNOWN:** method selector 2 mapping; exact URL encoding/escaping and form-body layout; no HTTP verb claim. The confirmed e161 Content-Type header does not by itself establish serialization. No Worker/Supabase/client/APK/native runtime changes.
+
+
+### 2026-12-18 — service-scoped Authorization header selection confirmed
+
+- **CONFIRMED (Run #34 artifact `17200645370`):** `GameTransactionBaseHttpTask::ApplyServiceTokenHeader(int)` e161 `027b3928` / e173 `027d1a40` uses its integer argument to select the manager's current Access Info record (`DAT_047972fc` / `DAT_047cc6fc`) when `UsesGSToken` (vtable `+0x110`) is false. If the record is ready, it adds `Authorization: RSACCESS token={serviceAccessToken}` via e161 `FUN_02cfca04` / e173 `FUN_02d1d820`. If `UsesGSToken` is true, it reads the session token at `GameTransactionSessionMgr::Get()+0xc0` and adds `Authorization: GSTOKEN token={sessionToken}`.
+- **CONFIRMED:** `GetUrlHostName` e161 `027b2dd8` / e173 `027d0ef0` reads an integer at task `+0x7c0`, compares it against the manager's current service index, then returns the corresponding Access Info URL/base field when the record is ready. This shows service-scoped index use for both host and Authorization token selection.
+- **LIMIT:** no semantic names for nonzero index values are proven; individual task classes can select GSToken by their virtual flag. Do not confuse service index with `netHttpRequest +0x4fc` HTTP-method selector.
+- **NEXT:** export XREF callsites of `ApplyServiceTokenHeader` and trace `+0x7c0` initialization/nonzero service-index sources. No Worker/Supabase/client/APK/native runtime changes.

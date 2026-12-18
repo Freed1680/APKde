@@ -840,3 +840,15 @@ Run #35 (`50237059759`) successfully decompiled the request setup wrappers in bo
 - **UNKNOWN:** URL encoding rules, escaping of key/value bytes, whether values are joined as `key=value&...`, charset behavior, and exact HTTP method. `application/x-www-form-urlencoded; charset=utf-8` is already confirmed on e161, but that header by itself does not prove the serializer implementation.
 
 No native runtime, application, Worker, Supabase or server code changed.
+
+
+### 14.32 Service-scoped Authorization header and native service-index use (Run #34)
+
+Run #34 artifact `17200645370` exports matching `GameTransactionBaseHttpTask` methods in e161/e173:
+
+- **CONFIRMED — `ApplyServiceTokenHeader(int)`:** e161 `027b3928` / e173 `027d1a40`. When the task's virtual `UsesGSToken` method (vtable `+0x110`) returns false, the helper treats its integer argument as a service-scoped Access Info selector. It checks whether the manager's current index (`DAT_047972f8` e161 / `DAT_047cc6f8` e173) equals the argument and whether the Access Info state is ready (state `3`, nonempty record base, nonempty token at record `+0x88`). If valid, it builds an Authorization value `RSACCESS token=` + the service's `serviceAccessToken` and passes it to the HTTP request header helper (`FUN_02cfca04` e161 / `FUN_02d1d820` e173). If the task's `UsesGSToken` returns true, it instead reads the global session token at `GameTransactionSessionMgr::Get() +0xc0` and builds `GSTOKEN token=` + that token. Thus both Authorization schemes are directly evidenced, with selection delegated to the task's GSToken virtual method.
+- **CONFIRMED — host lookup uses a task-stored index:** e161 `GameTransactionBaseHttpTask::GetUrlHostName` `027b2dd8` / e173 `027d0ef0` reads an integer at `this +0x7c0`, compares it with the manager's current service index, and if the corresponding Access Info record is ready, copies its URL/base field to the host output. Otherwise it returns no selected host so the role-specific fallback can run.
+- **CONFIRMED — e161/e173 parity:** both builds use the same logic with independently versioned global addresses and header-helper functions.
+- **LIMIT:** this proves that task-local/argument service indices select the matching Access Info entry for host and `RSACCESS` token use. It does not map nonzero index values to semantic service names, establish that every transaction task uses RSACCESS rather than GSTOKEN, or prove that per-service refresh request selector `2` is a service index (the `+0x4fc` method selector is a separate field).
+
+**Next:** inspect the callsites/XREFs of `ApplyServiceTokenHeader` to tie its integer argument to particular transaction task classes; trace nonzero service-index producers and task field `+0x7c0` initialization. Keep the method selector at `netHttpRequest +0x4fc` distinct from service index fields.
