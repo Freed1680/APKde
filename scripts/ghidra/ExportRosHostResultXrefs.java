@@ -247,8 +247,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             // reliably named/decompiled by the general symbol-hint scan. Recover only these
             // independently observed executable addresses for the two payloads.
             String[] requestBuilderHelperAddresses = programName.contains("e161")
-                ? new String[] {"02d012f8", "02cfcd00"}
-                : new String[] {"02d1cbcc", "02d1db1c"};
+                ? new String[] {"02d012f8", "02cfcd00", "02cfcdec", "02cfd0b0"}
+                : new String[] {"02d1cbcc", "02d1db1c", "02d1dc08", "02d1decc"};
             for (String value : requestBuilderHelperAddresses) {
                 Address address = toAddr(value);
                 Function function = currentProgram.getFunctionManager().getFunctionAt(address);
