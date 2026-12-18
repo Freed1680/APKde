@@ -939,7 +939,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         emitted = new LinkedHashSet<>();
         try (BufferedWriter funcs = new BufferedWriter(new FileWriter(requestHeaderHelperOutput, StandardCharsets.UTF_8))) {
             functionWriter = funcs;
-            funcs.write("/* GameTransactions request-header helpers; Ghidra pseudocode, not original source. */\\n");
+            funcs.write("/* GameTransactions request-header helpers; Ghidra pseudocode, not original source. */\n");
             for (String[] targetInfo : requestHeaderHelperTargets) {
                 Address address = toAddr(targetInfo[1]);
                 Function function = currentProgram.getFunctionManager().getFunctionAt(address);
@@ -955,7 +955,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     }
                 }
                 if (function == null) {
-                    funcs.write("\\n/* HTTP_HEADER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\\n");
+                    funcs.write("\n/* HTTP_HEADER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\n");
                     println("HTTP_HEADER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1]);
                 } else {
                     decompile(function, "HTTP_HEADER_HELPER_" + targetInfo[0], funcs, emitted);
