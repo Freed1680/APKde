@@ -794,26 +794,27 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     " address=" + literalAddress + " value=" + literalValue + " */\\\\n");
             }
 
-            // ApplyServiceTokenHeader dispatches the RSACCESS/GSTOKEN choice through a
-            // virtual at vtable byte offset +0x110. The actual runtime receiver/vptr and
-            // slot identity have not been proven. The cells below are only the previously
-            // tested primary-address-point candidates; observed targets include lifecycle
-            // functions/data, so they must never be labeled or treated as token predicates.
-            String[][] tokenVtableCandidateSlots = programName.contains("e161")
+            // Each concrete transaction owner writes its primary task vptr at object offset 0.
+            // The same primary address point has ApplyServiceTokenHeader at +0xe8; that method's
+            // virtual predicate call reads this vptr at +0x110. These are the verified +0x110
+            // cells for the four concrete manager tasks, not the earlier GetUrlHostName-relative
+            // candidates. ApplyServiceTokenHeader uses the predicate's low bit: 1 => GSTOKEN,
+            // 0 => RSACCESS. Export the exact targets so their constant return values stay auditable.
+            String[][] tokenPredicateSlots = programName.contains("e161")
                 ? new String[][] {
-                    {"HeartBeat_UsesGSToken", "03277168"},
-                    {"GetCatalog_UsesGSToken", "032774c0"},
-                    {"SessionRestart_UsesGSToken", "03277620"},
-                    {"GetBalance_UsesGSToken", "03277780"}
+                    {"HeartBeat_UsesGSToken", "03277100"},
+                    {"GetCatalog_UsesGSToken", "03277458"},
+                    {"SessionRestart_UsesGSToken", "032775b8"},
+                    {"GetBalance_UsesGSToken", "03277718"}
                 }
                 : new String[][] {
-                    {"HeartBeat_UsesGSToken", "032992c0"},
-                    {"GetCatalog_UsesGSToken", "03299618"},
-                    {"SessionRestart_UsesGSToken", "03299778"},
-                    {"GetBalance_UsesGSToken", "032998d8"}
+                    {"HeartBeat_UsesGSToken", "03299258"},
+                    {"GetCatalog_UsesGSToken", "032995b0"},
+                    {"SessionRestart_UsesGSToken", "03299710"},
+                    {"GetBalance_UsesGSToken", "03299870"}
                 };
-            for (String[] candidateSlot : tokenVtableCandidateSlots) {
-                Address slotAddress = toAddr(candidateSlot[1]);
+            for (String[] predicateSlot : tokenPredicateSlots) {
+                Address slotAddress = toAddr(predicateSlot[1]);
                 long pointer = currentProgram.getMemory().getLong(slotAddress);
                 Address predicateAddress = toAddr(Long.toUnsignedString(pointer, 16));
                 Function predicate = currentProgram.getFunctionManager().getFunctionAt(predicateAddress);
@@ -824,23 +825,23 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         try {
                             predicate = createFunction(predicateAddress, null);
                         } catch (Exception ex) {
-                            println("TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED_FORCE_FUNCTION_FAILED " +
-                                candidateSlot[0] + " " + ex.getMessage());
+                            println("TRANSACTION_TOKEN_PREDICATE_FORCE_FUNCTION_FAILED " +
+                                predicateSlot[0] + " " + ex.getMessage());
                         }
                     }
                 }
-                println("TRANSACTION_TOKEN_VTABLE_CANDIDATE_SLOT " + candidateSlot[0] +
+                println("TRANSACTION_TOKEN_PREDICATE_SLOT " + predicateSlot[0] +
                     " slot=" + slotAddress + " pointer=0x" +
                     Long.toUnsignedString(pointer, 16) + " function=" +
                     (predicate == null ? "<no_function>" : predicate.getName()));
                 if (predicate == null) {
-                    funcs.write("\\n/* TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNRESOLVED " +
-                        candidateSlot[0] + " slot=" + slotAddress + " pointer=0x" +
+                    funcs.write("\\n/* TRANSACTION_TOKEN_PREDICATE_MISSING " +
+                        predicateSlot[0] + " slot=" + slotAddress + " pointer=0x" +
                         Long.toUnsignedString(pointer, 16) + " */\\n");
                 } else {
-                    funcs.write("\\n/* TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED " + candidateSlot[0] +
+                    funcs.write("\\n/* TRANSACTION_TOKEN_PREDICATE " + predicateSlot[0] +
                         " slot=" + slotAddress + " target=" + predicateAddress + " */\\n");
-                    decompile(predicate, "TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED_" + candidateSlot[0], funcs, emitted);
+                    decompile(predicate, "TRANSACTION_TOKEN_PREDICATE_" + predicateSlot[0], funcs, emitted);
                 }
             }
         }

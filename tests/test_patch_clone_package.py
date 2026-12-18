@@ -280,12 +280,13 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("TRANSACTION_SERIALIZER_SYMBOL", source)
         self.assertIn('ApplyServiceTokenHeader', source)
         self.assertIn('vtable byte offset +0x110', source)
+        self.assertIn('ApplyServiceTokenHeader at +0xe8', source)
         for address in (
-            '"032992c0"', '"03299618"', '"03299778"', '"032998d8"',
-            '"03277168"', '"032774c0"', '"03277620"', '"03277780"',
+            '"03277100"', '"03277458"', '"032775b8"', '"03277718"',
+            '"03299258"', '"032995b0"', '"03299710"', '"03299870"',
         ):
             self.assertIn(address, source)
-        self.assertIn('"TRANSACTION_TOKEN_VTABLE_CANDIDATE_UNVERIFIED_"', source)
+        self.assertIn('"TRANSACTION_TOKEN_PREDICATE_"', source)
         self.assertIn("ros-transaction-specific-functions.c", workflow)
 
 
