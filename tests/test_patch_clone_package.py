@@ -268,8 +268,11 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"027b68ec"', '"027b6ddc"', '"027b6f2c"', '"027b6fd4"',
         ):
             self.assertIn(address, source)
-        for address in ('"0081dae0"', '"00823d00"'):
+        for address in ('"0081dae0"', '"00823d00"', '"027b30b0"', '"027d11c8"'):
             self.assertIn(address, source)
+        self.assertIn("TRANSACTION_SERIALIZER_LITERAL", source)
+        self.assertIn('"00167c06"', source)
+        self.assertIn('"00167e39"', source)
         self.assertIn('"GameTransactionItems::Serialize"', source)
         self.assertIn('"SessionStartTransaction::Serialize"', source)
         self.assertIn('"TRANSACTION_SERIALIZER"', source)
