@@ -286,3 +286,11 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **RUN #33 MANAGER OPERATION:** e161 manager slot18 `FUN_02d8697c` and e173 `FUN_02da7798` both return `presence.asmx/GetPresenceServers`. Together with the shared `%s/%d/%s/%s` builder and category slot26, this fixes the manager candidate form as `%s/%d/<launcherservices|gameservices>/presence.asmx/GetPresenceServers` before `Services.ep` wildcard matching. Config base/integer and actual `ep` value remain unknown; this is not the per-service refresh route. Artifact `17199157148`, APKde Run #33 `50234453175`. See APKde `docs/NATIVE-ROS-INVESTIGATION.md` §§14.19, 14.22.
 - **PARITY / LIMIT:** e161/e173 field names and behavior match. Property-tree parser evidence does not prove JSON/XML or complete namespace/casing behavior. This is distinct from CreateTicketSc3's `Result` response. No full endpoint, HTTP method, or request serialization recovered yet.
 - **NEXT:** resolve manager slot18 and per-service slots13/18 in pending Ghidra runs; map `Services.ep` identity plus nonzero service indices; finish `+0xe88` ownership. No Worker/Supabase/client/APK/native runtime changes or Custom Server route implementation yet.
+
+
+### 2026-12-18 — focused Run #34 dispatched
+
+- **TEST:** APKde Tests #328 (`50235508139`) passed on commit `8e2ed19`.
+- **TOOLING:** commit `8e2ed19` adds XREF target globals for persistent CreateTicketSc3/response backing objects (e161 `047957c0` / `04795e00`; e173 `047cabc0` / `047cb200`) and helper exports for e161 `FUN_02d58f58` / e173 `FUN_02d79d74`, which process the per-service `assignedServer` subtree.
+- **RUN:** Ghidra Run #34 (`50235787665`) is dispatched on APKde `main` commit `3215935`, source cache `49700042302`; it is `in_progress` and has no artifact yet. Target includes per-service refresh-task slots13/18 and the added state/buffer XREFs/helpers.
+- **NEXT:** inspect the per-service role's own host resolver/operation component, then compare against manager `presence.asmx/GetPresenceServers`; inspect XREF owners/lifetime for `+0xe80` persistent state and `+0xe88` body buffer, plus `+0x88c` assignedServer subtree data. No Custom Server endpoint/method should be inferred from the manager operation. No Worker/Supabase/client/APK/native runtime changes.
