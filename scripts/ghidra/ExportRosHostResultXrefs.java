@@ -48,6 +48,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         String[] httpDispatcherAddresses;
         String[] outerResponseParserAddresses;
         String[] outerResponseFieldHelperAddresses;
+        String[] accessInfoLifecycleAddresses;
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
@@ -55,6 +56,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             httpDispatcherAddresses = new String[] {"02d6eda4"};
             outerResponseParserAddresses = new String[] {"02d81088", "02d81b00", "02d815d0"};
             outerResponseFieldHelperAddresses = new String[] {"02d82924", "02d82f48", "02d83504"};
+            // The Access Info init path registers LAB_02d511e8 with __cxa_atexit.
+            // Also export the init owner so buffer initialization and cleanup registration can be read together.
+            accessInfoLifecycleAddresses = new String[] {"02d511e8", "02d52b9c"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
@@ -62,6 +66,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             httpDispatcherAddresses = new String[] {"02d8fbc0"};
             outerResponseParserAddresses = new String[] {"02da1ea4", "02da291c", "02da23ec"};
             outerResponseFieldHelperAddresses = new String[] {"02da3740", "02da3d64", "02da4320"};
+            // This address is the verified _INIT_126 owner for writes to the e173 global
+            // Access Info state/buffer passed into the outer CreateTicketSc3 task.
+            accessInfoLifecycleAddresses = new String[] {"02d739b8"};
         } else {
             throw new Exception("No independently verified ROS helper addresses for " + programName);
         }
@@ -82,6 +89,24 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             functionWriter = funcs;
             writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
             functionWriter.write("/* rlInit helper bodies and helper-result global XREF consumers; Ghidra pseudocode, not original source. */\n");
+
+            // Export the static initialization/atexit path that owns the global response buffer object.
+            // For each independently recovered address, use its containing function when Ghidra has one;
+            // otherwise create a function only if the address lies in executable memory.
+            for (String value : accessInfoLifecycleAddresses) {
+                Address address = toAddr(value);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    if (block != null && block.isExecute()) {
+                        try { function = createFunction(address, null); }
+                        catch (Exception ex) { println("ACCESS_INFO_LIFECYCLE_FORCE_FAILED " + value + " " + ex.getMessage()); }
+                    }
+                }
+                if (function == null) println("ACCESS_INFO_LIFECYCLE_MISSING " + value);
+                else decompile(function, "ACCESS_INFO_BUFFER_LIFECYCLE");
+            }
 
             for (String value : helperAddresses) {
                 Address address = toAddr(value);
