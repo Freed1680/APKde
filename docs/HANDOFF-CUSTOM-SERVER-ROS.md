@@ -263,3 +263,11 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **UNKNOWN / TARGET:** manager Access Info vtable slot18 has e161 pointer `02d8697c`, e173 `02da7798`; both were executable-memory vtable pointers but lacked Ghidra function definitions in Run #32. Do not confuse these manager methods with outer CreateTicketSc3 task slot18 e161 `FUN_02d83d2c` / e173 `FUN_02da4b48`, which return `task+0xe00`.
 - **TOOLING:** APKde commit `9d758a1` adds executable-only recovery for manager Access Info slot18. Tests #326 (`50234371147`) passed. Ghidra Run #33 (`50234453175`) was dispatched on `main` using source cache run `49700042302`; artifact not yet available at this update.
 - **NEXT:** read recovered manager slot18 method from Run #33 and assess per-service refresh-task slot18 separately. `Services.ep` identity string and any numeric service-index mapping remain unknown; no Worker/Supabase/client/APK/native runtime changes.
+
+
+### 2026-12-18 — manager Access Info refresh index confirmed
+
+- **CONFIRMED (Run #32 artifact `17197300960`):** e161 `GameTransactionSessionMgr::InitManager` (`027b0a78`) sets `DAT_047972f8=0` then calls `FUN_02d8d4ac(&DAT_047972f8)`; e173 `InitManager` (`027ceb90`) sets `DAT_047cc6f8=0` then calls `FUN_02dae2c8(&DAT_047cc6f8)`. Both helpers read `*param_1` into refresh task `+0xdf0`, so this manager-initialization path is confirmed to request native service index `0` in both builds.
+- The `ticket` request field comes from `DAT_047950b8 + index*0xf00` (e161) / `DAT_047ca4b8 + index*0xf00` (e173); for this call site index 0, it selects each array's base entry.
+- **LIMIT:** the semantic name of index 0 and its relationship to `Services.ep` patterns remain unknown. This is not a mapping for every other transaction task/service index. Do not treat `InitManager(int)`'s own argument as the service index; the shown function returns early for nonzero argument.
+- **NEXT:** inspect Run #33 manager slot18 body, then trace separate per-service vtable slot13/slot18 and non-manager transaction index sources. No endpoint/method/encoding claim and no backend/client/native-runtime changes.

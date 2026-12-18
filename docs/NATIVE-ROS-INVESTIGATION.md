@@ -688,3 +688,16 @@ Artifact `17197300960` (Run #32) confirms the shared slot-14 builder `FUN_02d83d
 - **UNKNOWN:** manager slot 18 output string, exact `Services.ep` pattern text, semantic meaning of the config integer, and any mapping from the candidate identity to numeric transaction service indices. No endpoint/method or numeric service-index conclusion is justified yet.
 
 **Next:** inspect Run #33's recovered e161/e173 manager slot-18 bodies, then determine whether the per-service refresh task's distinct slot-18 target is also required to resolve the same host-identity path. Continue only from decompiled call sites and cross-version comparison; no server implementation changes.
+
+
+### 14.20 Manager Access Info refresh is initialized for native service index 0
+
+The Run #32 artifact `17197300960` includes matching `GameTransactionSessionMgr::InitManager(int)` bodies for both engines:
+
+- **CONFIRMED — e161:** `InitManager` at `027b0a78` resets `DAT_047972f8` to `0` and then calls `FUN_02d8d4ac(&DAT_047972f8)` when the Access Info record is not valid and the state permits refresh.
+- **CONFIRMED — e173:** `InitManager` at `027ceb90` resets `DAT_047cc6f8` to `0` and then calls `FUN_02dae2c8(&DAT_047cc6f8)` under the matching conditions.
+- **CONFIRMED — task propagation:** e161 `FUN_02d8d4ac(int *param_1)` and e173 counterpart `FUN_02dae2c8` read `*param_1` and write it to the refresh task's `+0xdf0` service-index field. In these `InitManager` call sites, the pointed value is explicitly set to zero immediately beforehand. Therefore this manager-initialization refresh path is for native service index `0` in both builds.
+- **CONFIRMED — ticket source for this path:** the constructor serializes `ticket` from the per-service ticket array base plus `serviceIndex * 0xf00` (`DAT_047950b8` e161 / `DAT_047ca4b8` e173); with this call site's index `0`, it selects the base entry.
+- **LIMIT:** this proves the service index for this manager-initialization refresh path only. It does not identify the semantic name of index 0, prove indices used by other transaction task classes, or map `Services.ep` strings to numeric indices. The `InitManager(int)` argument is not this service index; it rejects nonzero input before the shown initialization path.
+
+**Next:** after Run #33 resolves manager slot18, compare its route identity with the per-service refresh task's distinct slot13/slot18 targets and trace the service-index source for non-manager transaction task constructors. Static Ghidra evidence only; no runtime protocol wire format or Online success claim.
