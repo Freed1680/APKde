@@ -806,3 +806,10 @@
 - **PROTOCOL UPDATE:** commit `f2914e197280a44ceb4a4fc0f0dbefc084685784` updates §§6.3–6.4 with GetHttpVerb return value, serializer keys/control conditions, and explicit token-selection uncertainty.
 - **NEXT EXPORT EXTENSION:** commit `1a9688c770f113a6c67d94f91171be0f57db8c24` adds direct `GameTransactionBaseHttpTask::Serialize` targets (e161 `0x027b30b0`, e173 `0x027d11c8`) to trace the `GetHttpVerb` -> request selector path and examine the actual `ApplyServiceTokenHeader`/object context. It also attempts to dump SessionStart string literals at e161 `0x00167c06` and e173 `0x00167e39`. Tests #393 (`50369594167`) passed on the code commit; updated Tests #394 (`50369631359`, commit `2eb303d`) covers the new target/literal assertions and was still `in_progress` at last check. Wait for #394 success before the next Ghidra dispatch.
 - **BOUNDARY:** no server implementation; no changes to V-Clean, Worker, or Supabase.
+
+
+## CONTINUATION UPDATE — corrected base serializer/literal exporter tests pass; Run #52 started (2026-12-19)
+- **TESTS #393:** `50369594167` completed/success on exporter commit `1a9688c`; no unit regression in the additional Base serializer/string-literal export logic.
+- **TESTS #394:** `50369631359` completed/success on test commit `2eb303d`; assertions for e161/e173 Base_Serialize addresses and the two SessionStart literal addresses pass.
+- **RUN #52:** dispatched `export-ros-option-xrefs.yml` on `main`, source run `50362682802`, run ID `50369882888` (in_progress at dispatch). This artifact should contain `GameTransactionBaseHttpTask::Serialize` bodies and literal dumps for `DAT_00167c06` / `DAT_00167e39` in addition to previous exports.
+- **NEXT:** inspect Base_Serialize for the GetHttpVerb -> request selector relation and determine the actual `ApplyServiceTokenHeader` receiver/vptr context; inspect literal values. Do not infer token choice from the invalid #51 pointer-cell targets. No implementation or out-of-scope repo changes.
