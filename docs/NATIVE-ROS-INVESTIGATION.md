@@ -675,3 +675,16 @@ Run #32 (`50229587880`) completed successfully on APKde `main` commit `14533fc`;
 - **RESPONSE-BUFFER LIMIT:** none of these three exported callback bodies directly reads the outer task `+0xe88` `datGrowBuffer*`. This narrows the callback path but does not prove that no other completion/lifetime code reads the buffer; its complete XREF and ownership path remain open.
 
 **Next:** identify the e173 equivalent (if any) of the e161 two-argument state callback; determine what `param_1` represents and which service index reaches `FUN_02d8d4ac`; continue tracing all readers/owner of the outer `+0xe88` response buffer; map generated `Services.ep` match identities to transaction service indices/task selection. This is static Ghidra evidence only. It does not establish wire encoding, the full ROS API contract, or live Online success, and does not justify Worker/Supabase/client/native-runtime changes.
+
+
+### 14.19 Services.ep candidate identity method — targeted extraction pending
+
+Artifact `17197300960` (Run #32) confirms the shared slot-14 builder `FUN_02d83d34` (e161) / `FUN_02da4b50` (e173) formats a four-component candidate using `"%s/%d/%s/%s"`: config base pointer (`DAT_047afdc0` / `DAT_047e51c0`), integer at config `+0x10`, virtual slot `+0xd0` (slot 26), and virtual slot `+0x90` (slot 18). The manager Access Info vtable slot 26 resolves to e161 `FUN_02d8bfe4` / e173 `FUN_02dace00`, which returns `launcherservices` when task field `+0xdf4 == 1`, otherwise `gameservices`. The final component is supplied by the role-specific slot 18 implementation.
+
+- **CONFIRMED — manager Access Info slot 18 targets:** e161 manager vtable `0329cfc8` slot 18 points to executable address `02d8697c`; e173 manager vtable `032bf120` slot 18 points to `02da7798`. Both were recorded as `<no_function>` in Run #32, so their behavior is not yet known.
+- **CONFIRMED — different role-specific slot 18:** outer CreateTicketSc3 HTTP-task slot 18 is e161 `FUN_02d83d2c` / e173 `FUN_02da4b48`, returning `task+0xe00`. Do not transfer that meaning to manager Access Info slot 18; each vtable role has its own target.
+- **IMPLEMENTED (analysis tooling only):** APKde commit `9d758a1` makes the Ghidra exporter attempt function creation/decompilation for `manager_access_info_task` slot 18 only when its pointer is in executable memory. This is a targeted recovery; it does not broadly convert data/RTTI pointers.
+- **TEST / RUN:** Tests #326 (`50234371147`) completed/success on commit `9d758a1`. Ghidra export Run #33 (`50234453175`) is dispatched on `main` with source cache run `49700042302`; it is still in progress and has no artifact at the time of this note.
+- **UNKNOWN:** manager slot 18 output string, exact `Services.ep` pattern text, semantic meaning of the config integer, and any mapping from the candidate identity to numeric transaction service indices. No endpoint/method or numeric service-index conclusion is justified yet.
+
+**Next:** inspect Run #33's recovered e161/e173 manager slot-18 bodies, then determine whether the per-service refresh task's distinct slot-18 target is also required to resolve the same host-identity path. Continue only from decompiled call sites and cross-version comparison; no server implementation changes.
