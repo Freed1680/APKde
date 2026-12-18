@@ -266,6 +266,16 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('new File(parent, "ros-rsonwriter-helper-functions.c")', source)
         for output in ("ros-rlinit-callers.tsv", "ros-rlinit-callers.c", "ros-rsonwriter-helper-functions.c"):
             self.assertIn(output, workflow)
+    def test_http_header_helpers_are_exported_for_both_engines(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(encoding="utf-8")
+        workflow = (repo / ".github/workflows/export-ros-option-xrefs.yml").read_text(encoding="utf-8")
+        for address in ('"02cfc5ec"', '"02cfc6b8"', '"02cfca04"', '"02d1d408"', '"02d1d4d4"', '"02d1d820"'):
+            self.assertIn(address, source)
+        self.assertIn('new File(parent, "ros-http-header-helper-functions.c")', source)
+        self.assertIn("ros-http-header-helper-functions.c", workflow)
+        self.assertIn("HTTP_HEADER_HELPER_", source)
+
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(

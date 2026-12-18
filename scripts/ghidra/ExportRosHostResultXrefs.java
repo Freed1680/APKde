@@ -919,5 +919,49 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
         }
         println("RSON_WRITER_HELPERS_EXPORTED " + rsonWriterHelperOutput.getAbsolutePath());
+
+        // Export the request-header helpers used by the shared GameTransactions request config.
+        // The Configure form-urlencoded branch uses the first Content-Type helper and only falls
+        // back to the second on failure; ApplyServiceTokenHeader calls the Authorization helper.
+        // Decompile bodies before assigning replacement/append or wire-serialization semantics.
+        String[][] requestHeaderHelperTargets = programName.contains("e161")
+            ? new String[][] {
+                {"ContentTypeHeaderHelperA", "02cfc5ec"},
+                {"ContentTypeHeaderHelperB", "02cfc6b8"},
+                {"AuthorizationHeaderHelper", "02cfca04"}
+            }
+            : new String[][] {
+                {"ContentTypeHeaderHelperA", "02d1d408"},
+                {"ContentTypeHeaderHelperB", "02d1d4d4"},
+                {"AuthorizationHeaderHelper", "02d1d820"}
+            };
+        File requestHeaderHelperOutput = new File(parent, "ros-http-header-helper-functions.c");
+        emitted = new LinkedHashSet<>();
+        try (BufferedWriter funcs = new BufferedWriter(new FileWriter(requestHeaderHelperOutput, StandardCharsets.UTF_8))) {
+            functionWriter = funcs;
+            funcs.write("/* GameTransactions request-header helpers; Ghidra pseudocode, not original source. */\\n");
+            for (String[] targetInfo : requestHeaderHelperTargets) {
+                Address address = toAddr(targetInfo[1]);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    if (block != null && block.isExecute()) {
+                        try {
+                            function = createFunction(address, null);
+                        } catch (Exception ex) {
+                            println("HTTP_HEADER_HELPER_FORCE_FUNCTION_FAILED " + targetInfo[0] + " " + ex.getMessage());
+                        }
+                    }
+                }
+                if (function == null) {
+                    funcs.write("\\n/* HTTP_HEADER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\\n");
+                    println("HTTP_HEADER_HELPER_MISSING " + targetInfo[0] + " " + targetInfo[1]);
+                } else {
+                    decompile(function, "HTTP_HEADER_HELPER_" + targetInfo[0], funcs, emitted);
+                }
+            }
+        }
+        println("HTTP_HEADER_HELPERS_EXPORTED " + requestHeaderHelperOutput.getAbsolutePath());
     }
 }

@@ -125,7 +125,8 @@ jobs:
               "$out/ros-transaction-specific-functions.c" \
               "$out/ros-rlinit-callers.tsv" \
               "$out/ros-rlinit-callers.c" \
-              "$out/ros-rsonwriter-helper-functions.c"; do
+              "$out/ros-rsonwriter-helper-functions.c" \
+              "$out/ros-http-header-helper-functions.c"; do
               if [[ ! -s "$required" ]]; then
                 echo "::error::Expected Ghidra export output missing or empty: $required"
                 echo "::group::Ghidra helper export log ($payload)"
@@ -162,6 +163,7 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rlinit-callers.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rlinit-callers.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rsonwriter-helper-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-header-helper-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-vtable-xrefs.tsv
@@ -179,6 +181,7 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rlinit-callers.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rlinit-callers.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rsonwriter-helper-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-header-helper-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-vtable-xrefs.tsv
