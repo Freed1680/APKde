@@ -242,7 +242,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             File taskVtableXrefsOutput = new File(parent, "ros-service-task-vtable-xrefs.tsv");
             try (BufferedWriter taskVtableWriter = new BufferedWriter(
                     new FileWriter(taskVtableXrefsOutput, StandardCharsets.UTF_8))) {
-                taskVtableWriter.write("program\task_name\tvtable_start\tvtable_address_point\tvtable_symbol\treference_address\treference_type\towner_function\towner_entry\n");
+                taskVtableWriter.write("program\ttask_name\tvtable_start\tvtable_address_point\tvtable_symbol\treference_address\treference_type\towner_function\towner_entry\n");
                 Set<String> emittedOwners = new LinkedHashSet<>();
                 for (String[] descriptor : taskVtableTargets) {
                     String taskName = descriptor[0];
@@ -277,8 +277,6 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     println("SERVICE_TASK_VTABLE_XREFS " + taskName +
                         " address_point=" + addressPoint + " references=" + count);
                 }
-            }
-            println("SERVICE_TASK_VTABLE_XREFS_EXPORTED " + taskVtableXrefsOutput.getAbsolutePath());
             }
             println("SERVICE_TASK_VTABLE_XREFS_EXPORTED " + taskVtableXrefsOutput.getAbsolutePath());
 
