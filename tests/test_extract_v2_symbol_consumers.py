@@ -40,6 +40,18 @@ int * FUN_019c5558(void)
 {
   return 0;
 }
+
+/* 019c1784 Global::FUN_019c1784 */
+void pacing_caller(void)
+{
+  FUN_019c5558();
+}
+
+/* 007e8a98 Global::RefreshRateCallback */
+void refresh_rate_callback(void)
+{
+  return;
+}
 """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -48,19 +60,22 @@ int * FUN_019c5558(void)
             source.write_text(sample, encoding="utf-8")
 
             blocks = list(iter_functions(source))
-            self.assertEqual(len(blocks), 5)
+            self.assertEqual(len(blocks), 7)
             rows = extract_engine("e161", source, out)
 
-            self.assertEqual([row[0] for row in rows], ["00001000", "00003000", "00004000"])
+            self.assertEqual([row[0] for row in rows], ["00001000", "00003000", "00004000", "019c1784", "007e8a98"])
             self.assertEqual(rows[0][2], "DAT_0405fab8,DAT_0405fe28")
             self.assertEqual(rows[1][2], "DAT_0405fe28")
             self.assertEqual(rows[2][2], "FUN_019c5558")
+            self.assertEqual(rows[3][2], "EXACT_ADDRESS,FUN_019c5558")
+            self.assertEqual(rows[4][2], "EXACT_ADDRESS")
             output = (out / "e161-refresh-rate-consumers.txt").read_text(encoding="utf-8")
             self.assertIn("Global::Writer", output)
             self.assertIn("Global::Reader", output)
             self.assertNotIn("Global::Unrelated", output)
             self.assertIn("Global::Caller", output)
             self.assertNotIn("Global::FUN_019c5558", output)
+            self.assertIn("Global::RefreshRateCallback", output)
 
 
 if __name__ == "__main__":
