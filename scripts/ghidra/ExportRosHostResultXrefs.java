@@ -299,6 +299,36 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                                     }
                                 } else {
                                     decompile(owner, "SERVICE_TASK_VTABLE_OWNER");
+                                    // The per-service request uses the shared form-field builder.
+                                    // Export its rlHttpTask base constructor and request reset/setup
+                                    // helpers to locate the initializer for builder mode bit3.
+                                    if (taskName.equals("per_service_refresh_task")) {
+                                        for (Function callee : owner.getCalledFunctions(monitor)) {
+                                            if (callee == null || callee.isThunk()) continue;
+                                            String calleeName = callee.getName();
+                                            if (calleeName.contains("rlHttpTask") ||
+                                                calleeName.equals("FUN_02d795c4") ||
+                                                calleeName.equals("FUN_02d9a3e0")) {
+                                                println("SERVICE_TASK_DIRECT_CALLEE " +
+                                                    owner.getEntryPoint() + " -> " +
+                                                    callee.getEntryPoint() + " " + calleeName);
+                                                decompile(callee, "SERVICE_TASK_DIRECT_CALLEE");
+                                                if (calleeName.equals("FUN_02d795c4") ||
+                                                    calleeName.equals("FUN_02d9a3e0")) {
+                                                    for (Function nested : callee.getCalledFunctions(monitor)) {
+                                                        if (nested != null && !nested.isThunk() &&
+                                                            (nested.getName().equals("FUN_02cfb8e8") ||
+                                                             nested.getName().equals("FUN_02d1c704"))) {
+                                                            println("SERVICE_TASK_RESET_HELPER " +
+                                                                callee.getEntryPoint() + " -> " +
+                                                                nested.getEntryPoint() + " " + nested.getName());
+                                                            decompile(nested, "SERVICE_TASK_RESET_HELPER");
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
