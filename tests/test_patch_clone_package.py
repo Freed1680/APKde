@@ -268,14 +268,18 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"027b68ec"', '"027b6ddc"', '"027b6f2c"', '"027b6fd4"',
         ):
             self.assertIn(address, source)
+        for address in ('"0081dae0"', '"00823d00"'):
+            self.assertIn(address, source)
         self.assertIn('"GameTransactionItems::Serialize"', source)
         self.assertIn('"SessionStartTransaction::Serialize"', source)
         self.assertIn('"TRANSACTION_SERIALIZER"', source)
+        self.assertIn("SymbolIterator", source)
+        self.assertIn("TRANSACTION_SERIALIZER_SYMBOL", source)
         self.assertIn('ApplyServiceTokenHeader', source)
         self.assertIn('vtable byte offset +0x110', source)
         for address in (
-            '"03299340"', '"03299698"', '"032997f8"', '"03299958"',
-            '"032771e8"', '"03277540"', '"032776a0"', '"03277800"',
+            '"032992c0"', '"03299618"', '"03299778"', '"032998d8"',
+            '"03277168"', '"032774c0"', '"03277620"', '"03277780"',
         ):
             self.assertIn(address, source)
         self.assertIn('"TRANSACTION_TOKEN_PREDICATE_"', source)
