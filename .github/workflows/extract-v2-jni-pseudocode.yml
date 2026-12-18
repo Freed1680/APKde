@@ -86,6 +86,9 @@ jobs:
           PY
           done
 
+      - name: Extract consumers of the refresh-rate globals
+        run: python3 scripts/extract_v2_symbol_consumers.py unpacked --out extracted
+
       - name: Upload direct V2 JNI pseudocode
         uses: actions/upload-artifact@v4
         with:
