@@ -741,6 +741,56 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     }
                 }
             }
+
+            // ApplyServiceTokenHeader dispatches the RSACCESS/GSTOKEN choice through a
+            // virtual at vtable byte offset +0x110. These are the independently observed
+            // address points containing ApplyServiceTokenHeader at slot 0 for the four
+            // concrete transaction task types. Read slot +0x110 and decompile its target
+            // so we can map the actual predicate per task rather than infer it from class names.
+            String[][] tokenPredicateSlots = programName.contains("e161")
+                ? new String[][] {
+                    {"HeartBeat_UsesGSToken", "032771e8"},
+                    {"GetCatalog_UsesGSToken", "03277540"},
+                    {"SessionRestart_UsesGSToken", "032776a0"},
+                    {"GetBalance_UsesGSToken", "03277800"}
+                }
+                : new String[][] {
+                    {"HeartBeat_UsesGSToken", "03299340"},
+                    {"GetCatalog_UsesGSToken", "03299698"},
+                    {"SessionRestart_UsesGSToken", "032997f8"},
+                    {"GetBalance_UsesGSToken", "03299958"}
+                };
+            for (String[] predicateSlot : tokenPredicateSlots) {
+                Address slotAddress = toAddr(predicateSlot[1]);
+                long pointer = currentProgram.getMemory().getLong(slotAddress);
+                Address predicateAddress = toAddr(Long.toUnsignedString(pointer, 16));
+                Function predicate = currentProgram.getFunctionManager().getFunctionAt(predicateAddress);
+                if (predicate == null) predicate = currentProgram.getFunctionManager().getFunctionContaining(predicateAddress);
+                if (predicate == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(predicateAddress);
+                    if (block != null && block.isExecute()) {
+                        try {
+                            predicate = createFunction(predicateAddress, null);
+                        } catch (Exception ex) {
+                            println("TRANSACTION_TOKEN_PREDICATE_FORCE_FUNCTION_FAILED " +
+                                predicateSlot[0] + " " + ex.getMessage());
+                        }
+                    }
+                }
+                println("TRANSACTION_TOKEN_PREDICATE_SLOT " + predicateSlot[0] +
+                    " slot=" + slotAddress + " pointer=0x" +
+                    Long.toUnsignedString(pointer, 16) + " function=" +
+                    (predicate == null ? "<no_function>" : predicate.getName()));
+                if (predicate == null) {
+                    funcs.write("\\n/* TRANSACTION_TOKEN_PREDICATE_MISSING " +
+                        predicateSlot[0] + " slot=" + slotAddress + " pointer=0x" +
+                        Long.toUnsignedString(pointer, 16) + " */\\n");
+                } else {
+                    funcs.write("\\n/* TRANSACTION_TOKEN_PREDICATE " + predicateSlot[0] +
+                        " slot=" + slotAddress + " target=" + predicateAddress + " */\\n");
+                    decompile(predicate, "TRANSACTION_TOKEN_PREDICATE_" + predicateSlot[0], funcs, emitted);
+                }
+            }
         }
         println("TRANSACTION_SPECIFIC_FUNCTIONS_EXPORTED " + transactionSpecificFunctionOutput.getAbsolutePath());
     }

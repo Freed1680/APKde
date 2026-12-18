@@ -271,6 +271,14 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('"GameTransactionItems::Serialize"', source)
         self.assertIn('"SessionStartTransaction::Serialize"', source)
         self.assertIn('"TRANSACTION_SERIALIZER"', source)
+        self.assertIn('ApplyServiceTokenHeader', source)
+        self.assertIn('vtable byte offset +0x110', source)
+        for address in (
+            '"03299340"', '"03299698"', '"032997f8"', '"03299958"',
+            '"032771e8"', '"03277540"', '"032776a0"', '"03277800"',
+        ):
+            self.assertIn(address, source)
+        self.assertIn('"TRANSACTION_TOKEN_PREDICATE"', source)
         self.assertIn("ros-transaction-specific-functions.c", workflow)
 
 
