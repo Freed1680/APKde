@@ -692,3 +692,9 @@
 - **UNRESOLVED OWNER:** builder constructor `FUN_02d1c338` / `FUN_02cfb51c` is not included as a function body in artifact #46. The new exporter change on commit `5d6f5ad` adds direct-callee export of this constructor under `SERVICE_TASK_BUILDER_CONSTRUCTOR`.
 - **TEST STATUS CORRECTION:** Tests run #387 (`50358455366`) completed/success on commit `5d6f5ad`. No additional Tests run is needed. Run #47 is on older commit `d096de6` and cannot include the new builder-constructor export; wait for it to settle, then dispatch one updated Ghidra export from current main.
 - **ARTIFACT PROVENANCE:** `17254158468`, e173 `ros-host-result-functions.c` lines 5804–5892 and reset helper lines 5655–5800; e161 constructor lines 5574–5663 and reset helper `FUN_02cfb8e8` in the same file. Protocol §4.4 records the remaining constructor gap.
+
+
+## CONTINUATION UPDATE — Protocol baseline includes nested CreateScAuthToken (2026-12-19)
+- **SPEC UPDATE:** commit `ea56642` adds the nested `CreateScAuthToken` request to the replacement-server implementation baseline, separate from `CreateTicketSc3`: selector chooses auth.asmx or socialclub.asmx, POST form fields are `ticket`, `audience=Game`, `ttlminutes=43200`, `userdata` empty, and top-level `Result` is a string.
+- **MODE INVESTIGATION:** broad search of Run #46 artifact `17254158468` found no bit3-setting writes in the currently exported functions beyond the unresolved embedded builder constructor. Base constructor's only direct mode-byte write is `| 1` (bit0); reset masks `& 0xfb` and `& 0xf9` preserve bit3.
+- **CURRENT BLOCKER:** Run #47 (`50357425413`) is still reported `in_progress` on old commit `d096de6`, with 404 job logs and no artifact. Tests #387 passed; latest exporter commit is `5d6f5ad`. Do not queue another Ghidra export until #47 settles. Once inactive, run the updated exporter one time to obtain e161 `FUN_02cfb51c` and e173 `FUN_02d1c338` bodies.
