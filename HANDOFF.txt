@@ -687,8 +687,8 @@
 ## CONTINUATION UPDATE — Builder-constructor exporter added and tests passed (2026-12-19)
 - **EXPORTER CHANGE:** commit `5d6f5ad` extends the per-service task export: after exporting `rlHttpTask` constructor, it also decompiles direct nested builder constructors `FUN_02cfb51c` (e161) and `FUN_02d1c338` (e173) under `SERVICE_TASK_BUILDER_CONSTRUCTOR`.
 - **TEST:** Tests Run #387 (`50358455366`) completed/success on commit `5d6f5ad`; the nested builder-constructor export assertions pass.
-- **RUN #47 LIMITATION:** Run #47 (`50357425413`) remains reported `in_progress` on older commit `d096de6`; it cannot include the new builder-constructor export. Do not treat its output (if it arrives) as resolving mode bit3.
-- **NEXT:** after Run #47 is no longer active, dispatch one updated Ghidra export from current main (including commit `5d6f5ad`) and inspect the builder-constructor bodies for writes to builder byte `+0x6a0` / task `+0x740`, especially bit3. No additional test run required unless exporter code changes again.
+- **RUN #47 COMPLETED:** Run #47 (`50357425413`) completed/success on older commit `d096de6`, artifact `17255265522`. It cannot include the new builder-constructor export and does not resolve mode bit3.
+- **UPDATED EXPORT DISPATCHED:** Run #48 (`50359248120`) was dispatched on current `main` after #47 completed, using passing Tests #387 as source run. It is queued; inspect its artifact for `SERVICE_TASK_BUILDER_CONSTRUCTOR` bodies. No additional test run required unless exporter code changes again.
 - **UNRESOLVED OWNER:** builder constructor `FUN_02d1c338` / `FUN_02cfb51c` is not included as a function body in artifact #46. The new exporter change on commit `5d6f5ad` adds direct-callee export of this constructor under `SERVICE_TASK_BUILDER_CONSTRUCTOR`.
 - **TEST STATUS CORRECTION:** Tests run #387 (`50358455366`) completed/success on commit `5d6f5ad`. No additional Tests run is needed. Run #47 is on older commit `d096de6` and cannot include the new builder-constructor export; wait for it to settle, then dispatch one updated Ghidra export from current main.
 - **ARTIFACT PROVENANCE:** `17254158468`, e173 `ros-host-result-functions.c` lines 5804–5892 and reset helper lines 5655–5800; e161 constructor lines 5574–5663 and reset helper `FUN_02cfb8e8` in the same file. Protocol §4.4 records the remaining constructor gap.
@@ -697,4 +697,10 @@
 ## CONTINUATION UPDATE — Protocol baseline includes nested CreateScAuthToken (2026-12-19)
 - **SPEC UPDATE:** commit `ea56642` adds the nested `CreateScAuthToken` request to the replacement-server implementation baseline, separate from `CreateTicketSc3`: selector chooses auth.asmx or socialclub.asmx, POST form fields are `ticket`, `audience=Game`, `ttlminutes=43200`, `userdata` empty, and top-level `Result` is a string.
 - **MODE INVESTIGATION:** broad search of Run #46 artifact `17254158468` found no bit3-setting writes in the currently exported functions beyond the unresolved embedded builder constructor. Base constructor's only direct mode-byte write is `| 1` (bit0); reset masks `& 0xfb` and `& 0xf9` preserve bit3.
-- **CURRENT BLOCKER:** Run #47 (`50357425413`) is still reported `in_progress` on old commit `d096de6`, with 404 job logs and no artifact. Tests #387 passed; latest exporter commit is `5d6f5ad`. Do not queue another Ghidra export until #47 settles. Once inactive, run the updated exporter one time to obtain e161 `FUN_02cfb51c` and e173 `FUN_02d1c338` bodies.
+- **CURRENT BLOCKER:** Run #47 (`50357425413`) completed/success and produced old-exporter artifact `17255265522`; it does not include builder-constructor bodies. Updated Run #48 (`50359248120`) is now queued on current `main` after Tests #387 passed, to obtain e161 `FUN_02cfb51c` and e173 `FUN_02d1c338` pseudocode.
+
+
+## CONTINUATION UPDATE — Run #47 settled; current exporter Run #48 queued (2026-12-19)
+- **RUN #47:** `50357425413` is now `completed/success`; artifact `17255265522` exists but uses old exporter commit `d096de6`, so it does not include the new `SERVICE_TASK_BUILDER_CONSTRUCTOR` output.
+- **RUN #48:** dispatched current APKde `main` as Run #48 (`50359248120`) after Tests #387 passed; workflow `export-ros-option-xrefs.yml`, source test run `50358455366`; latest status at dispatch is `queued`.
+- **NEXT:** wait for #48, inspect artifact for builder constructor pseudocode, determine initial bit3 and any writes before form serialization, then update §§4.4 and 9–10 plus HANDOFF. No changes to Launcher V2 APK, V-Clean, Worker or Supabase.
