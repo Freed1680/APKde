@@ -47,18 +47,21 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         String[] accessInfoGlobals;
         String[] httpDispatcherAddresses;
         String[] outerResponseParserAddresses;
+        String[] outerResponseFieldHelperAddresses;
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
             accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797384", "04797ba4"};
             httpDispatcherAddresses = new String[] {"02d6eda4"};
             outerResponseParserAddresses = new String[] {"02d81088", "02d81b00", "02d815d0"};
+            outerResponseFieldHelperAddresses = new String[] {"02d82924", "02d82f48", "02d83504"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
             accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047cc784", "047ccfa4"};
             httpDispatcherAddresses = new String[] {"02d8fbc0"};
             outerResponseParserAddresses = new String[] {"02da1ea4", "02da291c", "02da23ec"};
+            outerResponseFieldHelperAddresses = new String[] {"02da3740", "02da3d64", "02da4320"};
         } else {
             throw new Exception("No independently verified ROS helper addresses for " + programName);
         }
@@ -120,6 +123,23 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     println("OUTER_RESPONSE_HELPER_MISSING " + value);
                 } else {
                     decompile(function, "OUTER_CREATE_TICKET_RESPONSE_HELPER");
+                }
+            }
+
+            // The response parser delegates nested/typed field mapping to these independently
+            // recovered engine-specific helpers. Export their bodies before assigning semantics.
+            for (String value : outerResponseFieldHelperAddresses) {
+                Address address = toAddr(value);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(address);
+                    if (block != null && block.isExecute()) function = createFunction(address, null);
+                }
+                if (function == null) {
+                    println("OUTER_RESPONSE_FIELD_HELPER_MISSING " + value);
+                } else {
+                    decompile(function, "OUTER_CREATE_TICKET_FIELD_HELPER");
                 }
             }
 
