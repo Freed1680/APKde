@@ -181,8 +181,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             encoding="utf-8"
         )
         start = source.index("File serviceIndexCallersOutput")
-        end = source.index("for (String value : helperAddresses)", start)
-        caller_block = source[start:end]
+        restore = source.index("functionWriter = funcs;", start)
+        caller_block = source[start : restore + len("functionWriter = funcs;")]
         self.assertIn("functionWriter = callerFunctions;", caller_block)
         self.assertIn("functionWriter = funcs;", caller_block)
         self.assertGreater(
