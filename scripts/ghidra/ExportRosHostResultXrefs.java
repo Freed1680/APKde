@@ -51,14 +51,14 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
-            accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797384", "04797ba4"};
+            accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797384", "04797ba4", "04795e48", "04795e50", "04795e58", "04795e60", "047972c8", "047b0330", "047b0338"};
             httpDispatcherAddresses = new String[] {"02d6eda4"};
             outerResponseParserAddresses = new String[] {"02d81088", "02d81b00", "02d815d0"};
             outerResponseFieldHelperAddresses = new String[] {"02d82924", "02d82f48", "02d83504"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
-            accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047cc784", "047ccfa4"};
+            accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047cc784", "047ccfa4", "047cb248", "047cb250", "047cb258", "047cb260", "047cc6c8", "047e5730", "047e5738"};
             httpDispatcherAddresses = new String[] {"02d8fbc0"};
             outerResponseParserAddresses = new String[] {"02da1ea4", "02da291c", "02da23ec"};
             outerResponseFieldHelperAddresses = new String[] {"02da3740", "02da3d64", "02da4320"};
@@ -156,7 +156,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 // Discover named task framework completion candidates, not just enqueue.
                 "rlTaskBase::Update", "rlTaskBase::Complete", "rlTaskBase::Process",
                 "rlHttpTask::Update", "rlHttpTask::Complete", "rlHttpTask::Process",
-                "rlHttpTask::On", "rlTaskManager::Update", "rlTaskManager::Process"
+                "rlHttpTask::On", "rlTaskManager::Update", "rlTaskManager::Process",
+                // Access Info observer-list callback bodies registered under the +0x640 state subobject.
+                "FUN_02d8d89c", "FUN_02dbc374", "FUN_02dde108"
             };
             FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
             while (allFunctions.hasNext() && !monitor.isCancelled()) {
@@ -198,7 +200,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
              BufferedWriter funcs = new BufferedWriter(new FileWriter(accessInfoFunctionOutput, StandardCharsets.UTF_8))) {
             functionWriter = funcs;
             writer.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
-            functionWriter.write("/* XREF owners of service-scoped Access Info fields; Ghidra pseudocode, not original source. */\n");
+            functionWriter.write("/* XREF owners of service-scoped Access Info and observer-list fields; Ghidra pseudocode, not original source. */\n");
             for (String value : accessInfoGlobals) {
                 Address target = toAddr(value);
                 ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
