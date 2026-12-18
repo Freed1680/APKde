@@ -9,8 +9,8 @@ from pathlib import Path
 
 HEADER = re.compile(r"^/\* (?:[A-Za-z0-9_]+:)?([0-9a-fA-F]{8}) (.+) \*/$")
 GLOBAL_TARGETS = {
-    "e161": ("DAT_0405fab8", "DAT_0405fe28", "DAT_0405fe30", "DAT_0405fe38", "DAT_04147358"),
-    "e173": ("DAT_0408f1b8", "DAT_0408f528", "DAT_0408f530", "DAT_0408f538", "DAT_0417c818"),
+    "e161": ("DAT_0405fab8", "DAT_0405fe28", "DAT_0405fe30", "DAT_0405fe38", "DAT_04147358", "PTR_FUN_03290360"),
+    "e173": ("DAT_0408f1b8", "DAT_0408f528", "DAT_0408f530", "DAT_0408f538", "DAT_0417c818", "PTR_FUN_032b24b8"),
 }
 CALL_TARGETS = {
     "e161": ("FUN_019c5558", "FUN_02094b70"),
