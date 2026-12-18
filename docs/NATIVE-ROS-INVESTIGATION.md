@@ -751,7 +751,7 @@ The Run #33 export (`17199157148`) contains the full e161 per-service refresh co
 - **LIMIT — HTTP verb / full body:** method selector `2` has not yet been mapped to a literal HTTP verb because `FUN_02cfbdb0` itself is not decompiled in the artifact. The helper may also append an optional string from its argument layout; for this constructor the corresponding pointer is null. The evidence supports the selector value and content type, not a claim of POST/PUT or the complete body serialization.
 - **CROSS-ENGINE LIMIT:** e173 `FUN_02dae2c8` passes the same tuple (`local_50=1`, `local_4c=2`, `local_48=0`) to `FUN_02d9a3e0`, then adds the same logical `ticket` field from its service-indexed buffer. The e173 helper body `FUN_02d9a3e0` was not present in Run #33; equivalent header/method interpretation still needs direct export.
 
-**Next:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify method selector mapping and confirm e173 header behavior. Keep this partial request-configuration evidence separate from the unresolved per-service slot13/18 endpoint/identity and raw wire format.
+**Next:** inspect Run #36 outputs for selector-to-string values, lower-level request setup and body-field append behavior. Do not infer the HTTP verb or serializer semantics until the table and helper bodies are inspected.
 
 
 ### 14.25 Targeted request method-helper export (Run #35 complete)
@@ -777,7 +777,7 @@ Run #33 artifact `17199157148` also decompiles the shared Access Info vtable slo
 - **LIMIT:** `{configBase}`, `{configInteger}`, actual `category` branch, `Services.ep` match and selected host are runtime/server-provided or configuration-dependent values not yet recovered. This is a grounded URL template, not a full literal endpoint for deployment.
 - **PER-SERVICE ROLE SEPARATION (resolved in Run #34):** the per-service task shares slot14 and slot16 implementations but has distinct slot13/18 methods. Slot18 e161 `FUN_02dce96c` / e173 `FUN_02df0700` returns `Conductor.asmx/Route`. Slot13 e161 `FUN_02dce7c8` / e173 `FUN_02df055c` performs its own host selection. Do not substitute the manager's `presence.asmx/GetPresenceServers` operation or the manager slot13 host fallback for these methods.
 
-**Next:** inspect Run #35 for the method-selector mapper and e173 request-config helper. HTTP verb, exact config values, full request serialization, and runtime compatibility remain unresolved.
+**Next:** inspect Run #36 for the selector string table, lower-level dispatch helpers and request-field serializers. HTTP verb, exact config values and complete wire serialization remain open until that artifact is reviewed.
 
 
 ### 14.27 Per-service Conductor URL template and Services host-map flow (Run #34)
@@ -792,7 +792,7 @@ Run #34 (`50235787665`) completed successfully on APKde commit `3215935`; artifa
 - **GROUNDED PER-SERVICE URL TEMPLATE:** `https://{selectedHost}/{rlTitleId string-compatible base field}/{rlTitleId integer at +0x10}/{launcherservices|gameservices}/Conductor.asmx/Route` or the `http://` variant. `selectedHost` is chosen by matching the candidate path against `Services[].ep` and returning corresponding `Services[].h`; if there is no match, use `conductor-{domain}.ros.rockstargames.com`.
 - **LIMIT:** the actual config base string, integer, category branch, matching `ep` record, and final host are data-dependent and not recovered as one runtime literal. Slot11 is only confirmed as a boolean scheme selector here; no stronger semantic name is inferred. This is a verified URL template, not a live endpoint test.
 
-**Next:** determine exact method selector 2 from §14.25 helpers and the request body/header serialization; inspect `+0x88c` subtree helper meaning; trace response-buffer `+0xe88` allocation/ownership lifetime; map nonzero service-index callers. No Custom Server implementation until these request-side details and wire serialization are verified.
+**Next:** use Run #36 to resolve method selector 2 and request-field serialization; separately inspect `+0x88c` subtree property name, trace response-buffer `+0xe88` allocation/ownership, and map nonzero service-index callers. No Custom Server implementation until the request contract is sufficiently complete.
 
 
 ### 14.28 Assigned-server `+0x88c` subtree helper — partial behavior (Run #34)
@@ -819,8 +819,9 @@ The prefix arguments used by the shared Access Info slot14 builder are not arbit
 - **IMPLEMENTED (analysis tooling only):** APKde commit `9a3fca3` added these helpers to decompilation hints; Tests #330 (`50238049708`) passed. Commit `e38d3bf` added export of the selector-indexed method-string pointer tables at e161 `DAT_0338bfd8` and e173 `DAT_033ae918` into `ros-http-method-table.tsv`; Tests #331 (`50238536548`) passed.
 - **RUN #35 LIMIT:** artifact `17199913527` does not include the serializer hints from `9a3fca3` or method-table TSV export from `e38d3bf`; its success does not resolve the body encoding or method string.
 - **IMPLEMENTED (analysis tooling only, commit `2e07ced`):** force-decompile hints were added for e161 `FUN_02d012f8`, e173 `FUN_02d1cbcc`, and both field append helpers, creating a function only when the target address is in executable memory. This avoids depending on Ghidra's prior function discovery.
-- **TEST:** Tests Run #332 (`50238643180`) was queued on commit `2e07ced` at this update; no pass result is claimed yet.
-- **NEXT:** after Tests #332 passes, run Ghidra on the latest main snapshot to export the method string table, lower-level dispatch helpers and form-field serializers together.
+- **TEST:** Tests Run #332 (`50238643180`) completed/success on commit `2e07ced`.
+- **RUN #36:** Ghidra Run #36 (`50238676508`) was dispatched on the same commit after Tests #332 passed; it is currently `in_progress` with no artifact yet.
+- **NEXT:** inspect Run #36's `ros-http-method-table.tsv`, lower-level request setup helpers and both `ticket` field serializers; compare selector mappings across e161/e173.
 - **UNKNOWN:** actual values in the selector-indexed string table, selector-2 literal verb, URL/form encoding rules, escaping of key/value bytes, whether values serialize as `key=value&...`, charset conversion details and full body layout. The e161 Content-Type header alone does not prove encoding.
 
 
@@ -835,7 +836,7 @@ Run #35 (`50237059759`) successfully decompiled the request setup wrappers in bo
 
 **Next:** inspect Run #36 for `ros-http-method-table.tsv` and forced helper bodies, then determine whether the text table truly maps selector 2 to a standard verb and how the `ticket` value is encoded.
 - **TEST:** Tests Run #330 (`50238049708`) completed/success on commit `9a3fca3`.
-- **RUN ORDER:** Ghidra Run #35 (`50237059759`) is still in progress on earlier commit `6270bb3`; it does not include the new field-helper hints from `9a3fca3`. Once Run #35 finishes, dispatch one follow-up export using latest main so method selector, e173 request config and both field-append helpers are inspected together.
+- **RUN ORDER:** Run #35 completed on snapshot `6270bb3` and predates both the method-table TSV exporter (`e38d3bf`) and the forced helper decompilation hints (`2e07ced`). Run #36 (`50238676508`) is now active on `2e07ced` and includes those outputs.
 - **UNKNOWN:** URL encoding rules, escaping of key/value bytes, whether values are joined as `key=value&...`, charset behavior, and exact HTTP method. `application/x-www-form-urlencoded; charset=utf-8` is already confirmed on e161, but that header by itself does not prove the serializer implementation.
 
 No native runtime, application, Worker, Supabase or server code changed.
