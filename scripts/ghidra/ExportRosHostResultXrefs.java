@@ -313,6 +313,21 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                                                     owner.getEntryPoint() + " -> " +
                                                     callee.getEntryPoint() + " " + calleeName);
                                                 decompile(callee, "SERVICE_TASK_DIRECT_CALLEE");
+                                                if (calleeName.contains("rlHttpTask")) {
+                                                    // rlHttpTask initializes its embedded request-field
+                                                    // builder at task +0xa0. Export that constructor too:
+                                                    // it owns the initial mode byte (task +0x740, bit3).
+                                                    for (Function nested : callee.getCalledFunctions(monitor)) {
+                                                        if (nested != null && !nested.isThunk() &&
+                                                            (nested.getName().equals("FUN_02cfb51c") ||
+                                                             nested.getName().equals("FUN_02d1c338"))) {
+                                                            println("SERVICE_TASK_BUILDER_CONSTRUCTOR " +
+                                                                callee.getEntryPoint() + " -> " +
+                                                                nested.getEntryPoint() + " " + nested.getName());
+                                                            decompile(nested, "SERVICE_TASK_BUILDER_CONSTRUCTOR");
+                                                        }
+                                                    }
+                                                }
                                                 if (calleeName.equals("FUN_02d795c4") ||
                                                     calleeName.equals("FUN_02d9a3e0")) {
                                                     for (Function nested : callee.getCalledFunctions(monitor)) {

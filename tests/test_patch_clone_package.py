@@ -249,6 +249,9 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('calleeName.contains("rlHttpTask")', source)
         self.assertIn('"SERVICE_TASK_DIRECT_CALLEE"', source)
         self.assertIn('nested.getName().equals("FUN_02d1c704")', source)
+        self.assertIn('nested.getName().equals("FUN_02cfb51c")', source)
+        self.assertIn('nested.getName().equals("FUN_02d1c338")', source)
+        self.assertIn('"SERVICE_TASK_BUILDER_CONSTRUCTOR"', source)
 
 
 if __name__ == "__main__":
