@@ -282,15 +282,15 @@ The outer CreateTicketSc3 task stores a pointer to a global/static datGrowBuffer
 
 The following is a safe decomposition of the observed contract, not a claim that these endpoints are already implemented:
 
-- **Auth module:** implement auth.asmx/CreateTicketSc3 as POST form-urlencoded with the six observed fields in order. Retain launchToken, email, and service ticket as independent values. Return a Result object containing at least Ticket, SecsUntilExpiration, PlayerAccountId, and SessionKey; include the parsed Services.Hosts route map used by the client. Do not invent semantics for optional nested objects.
-- **Conductor module:** accept the route identity components, resolve them against the Services.Hosts table returned by CreateTicketSc3 (ep wildcard pattern -> h host), and return either an assignedServer result or a recognized Delay result. Maintain separate per-service host, port, id, and access-token fields.
+- **Auth module:** implement `auth.asmx/CreateTicketSc3` as POST form-urlencoded with the six observed fields in order. Retain `launchToken`, `email`, and service `ticket` as independent values. Return a `Result` object containing at least `Ticket`, `SecsUntilExpiration`, `PlayerAccountId`, and `SessionKey`; include the `Services.Hosts` route map consumed by the client. Also implement the distinct nested `CreateScAuthToken` operation: select `auth.asmx/CreateScAuthToken` or `socialclub.asmx/CreateScAuthToken` according to the engine selector, accept `ticket`, `audience=Game`, `ttlminutes=43200`, and empty `userdata`, then return a top-level `Result` string. Do not substitute this string for the CreateTicketSc3 `Result.Ticket`.
+- **Conductor module:** accept the route identity components, resolve them against the `Services.Hosts` table returned by CreateTicketSc3 (`ep` wildcard pattern -> `h` host), and return either an `assignedServer` result or a recognized `Delay` result. Maintain separate per-service host, port, id, and access-token fields.
 - **GameTransactions module:** support the observed method selector set and service-scoped Access Info lookup. Implement the two Authorization schemes as separate paths; do not force all tasks to RSACCESS.
 - **State store:** represent Access Info as a service-indexed record with host/url, id, port, service token, and readiness state. The current four transaction classes use index 0.
 - **Compatibility tests:** create request/response fixtures from confirmed field names and status branches only. Keep unknown payload bytes, additional form fields, untraced operations, and live error behavior as explicit TODOs until evidence is recovered.
 
 ## 10. Highest-priority unresolved items
 
-1. Trace request-builder mode bit3 for CreateTicketSc3 and Conductor; prove final field escaping and byte-level separators.
+1. Trace request-builder mode bit3 initialization for CreateTicketSc3, CreateScAuthToken and Conductor; prove per-operation value escaping.
 2. Recover the full CreateTicketSc3 base URL and any headers beyond Content-Type.
 3. Confirm whether any other body fields are appended after the explicit Conductor ticket field; the per-service owner currently shows only ticket.
 4. Resolve response-buffer reset/reuse and e173 teardown behavior.
