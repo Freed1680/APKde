@@ -343,6 +343,14 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **UNKNOWN:** method selector 2 mapping; exact URL encoding/escaping and form-body layout; no HTTP verb claim. The confirmed e161 Content-Type header does not by itself establish serialization. No Worker/Supabase/client/APK/native runtime changes.
 
 
+### 2026-12-18 — response-buffer lifecycle exporter added
+
+- APKde commit `f6b403e` adds lifecycle decompilation targets: e161 `FUN_02d511e8` / `FUN_02d52b9c`, e173 `FUN_02d739b8`. The e161 init path registers `LAB_02d511e8` with `__cxa_atexit`, allowing init and cleanup to be inspected together with response-buffer globals.
+- Tests #333 (`50239377669`) completed/success on `f6b403e`.
+- Run #36 (`50238676508`) remains active on earlier snapshot `2e07ced`; it does not include this lifecycle export change. After #36 closes, dispatch one follow-up Ghidra run on latest main.
+- **LIMIT:** no response-buffer ownership conclusion yet. Outer task `+0xe88` remains a confirmed `datGrowBuffer*`; construction/destruction/reuse/lifetime remain unknown.
+
+
 ### 2026-12-18 — service-scoped Authorization header selection confirmed
 
 - **CONFIRMED (Run #34 artifact `17200645370`):** `GameTransactionBaseHttpTask::ApplyServiceTokenHeader(int)` e161 `027b3928` / e173 `027d1a40` uses its integer argument to select the manager's current Access Info record (`DAT_047972fc` / `DAT_047cc6fc`) when `UsesGSToken` (vtable `+0x110`) is false. If the record is ready, it adds `Authorization: RSACCESS token={serviceAccessToken}` via e161 `FUN_02cfca04` / e173 `FUN_02d1d820`. If `UsesGSToken` is true, it reads the session token at `GameTransactionSessionMgr::Get()+0xc0` and adds `Authorization: GSTOKEN token={sessionToken}`.

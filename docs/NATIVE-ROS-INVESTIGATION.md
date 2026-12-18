@@ -842,6 +842,15 @@ Run #35 (`50237059759`) successfully decompiled the request setup wrappers in bo
 No native runtime, application, Worker, Supabase or server code changed.
 
 
+### 14.33 Response-state/buffer lifecycle export added (Tests #333 passed)
+
+- **IMPLEMENTED (analysis tooling only):** APKde commit `f6b403e` adds targeted decompilation hints for e161 Access Info lifecycle functions `FUN_02d511e8` and `FUN_02d52b9c`, plus e173 init owner `FUN_02d739b8`. The e161 init path registers `LAB_02d511e8` with `__cxa_atexit`; the exporter now emits the exact owners so buffer initialization and cleanup registration can be reviewed together.
+- **TEST:** Tests Run #333 (`50239377669`) completed/success on commit `f6b403e`.
+- **RUN ORDER:** Run #36 (`50238676508`) is still in progress on older snapshot `2e07ced`, so it does not contain this lifecycle change. After Run #36 finishes, dispatch one follow-up Ghidra export on latest main (including `f6b403e`) to inspect init/shutdown ownership alongside the response buffer backing objects.
+- **UNKNOWN:** no new lifetime conclusion is claimed yet. `+0xe88` remains confirmed as the outer HTTP response-body `datGrowBuffer*`, but allocation, deallocation, reuse, and exact ownership across task lifetime remain unresolved.
+- **NEXT:** compare lifecycle init/cleanup for e161/e173, find where `datGrowBuffer` is constructed/destroyed or moved, and test whether the `+0xe88` pointer aliases the static backing object or is an independently allocated grow buffer.
+
+
 ### 14.32 Service-scoped Authorization header and native service-index use (Run #34)
 
 Run #34 artifact `17200645370` exports matching `GameTransactionBaseHttpTask` methods in e161/e173:
