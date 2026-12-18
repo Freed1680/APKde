@@ -45,7 +45,7 @@ The recovered serializer emits at least these fields:
 | fuzzyBuild | Build identity string when the loaded-module check permits it; otherwise empty. |
 | email | Copied from the launcher-provided GTAV_LAUNCH_EMAIL. |
 
-Both e161 and e173 show that CreateTicketSc3 uses the shared key/value form-field builder, not the RsonWriter path: serializer slot 26 calls the field helper six times in this order: ticket, platformName, nickname, launchToken, fuzzyBuild, email. The request setup config sets method selector 2 (POST) and enables the form Content-Type; the common setup helper adds Content-Type: application/x-www-form-urlencoded; charset=utf-8 when absent. The request is therefore POST with a form-urlencoded body. Exact field separators and value escaping remain unresolved because the request-builder mode bit3 state has not yet been traced.
+Both e161 and e173 show that CreateTicketSc3 uses the shared key/value form-field builder, not the RsonWriter path: serializer slot 26 calls the field helper six times in this order: ticket, platformName, nickname, launchToken, fuzzyBuild, email. The request setup config sets method selector 2 (POST) and enables the form Content-Type; the common setup helper adds Content-Type: application/x-www-form-urlencoded; charset=utf-8 when absent. The request is therefore POST with a form-urlencoded body. The field builder emits key=value pairs separated by ampersands (&) after the first field. Per-callsite value escaping remains unresolved because request-builder mode bit3 has not yet been traced.
 
 ### 3.2 Important credential distinction
 
@@ -53,7 +53,7 @@ The launchToken field and the per-service ticket field are distinct values with 
 
 ### 3.3 Still unknown
 
-The complete base URL, any additional required headers, exact field separators/value escaping, and full semantics of the nested response objects remain unresolved. The HTTP verb, form Content-Type, request field names/order, core response parser contract, and ticket-buffer writer are now recovered below.
+The complete base URL, any additional required headers, per-callsite value escaping mode, and full semantics of the nested response objects remain unresolved. Field order and ampersand/key-value separators are recovered. The HTTP verb, form Content-Type, request field names/order, core response parser contract, and ticket-buffer writer are also recovered below.
 
 
 ### 3.4 CreateTicketSc3 response parser contract
@@ -93,7 +93,13 @@ Both e161 and e173 parse a property tree under Result. The native parser is not 
 
 **Server-supplied route table:** e173's response transformer copies Result.Services.Hosts into global table DAT_047ccfb8 (entry size 0x140) and stores the count in DAT_047e5218. The downstream per-service host selector iterates that same table, wildcard-matches the candidate against each entry's ep at offset +0x40, and uses the corresponding h field as the host. Therefore the Conductor Services.ep / Services.h match table is supplied by the CreateTicketSc3 response, not merely a hard-coded local default. The separate SslServices list is parsed into a different global list and must not be conflated with Services.Hosts.
 
-This recovers the ticket renewal and Conductor host-map data flow, but it does not establish server-side business semantics or the exact RSON/HTTP wire encoding.
+This recovers the ticket renewal and Conductor host-map data flow, but it does not establish server-side business semantics or per-callsite value escaping.
+
+### 3.5 Launch-credential HTTP task route identity and host selection
+
+The e173 `launch_credential_http_request_task` host resolver (slot 13, `FUN_02da5574`; mirrored in e161) obtains a candidate identity through its virtual identity-builder slot. The shared builder (`FUN_02da4b50`) formats four values as `%s/%d/%s/%s`: the `rlTitleId` string-compatible base field, the 32-bit integer at `rlTitleId + 0x10`, the task service category, and an operation-path string from the task's internal path buffer. This task reports category `launcherservices`. The separate `launch_credential_task` operation accessor returns `auth.asmx/CreateTicketSc3`; the exact parent-to-child copy that populates the HTTP task's internal path buffer has not yet been directly traced, so the final identity component is task-supplied rather than a fully closed call chain.
+
+The host resolver wildcard-matches that candidate against the server-supplied `Services.Hosts` table (`ep` pattern -> `h` host). On a match, it returns `h`. When no pattern matches, it uses the global host override at `DAT_047e5450` when non-empty; otherwise it falls back to `roscaelifer.thevakhovske.eu.org`. The exact scheme/port composition around the selected host remains unresolved. This establishes dynamic host selection for the launch-credential HTTP task while preserving the remaining endpoint-string propagation caveat.
 
 ## 4. Conductor per-service route request
 
@@ -143,7 +149,7 @@ The shared request-builder value helper has conditional behavior:
 - If request-builder mode bit3 is set: spaces become +; ASCII letters, digits, ., _, ~, and - pass unchanged; other bytes are percent-escaped as %hh using lowercase hexadecimal.
 - If bit3 is clear: the value is appended raw.
 
-The code path that sets/initializes bit3 for this Conductor task is not yet established. The form Content-Type alone is not sufficient evidence that the ticket bytes are percent-encoded. Treat the final ticket transformation as unresolved until the mode state is traced or a live request is captured.
+The code path that sets/initializes bit3 for this Conductor task is not yet established. The form Content-Type alone is not sufficient evidence that the ticket bytes are percent-encoded. Treat the final ticket transformation as unresolved until the mode state is traced or a live request is captured. The shared helper's `&` separator and `key=value` layout are confirmed.
 
 ## 5. Conductor response contract
 
