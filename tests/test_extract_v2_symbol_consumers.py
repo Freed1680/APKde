@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from extract_v2_symbol_consumers import extract_engine, iter_functions
 
 
