@@ -9,6 +9,7 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.symbol.Symbol;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
@@ -58,7 +59,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             outerResponseFieldHelperAddresses = new String[] {"02d82924", "02d82f48", "02d83504"};
             // The Access Info init path registers LAB_02d511e8 with __cxa_atexit.
             // Also export the init owner so buffer initialization and cleanup registration can be read together.
-            accessInfoLifecycleAddresses = new String[] {"02d511e8", "02d52b9c"};
+            // 02d53ed0 is another executable XREF site passing the shared buffer; recover its owner too.
+            accessInfoLifecycleAddresses = new String[] {"02d511e8", "02d52b9c", "02d53ed0"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
@@ -68,7 +70,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             outerResponseFieldHelperAddresses = new String[] {"02da3740", "02da3d64", "02da4320"};
             // This address is the verified _INIT_126 owner for writes to the e173 global
             // Access Info state/buffer passed into the outer CreateTicketSc3 task.
-            accessInfoLifecycleAddresses = new String[] {"02d739b8"};
+            // These executable XREF sites also pass DAT_047cb200; export them to identify init/cleanup owners.
+            accessInfoLifecycleAddresses = new String[] {"02d739b8", "02d74cec", "02d72028"};
         } else {
             throw new Exception("No independently verified ROS helper addresses for " + programName);
         }
@@ -148,6 +151,72 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             // block above. Restore the main function writer before exporting any more helpers.
             functionWriter = funcs;
             emitted = new LinkedHashSet<>();
+
+            // The service-helper XREFs are data references into transaction vtables, not direct
+            // code callsites. Export a bounded qword window around each DATA reference so the
+            // adjacent virtual slots and RTTI/typeinfo pointers can be identified in the next pass.
+            File serviceIndexVtableContextOutput = new File(parent, "ros-service-index-vtable-context.tsv");
+            try (BufferedWriter contextWriter = new BufferedWriter(
+                    new FileWriter(serviceIndexVtableContextOutput, StandardCharsets.UTF_8))) {
+                contextWriter.write("program\\tmethod_target\\treference_address\\treference_type\\trelative_offset\\tcell_address\\tcell_symbol\\traw_value\\tpointer_symbol\\tpointer_function\\n");
+                Set<String> emittedContext = new LinkedHashSet<>();
+                for (String value : serviceIndexMethodAddresses) {
+                    Address target = toAddr(value);
+                    ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                    while (refs.hasNext() && !monitor.isCancelled()) {
+                        Reference ref = refs.next();
+                        if (!ref.getReferenceType().isData()) continue;
+                        Address from = ref.getFromAddress();
+                        for (long delta = -0x80; delta <= 0x80; delta += 8) {
+                            Address cell = from.add(delta);
+                            if (!currentProgram.getMemory().contains(cell) ||
+                                !currentProgram.getMemory().contains(cell.add(7))) continue;
+                            String key = value + "|" + from + "|" + delta;
+                            if (!emittedContext.add(key)) continue;
+                            long pointer;
+                            try {
+                                pointer = currentProgram.getMemory().getLong(cell);
+                            } catch (Exception ex) {
+                                contextWriter.write(programName + "\\t" + value + "\\t" + from + "\\t" +
+                                    ref.getReferenceType().getName() + "\\t" + delta + "\\t" + cell +
+                                    "\\t\\t<unreadable:" + ex.getClass().getSimpleName() + ">\\t\\t\\n");
+                                continue;
+                            }
+                            Symbol cellSymbol = currentProgram.getSymbolTable().getPrimarySymbol(cell);
+                            String cellSymbolName = cellSymbol == null ? "" : cellSymbol.getName(true);
+                            String rawValue = "0x" + Long.toUnsignedString(pointer, 16);
+                            String pointerSymbolName = "";
+                            String pointerFunctionName = "";
+                            if (pointer != 0L) {
+                                try {
+                                    Address pointerAddress = toAddr(Long.toUnsignedString(pointer, 16));
+                                    if (currentProgram.getMemory().contains(pointerAddress)) {
+                                        Symbol pointerSymbol = currentProgram.getSymbolTable().getPrimarySymbol(pointerAddress);
+                                        if (pointerSymbol != null) pointerSymbolName = pointerSymbol.getName(true);
+                                        Function pointerFunction = currentProgram.getFunctionManager().getFunctionAt(pointerAddress);
+                                        if (pointerFunction == null) {
+                                            pointerFunction = currentProgram.getFunctionManager().getFunctionContaining(pointerAddress);
+                                        }
+                                        if (pointerFunction != null) pointerFunctionName = pointerFunction.getName();
+                                    } else {
+                                        pointerSymbolName = "<outside-program-memory>";
+                                    }
+                                } catch (Exception ex) {
+                                    pointerSymbolName = "<unresolved:" + ex.getClass().getSimpleName() + ">";
+                                }
+                            } else {
+                                pointerSymbolName = "<null>";
+                            }
+                            contextWriter.write(programName + "\\t" + value + "\\t" + from + "\\t" +
+                                ref.getReferenceType().getName() + "\\t" + delta + "\\t" + cell + "\\t" +
+                                cellSymbolName.replace("\\t", " ") + "\\t" + rawValue + "\\t" +
+                                pointerSymbolName.replace("\\t", " ") + "\\t" +
+                                pointerFunctionName.replace("\\t", " ") + "\\n");
+                        }
+                    }
+                }
+            }
+            println("SERVICE_INDEX_VTABLE_CONTEXT_EXPORTED " + serviceIndexVtableContextOutput.getAbsolutePath());
 
             for (String value : helperAddresses) {
                 Address address = toAddr(value);
