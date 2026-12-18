@@ -649,7 +649,7 @@
 - **FORM SERIALIZER CLARIFICATION:** Shared field helper emits `&` between successive fields and `key=value`; the value helper percent-encodes only when request-builder mode bit3 is set (spaces -> `+`, unreserved `[A-Za-z0-9._~-]` unchanged, other bytes -> `%hh` lowercase). The separator/key-value layout is proven; whether bit3 is set for CreateTicketSc3 and Conductor calls remains unresolved.
 - **SPEC UPDATED:** `docs/GWSC-LAUNCHERV2-PROTOCOL.md` now distinguishes the proven host resolver/identity fields from the endpoint-string propagation caveat and narrows the wire-format unknown to per-callsite value escaping and final URL composition.
 - **RUN #46 STATUS:** Ghidra ROS export run #46 (`50356641260`) is still reported `in_progress`, but Actions log endpoint returns 404 and no artifact is available after more than 24 hours. Treat it as stale/unusable, not as a completed export.
-- **FRESH EXPORT DISPATCHED:** Run #47 (`50357425413`) was dispatched on APKde `main` after Tests #386 passed, with corrected exporter commit `d096de6`; it is currently `queued`. Do not dispatch another identical export while #47 remains active.
+- **FRESH EXPORT DISPATCHED:** Run #47 (`50357425413`) was dispatched on APKde `main` after Tests #386 passed, with corrected exporter commit `d096de6`; latest status check reports `in_progress`, but log endpoint returns 404 and no artifact is available yet. Do not dispatch another identical export while #47 remains active.
 
 
 ## CONTINUATION UPDATE — Request-builder mode bit narrowed to rlHttpTask constructor (2026-12-19)
@@ -658,3 +658,11 @@
 - **DO NOT OVERCLAIM:** mode bit3 is still not conclusively known for CreateTicketSc3/Conductor until constructor pseudocode is inspected. If constructor leaves it untouched, raw append follows from the zero-init and no later setter; this conditional conclusion is not yet proven.
 - **PROVENANCE:** Run #45 artifact `17252381225`, e161/e173 `ros-host-result-functions.c` around per-service owner `FUN_02d8d4ac` / `FUN_02dae2c8`; e173 setup helper `FUN_02d9a3e0`, field helper `FUN_02d1db1c`, value encoder `FUN_02d1decc`.
 - **NEXT:** when #47 finishes, inspect exported `rlHttpTask` constructor and reset/setup helper pseudocode for initialization of HTTP task +0x740 bit3; then close the per-callsite form-encoding question and update this handoff.
+
+
+## CONTINUATION UPDATE — Parent-to-child route-path copy recovered (2026-12-19)
+- **CALLSITE:** e173 `launch_credential_task` slot24, `FUN_02da56c4`, creates the 0xe90-byte `launch_credential_http_request_task` object, then calls parent virtual slot12 (`(*param_1 + 0x60)`) to get a string. It copies the returned NUL-terminated string into child field `this + 0xe00`, bounded to 0x7f bytes, and then calls the child's host/URL resolver and request setup.
+- **ROUTE COMPONENT:** the launch-credential HTTP child host resolver slot13 (`FUN_02da5574`) builds its identity using slot18, which returns `this + 0xe00`. Thus the final route identity component is proven to be parent-supplied and copied into the child's `+0xe00` buffer.
+- **UNRESOLVED RELATION:** the parent's separate slot25 (`FUN_02deeba8`) returns literal `auth.asmx/CreateTicketSc3`, but the slot12 target is `0x032c18a8` and has no function body in Run #45 artifact. Do not yet assert slot12 returns the same literal as slot25; this exact operation-path equivalence remains open.
+- **SPEC:** `docs/GWSC-LAUNCHERV2-PROTOCOL.md` §3.5 now records the actual parent slot12 -> child `+0xe00` copy and keeps the slot25 string relation explicitly unproven.
+- **PROVENANCE:** Run #45 artifact `17252381225`, e173 file `ros-access-info-vtable-functions.c` lines around 4164–4325; vtable slot xref `ros-access-info-vtable-xrefs.tsv` row 94 (slot12 target `0x032c18a8`).
