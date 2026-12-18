@@ -834,3 +834,11 @@
 - **TOKEN-PREDICATE:** unchanged and unresolved. `ApplyServiceTokenHeader` calls a virtual at its `this` vtable `+0x110`; actual receiver/vptr and target method identity are unknown. The earlier primary/secondary AP candidate cells are not proof.
 - **PROTOCOL UPDATE:** commit `71ebec82f6f995ab1c35bb8ae3879815b3cc1361` records the verified `Configure -> +0x2c -> request-setup helper -> setter -> request-builder +0x4fc` chain and leaves the GetHttpVerb edge explicitly unresolved.
 - **NEXT:** inspect constructors/object layout or more complete vtable data to resolve Configure's `+0xa8` virtual and ApplyServiceTokenHeader's `+0x110` virtual from their actual `this` pointer/vptr. Do not launch server implementation. No V-Clean, Worker, or Supabase changes.
+
+
+## CONTINUATION UPDATE — token candidate labels corrected; vtable window extended for unresolved slots (2026-12-19)
+- **TESTS #395:** Run `50374721481` completed/success on commit `141ef2b`. The exporter no longer labels the previously guessed primary-AP cells as token predicates; output markers are `TRANSACTION_TOKEN_VTABLE_CANDIDATE_*` and explicitly `UNVERIFIED`/`UNRESOLVED`.
+- **EXPORTER WINDOW:** commit `282119f6922b4682f67daad79c35343319ec74d9` extends `ros-service-index-vtable-context.tsv` scan from `+0x80` to `+0x180` (retaining `-0x80`). Purpose: inspect the actual table cells at Configure's virtual `+0xa8` and ApplyServiceTokenHeader's predicate virtual `+0x110` in the same XREF windows, without assuming prior primary/secondary address-point guesses.
+- **TESTS #397:** manually dispatched Tests workflow after the exporter-window change, run `50375044218`, queued at dispatch. This is the single validation run for commit `282119f`; check its final status before dispatching another test.
+- **NEXT:** after #397 passes, run `export-ros-option-xrefs.yml` once using source run `50362682802`; inspect the newly extended context in e161/e173. Map Configure's `this` vptr to slot `+0xa8` and ApplyServiceTokenHeader's actual receiver to slot `+0x110`; do not infer these from the prior candidate labels. Update protocol only if exact virtual targets are identified.
+- No server implementation. No V-Clean, Worker, or Supabase changes.
