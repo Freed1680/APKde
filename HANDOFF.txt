@@ -628,3 +628,10 @@
 - **REMAINING BYTE-LEVEL GAP:** Both serializers call the shared field helper, whose percent-encoding behavior depends on request-builder mode bit3. Its state for these requests, and the exact field separator/wire bytes, remain unknown. Base URL and any additional headers remain unknown.
 - **SPEC CORRECTED:** `docs/GWSC-LAUNCHERV2-PROTOCOL.md` now records CreateTicketSc3 as POST form-urlencoded with six fields, empty-ticket bootstrap behavior, and the response-driven ticket cache. The incorrect RsonWriter characterization has been removed.
 - **NEXT ACTION:** trace initialization of request-builder mode bit3 from the common request/task constructor and verify the exact form byte stream; no new Ghidra run until existing cached evidence/code path is exhausted. Keep V-Clean/Worker/Supabase untouched.
+
+
+## CONTINUATION UPDATE — Targeted request-mode constructor export prepared (2026-12-19)
+- **IMPLEMENTED — commit `b24aa94`:** extended `ExportRosHostResultXrefs.java` so the per-service task-vtable owner exports its direct `rlHttpTask` constructor and the direct request setup/reset helpers (`FUN_02cfb8e8` e161 / `FUN_02d1c704` e173). This is a narrow extension over the cached Ghidra project, intended to find the initializer for request-builder mode bit3; no APK, native runtime, or V-Clean code changed.
+- **REGRESSION TEST ADDED:** `tests/test_patch_clone_package.py` now asserts the per-service direct-callee export path and reset-helper targets.
+- **TEST STATUS:** the push-triggered Tests run #384 (`50355317823`) and manually dispatched Tests run #385 (`50355353342`) are both `in_progress` on commit `b24aa94`. These are duplicate test runs; do not start another Tests run. Wait for either verified result before exporting.
+- **NEXT ACTION:** once Tests #384 or #385 passes, dispatch the updated Export Ghidra ROS Option Xrefs workflow once from `main`, inspect the constructor/reset pseudocode for writes to task `+0x740` bit3, then update the protocol spec and this HANDOFF with the evidence. No other project changes.
