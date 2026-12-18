@@ -4,7 +4,7 @@
 > **ห้ามสับสนกับ:** HANDOFF.txt หลักซึ่งครอบคลุมงาน APK/source reconstruction โดยรวม และ docs/NATIVE-ROS-INVESTIGATION.md ซึ่งเป็นบันทึกผล reverse engineering เชิงเทคนิค  
 > **ให้ AI/agent ทุกตัวอ่านไฟล์นี้ก่อนเริ่มงานหรือแก้ไขไฟล์ใน scope นี้** และอัปเดตไฟล์นี้ทุกครั้งที่มีความคืบหน้าที่ตรวจสอบได้
 
-**อัปเดตล่าสุด:** 2026-12-17  
+**อัปเดตล่าสุด:** 2026-12-18  
 **Repo หลัก:** Freed1680/APKde, branch main, account Freed1680  
 **เป้าหมายผู้ใช้:** ให้เกมเชื่อมต่อ Online ผ่านเซิร์ฟเวอร์ที่ผู้ใช้ดูแลเอง
 
@@ -222,7 +222,7 @@
 - **OUTER REQUEST ENVELOPE:** launch-credential task slot25 returns auth.asmx/CreateTicketSc3 for both e161/e173. Slot26 serializes ticket (service-indexed stored ticket or empty), platformName=pcros, nickname empty, launchToken from task +0x10d, fuzzyBuild (conditional), and email from +0xa8. ticket and launchToken are distinct request fields. This is outbound mapping only; CreateTicketSc3 response wire fields at +0xb0 remain unknown.
 
 - **NEXT TARGET / EXPORTER UPDATED:** slot24 creates a separate outer HTTP task for CreateTicketSc3 with primary vptr e161 `0329cd10` / e173 `032bee68`, secondary HTTP-base `0329d0b0` / `032bf208`, size `0xe90`; its `+0xe80/+0xe88` fields are populated from slot24 args. Exporter commit `0042d8f` adds this primary table as `launch_credential_http_request_task` (executable-only function recovery). Inspect its response slots next; do not infer the +0xe80/+0xe88 semantic or outer +0xb0 parser yet.
-- **REGRESSION TESTS:** APKde Tests #318 (`50148053602`) and manual Tests #319 (`50148150715`) passed for the previous exporter. After adding outer response helpers, push Tests #320 (`50221588484`) passed on commit `5f6d27b`; manual Tests #321 (`50221608250`) is in progress. Outer vtable Ghidra Run #29 (`50148170617`) completed successfully and published artifact `17160675883`.
+- **REGRESSION TESTS:** APKde Tests #318 (`50148053602`) and manual Tests #319 (`50148150715`) passed for the previous exporter. After adding outer response helpers, push Tests #320 (`50221588484`) and manual Tests #321 (`50221608250`) both passed on commit `5f6d27b`. Outer vtable Ghidra Run #29 (`50148170617`) completed successfully and published artifact `17160675883`; follow-up Ghidra Run #30 (`50221621311`) also completed successfully with artifact `17194001251`.
 
 - **RUN #29 COMPLETE / OUTER RESPONSE HANDLER FOUND:** artifact `17160675883` (336.3 KB), Run `50148170617` success. Outer primary vtable e161 `0329cd10` / e173 `032bee68`: slot18 returns `task+0xe00` response buffer; slot19 is the success parser/consumer chain (e161 `02d81088 -> 02d81b00 -> 02d815d0`; e173 `02da1ea4 -> 02da291c -> 02da23ec`), passing `task+0xe80` into the final stage; slot20 sets failure status `-1`. Thus outer response handler is identified, but exact wire keys/object layout and `+0xe80/+0xe88` pointee semantics remain unproven. See NATIVE-ROS-INVESTIGATION.md §14.14.
 - **NEXT HELPER EXPORT:** APKde commit `5f6d27b` exports outer response helpers e161 `02d81088/02d81b00/02d815d0` and e173 `02da1ea4/02da291c/02da23ec`. Ghidra Run #30 (`50221621311`) is queued; inspect its artifact after completion.
