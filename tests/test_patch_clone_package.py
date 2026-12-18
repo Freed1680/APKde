@@ -174,5 +174,36 @@ class PackagePatchTests(unittest.TestCase):
                 mod.patch(base, root_rel)
 
 
+class GhidraExportWorkflowTests(unittest.TestCase):
+    def test_service_index_caller_export_restores_main_function_writer(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
+            encoding="utf-8"
+        )
+        start = source.index("File serviceIndexCallersOutput")
+        end = source.index("for (String value : helperAddresses)", start)
+        caller_block = source[start:end]
+        self.assertIn("functionWriter = callerFunctions;", caller_block)
+        self.assertIn("functionWriter = funcs;", caller_block)
+        self.assertGreater(
+            caller_block.index("functionWriter = funcs;"),
+            caller_block.rfind("            }\n"),
+        )
+
+    def test_ghidra_workflow_reports_helper_export_logs_on_failure(self):
+        repo = Path(__file__).resolve().parents[1]
+        workflow = (repo / ".github/workflows/export-ros-option-xrefs.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("if ! timeout 5m", workflow)
+        self.assertIn("tail -n 160 \"$log\"", workflow)
+        for output in (
+            "ros-http-method-table.tsv",
+            "ros-service-index-callers.tsv",
+            "ros-access-info-vtable-functions.c",
+        ):
+            self.assertIn(output, workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
