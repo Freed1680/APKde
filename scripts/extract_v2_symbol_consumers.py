@@ -20,6 +20,8 @@ EXACT_FUNCTION_ADDRESSES = {
     "e161": {"007e8a98", "019c1784", "019c1898"},
     "e173": {"007eecb8", "019dcdfc", "019dcf10"},
 }
+VTABLE_BASES = {"e161": 0x03290360, "e173": 0x032B24B8}
+VTABLE_SLOT_COUNT = 12
 CONTEXT_LINES = 45
 FULL_FUNCTION_LIMIT = 120_000
 
@@ -63,6 +65,12 @@ def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, 
     out_dir.mkdir(parents=True, exist_ok=True)
     globals_ = GLOBAL_TARGETS[engine]
     call_targets = CALL_TARGETS[engine]
+    vtable_symbols = tuple(
+        f"{prefix}_{VTABLE_BASES[engine] + slot * 8:08x}"
+        for slot in range(VTABLE_SLOT_COUNT)
+        for prefix in ("PTR_FUN", "DAT")
+    )
+    symbol_targets = globals_ + vtable_symbols
     destination = out_dir / f"{engine}-refresh-rate-consumers.txt"
     rows = []
     with destination.open("w", encoding="utf-8") as out:
@@ -73,7 +81,7 @@ def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, 
             address, name = header_match.groups()
             global_hits = [
                 i for i, line in enumerate(lines)
-                if any(symbol in line for symbol in globals_)
+                if any(symbol in line for symbol in symbol_targets)
             ]
             call_hits = [] if any(target in name for target in call_targets) else [
                 i for i, line in enumerate(lines)
@@ -83,7 +91,7 @@ def extract_engine(engine: str, source: Path, out_dir: Path) -> list[tuple[str, 
             hit_lines = sorted(set(global_hits + call_hits + ([0] if address_hit else [])))
             if not hit_lines:
                 continue
-            found = sorted({symbol for line in lines for symbol in globals_ if symbol in line})
+            found = sorted({symbol for line in lines for symbol in symbol_targets if symbol in line})
             if not any(target in name for target in call_targets):
                 found += sorted({target for line in lines for target in call_targets if target in line})
             if address_hit:
