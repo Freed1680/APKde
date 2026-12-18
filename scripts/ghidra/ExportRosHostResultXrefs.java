@@ -51,14 +51,14 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         if (programName.contains("e161")) {
             helperAddresses = new String[] {"02d21dfc", "02d21f40"};
             resultGlobal = "0479c3b8";
-            accessInfoGlobals = new String[] {"047972f8", "047972fc", "04797384", "04797ba4", "04795e48", "04795e50", "04795e58", "04795e60", "047972c8", "047b0330", "047b0338"};
+            accessInfoGlobals = new String[] {"047957c0", "04795e00", "047972f8", "047972fc", "04797384", "04797ba4", "04795e48", "04795e50", "04795e58", "04795e60", "047972c8", "047b0330", "047b0338"};
             httpDispatcherAddresses = new String[] {"02d6eda4"};
             outerResponseParserAddresses = new String[] {"02d81088", "02d81b00", "02d815d0"};
             outerResponseFieldHelperAddresses = new String[] {"02d82924", "02d82f48", "02d83504"};
         } else if (programName.contains("e173")) {
             helperAddresses = new String[] {"02d42c18", "02d42d5c"};
             resultGlobal = "047d17b8";
-            accessInfoGlobals = new String[] {"047cc6f8", "047cc6fc", "047cc784", "047ccfa4", "047cb248", "047cb250", "047cb258", "047cb260", "047cc6c8", "047e5730", "047e5738"};
+            accessInfoGlobals = new String[] {"047cabc0", "047cb200", "047cc6f8", "047cc6fc", "047cc784", "047ccfa4", "047cb248", "047cb250", "047cb258", "047cb260", "047cc6c8", "047e5730", "047e5738"};
             httpDispatcherAddresses = new String[] {"02d8fbc0"};
             outerResponseParserAddresses = new String[] {"02da1ea4", "02da291c", "02da23ec"};
             outerResponseFieldHelperAddresses = new String[] {"02da3740", "02da3d64", "02da4320"};
@@ -158,7 +158,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 "rlHttpTask::Update", "rlHttpTask::Complete", "rlHttpTask::Process",
                 "rlHttpTask::On", "rlTaskManager::Update", "rlTaskManager::Process",
                 // Access Info observer-list callback bodies registered under the +0x640 state subobject.
-                "FUN_02d8d89c", "FUN_02dbc374", "FUN_02dde108"
+                "FUN_02d8d89c", "FUN_02dbc374", "FUN_02dde108",
+                // Assigned-server subtree helpers called by per-service response handlers.
+                "FUN_02d58f58", "FUN_02d79d74"
             };
             FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
             while (allFunctions.hasNext() && !monitor.isCancelled()) {
