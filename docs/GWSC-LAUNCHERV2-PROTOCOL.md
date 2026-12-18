@@ -103,6 +103,30 @@ The parent-to-child propagation mechanism is now partly recovered: e173 `launch_
 
 The host resolver wildcard-matches the assembled candidate against the server-supplied `Services.Hosts` table (`ep` pattern -> `h` host). On a match, it returns `h`. When no pattern matches, it uses the global host override at `DAT_047e5450` when non-empty; otherwise it falls back to `roscaelifer.thevakhovske.eu.org`. The exact scheme/port composition around the selected host remains unresolved.
 
+
+### 3.6 Nested CreateScAuthToken request in the launch-credential state machine
+
+`CreateScAuthToken` is a distinct HTTP operation, but it is not an unrelated task that merely happens to share the same native payload. The e173 `launch_credential_task` completion callback (`FUN_02da5d80`, vtable slot 4) allocates a `create_ticket_http_task` child when the parent task's internal state field (`param_1[0x14]`) equals 2. The matching e161 callback (`FUN_02d84f64`) contains the same state-2 child-creation branch.
+
+**Endpoint selection:** the child operation accessor returns `auth.asmx/CreateScAuthToken` when the engine selector is 1; otherwise it returns `socialclub.asmx/CreateScAuthToken` (e173 `FUN_02db4538`; e161 `FUN_02d9371c`).
+
+**Request:** the child setup uses method selector 2 (POST) and enables the form Content-Type through the shared HTTP setup helper. The body fields are appended in this order:
+
+| Field | Value/source |
+|---|---|
+| ticket | Parent-supplied ticket string when available; otherwise empty string. |
+| audience | Literal `Game`. |
+| ttlminutes | Decimal `43200` (constant `0xa8c0`). |
+| userdata | Empty string. |
+
+Both e161 and e173 use the shared key/value field builder. As elsewhere, ampersand separators and `key=value` are confirmed; final escaping still depends on request-builder mode bit3.
+
+**Response:** child vtable slot 19 (`FUN_02db455c` e173; `FUN_02d93740` e161) searches the parsed property list for top-level `Result`, requires a non-null string value, and copies that string to the parent task's `+0x956` buffer (capacity 0x100). This is a string result, not the CreateTicketSc3 `Result` object and not `Result.Ticket`.
+
+**Parent follow-up:** when the launch-credential parent reaches state 3 with the required child status, it copies the parent email and the nested Result string into separate globals, checks the email for `@` and `.`, and then calls the ticket/account result helper. The callback eventually reports success/failure through its own task-state dispatch. The full server-side meaning of the nested Result string and the exact semantic relation between the two response objects remain unproven.
+
+**Implementation rule:** keep `auth.asmx/CreateScAuthToken` / `socialclub.asmx/CreateScAuthToken` separate from `auth.asmx/CreateTicketSc3`. Do not place the CreateScAuthToken `Result` string into the service Ticket buffer or treat it as the CreateTicketSc3 `Result.Ticket`.
+
 ## 4. Conductor per-service route request
 
 ### 4.1 Route identity

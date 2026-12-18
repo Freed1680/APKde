@@ -660,6 +660,16 @@
 - **NEXT:** when #47 finishes, inspect exported `rlHttpTask` constructor and reset/setup helper pseudocode for initialization of HTTP task +0x740 bit3; then close the per-callsite form-encoding question and update this handoff.
 
 
+## CONTINUATION UPDATE — CreateScAuthToken nested request is part of launcher credential state machine (2026-12-19)
+- **STATE-2 CHILD CREATION:** e173 `launch_credential_task` slot4 (`FUN_02da5d80`) creates a `create_ticket_http_task` child when parent state `param_1[0x14] == 2`; e161 slot4 (`FUN_02d84f64`) has the matching branch. This proves CreateScAuthToken is integrated in the launch-credential task state machine, not an unrelated endpoint.
+- **ENDPOINT:** child slot18 returns `auth.asmx/CreateScAuthToken` when selector `DAT_047d17f0 == 1`, otherwise `socialclub.asmx/CreateScAuthToken` (e173 `FUN_02db4538`; e161 `FUN_02d9371c`).
+- **REQUEST:** child request config uses method selector 2 (POST) and form Content-Type flag 1. Form body fields in order: `ticket` (parent-supplied string when available, else empty), `audience=Game`, `ttlminutes=43200` (`0xa8c0`), `userdata` (empty). e173 field helper `FUN_02d1db1c`; e161 `FUN_02cfcd00`.
+- **RESPONSE:** child slot19 handler (`FUN_02db455c` e173; `FUN_02d93740` e161) searches top-level `Result`, requires a non-null string, and copies it into parent `+0x956` (0x100-byte capacity). The parent later copies that string to a separate global and checks it alongside its email before completing its state machine.
+- **SEPARATE RESPONSE CONTRACTS:** CreateScAuthToken `Result` is a string. CreateTicketSc3 `Result` is an object with Ticket, SecsUntilExpiration, PlayerAccountId, SessionKey and other metadata. Never conflate either Result or place the auth-token Result string in the service Ticket buffer.
+- **SPEC UPDATED:** `docs/GWSC-LAUNCHERV2-PROTOCOL.md` §3.6 documents the nested task, exact request fields, response parser and state-machine relationship. Mode bit3 remains unproven for this child request as well.
+- **PROVENANCE:** Run #45 artifact `17252381225`, e173 `ros-access-info-vtable-functions.c` around lines 3435–4010 and e161 corresponding slot4 pseudocode; child slot18/19 handlers for both engines.
+
+
 ## CONTINUATION UPDATE — Parent-to-child route-path copy recovered (2026-12-19)
 - **CALLSITE:** e173 `launch_credential_task` slot24, `FUN_02da56c4`, creates the 0xe90-byte `launch_credential_http_request_task` object, then calls parent virtual slot12 (`(*param_1 + 0x60)`) to get a string. It copies the returned NUL-terminated string into child field `this + 0xe00`, bounded to 0x7f bytes, and then calls the child's host/URL resolver and request setup.
 - **ROUTE COMPONENT:** the launch-credential HTTP child host resolver slot13 (`FUN_02da5574`) builds its identity using slot18, which returns `this + 0xe00`. Thus the final route identity component is proven to be parent-supplied and copied into the child's `+0xe00` buffer.
