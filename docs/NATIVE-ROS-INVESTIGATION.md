@@ -838,9 +838,9 @@ Run #35 (`50237059759`) successfully decompiled the request setup wrappers in bo
 
 **RUN #36 CORRECTION / TESTS:** artifact `17200564628` omitted method-table TSVs even though the run log confirmed they were generated. APKde commit `cd10ff5` now attaches both TSVs and checks for their existence; Tests #336 (`50240224410`) passed. Commit `104c42d` exports append-key/value helpers; Tests #335 (`50240205708`) passed. Commit `d2f6559` exports e173 URL parser `FUN_02d22114` and e161 query helper `FUN_02cfd310`; Tests #337 (`50240390074`) passed. Commit `a0157f6` exports service-index caller XREFs; Tests #334 (`50239954488`) passed.
 
-**RUN #37:** Ghidra Run #37 (`50241133500`) has been dispatched on latest APKde `main` after these tests passed; it is queued/in progress at this update. It targets both method-table TSVs, append-key/value helpers, e173 URL parser, e161 query helper, lifecycle targets and service-index caller XREFs.
+**RUN #37:** Ghidra Run #37 (`50241133500`) failed in the combined helper-result export step before publishing an artifact. The failure log did not expose the redirected per-engine Ghidra script log, so the exact thrown exception was not captured. Inspection found a likely script defect: after the service-index caller `try-with-resources` closed its writer, `functionWriter` still referenced that closed writer while later helper decompilation continued. APKde commit `b53ca98` restores the main function writer and resets decompile deduplication after that block; Tests #338 (`50242057821`) passed. Commit `7276c5b` adds tail-log diagnostics for future export failures; Tests #339 (`50242081978`) was queued/running at this note. New Run #38 must validate this fix and publish the requested files before using any result.
 
-**UNKNOWN:** selector 2 literal method string, body value escaping/encoding, separator bytes and final HTTP body serialization remain unresolved until Run #37's artifact is inspected.
+**UNKNOWN:** selector 2 literal method string, body value escaping/encoding, separator bytes and final HTTP body serialization remain unresolved until a successful follow-up artifact is inspected.
 
 No native runtime, application, Worker, Supabase or server code changed.
 
@@ -877,3 +877,15 @@ Run #34 artifact `17200645370` lets us connect the outer task constructor to the
 - **LIFETIME LIMIT:** the atexit callback body `LAB_02d511e8` has not yet been exported, and the e173 initializer/cleanup counterpart has not been resolved. We therefore know the buffer is global/static and passed to the outer request, but do not yet claim exact deallocation timing, per-request reset behavior, or whether its internal allocation is reused across all CreateTicketSc3 calls.
 
 **Next:** inspect Run #37 for the e161 atexit/init owner and e173 initializer/cleanup counterpart, then trace any grow-buffer reset/clear operations. Run #37 (`50241133500`) is dispatched on latest main and includes e161 lifecycle targets (`02d511e8`, `02d52b9c`), e173 init owner (`02d739b8`), service-index caller XREFs, method-table TSVs and request append/query helpers.
+
+
+### 14.35 Outer HTTP response reader appends at current grow-buffer size
+
+Run #36 artifact `17200564628`, e161 `FUN_02d83ddc` and e173 `FUN_02da4bf8`, lines around 605–626:
+
+- **CONFIRMED — append offset:** the shared slot15 reader loads `datGrowBuffer +0x0c` as current used size, computes the needed allocation from `current_size + strlen(response_text) + 1` (with the buffer's flag bit), and calls `rage::datGrowBuffer::Preallocate`.
+- **CONFIRMED — memcpy / size update:** when allocation/state checks pass, it copies incoming response text to `buffer_base + current_size`, then writes the new used size as `old_size + copied_length`. If the buffer's NUL-termination flag is set, it writes a terminator at the new end.
+- **LIMIT — no reset in this method:** this reader does not zero the used-size field before copying; it appends to the existing size. This confirms append semantics at slot15, but does not prove the buffer persists unreset across distinct requests because a separate reset may occur before this callback.
+- **CROSS-ENGINE:** e161/e173 code at the same lines has the same behavior.
+
+**Next:** inspect the lifecycle/reset export and all writes that set `datGrowBuffer +0x0c` to zero, especially before the outer CreateTicketSc3 HTTP task is dispatched. Do not conclude cross-request concatenation until those reset points are ruled out.
