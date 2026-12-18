@@ -673,6 +673,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 {"Base_ContentType", "027b2dcc"},
                 {"Base_GetServiceName", "027b2db4"},
                 {"Base_GetHttpVerb", "0081dae0"},
+                {"Base_Serialize", "027b30b0"},
                 {"Base_ProcessResponse", "027b31f8"},
                 {"HeartBeat_GetServiceEndpoint", "027b68ec"},
                 {"HeartBeat_ProcessSuccess", "027aefe4"},
@@ -690,6 +691,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 {"Base_ContentType", "027d0ee4"},
                 {"Base_GetServiceName", "027d0ecc"},
                 {"Base_GetHttpVerb", "00823d00"},
+                {"Base_Serialize", "027d11c8"},
                 {"Base_ProcessResponse", "027d1310"},
                 {"HeartBeat_GetServiceEndpoint", "027d4a04"},
                 {"HeartBeat_ProcessSuccess", "027cd0fc"},
@@ -769,6 +771,26 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     }
                 }
                 if (function != null) decompile(function, "TRANSACTION_SERIALIZER_SYMBOL", funcs, emitted);
+            }
+
+            // Export the static string values passed to SessionStartTransaction's
+            // "inventory" and "playerbalance" serializer entries.
+            String[][] transactionLiteralTargets = programName.contains("e161")
+                ? new String[][] {{"SessionStartFlagValue", "00167c06"}}
+                : new String[][] {{"SessionStartFlagValue", "00167e39"}};
+            for (String[] literalTarget : transactionLiteralTargets) {
+                Address literalAddress = toAddr(literalTarget[1]);
+                StringBuilder literalValue = new StringBuilder();
+                for (int i = 0; i < 128; i++) {
+                    byte value = currentProgram.getMemory().getByte(literalAddress.add(i));
+                    if (value == 0) break;
+                    if (value >= 0x20 && value <= 0x7e) literalValue.append((char)value);
+                    else literalValue.append(String.format("\\\\x%02x", value & 0xff));
+                }
+                println("TRANSACTION_SERIALIZER_LITERAL " + literalTarget[0] +
+                    " address=" + literalAddress + " value=" + literalValue);
+                funcs.write("\\\\n/* TRANSACTION_SERIALIZER_LITERAL " + literalTarget[0] +
+                    " address=" + literalAddress + " value=" + literalValue + " */\\\\n");
             }
 
             // ApplyServiceTokenHeader dispatches the RSACCESS/GSTOKEN choice through a
