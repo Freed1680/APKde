@@ -740,3 +740,15 @@ Run #33 (`50234453175`) completed successfully on APKde commit `9d758a1`; artifa
 - **RUN:** Ghidra Run #34 (`50235787665`) was dispatched on APKde `main` commit `3215935`, using cached source run `49700042302`. The export targets per-service refresh-task vtable slots13/18 in both engines, plus the new state/buffer XREFs and subtree-copy helpers. At this update the run is `in_progress`; no artifact/result is available.
 - **NEXT:** inspect per-service slot13/18 method bodies separately from manager and outer CreateTicketSc3 vtables; inspect XREF owners for persistent `+0xe80` state and `+0xe88` response-buffer backing pointers; inspect the `+0x88c` assignedServer subtree helpers. Do not claim a per-service operation or full endpoint until the methods are actually decompiled and cross-version checked.
 - **LIMIT:** exporter/test activity is not protocol evidence by itself. No Worker/Supabase/client/APK/native runtime changes; no full ROS wire contract or live Online success claimed.
+
+
+### 14.24 Per-service refresh request configuration — partial e161 evidence
+
+The Run #33 export (`17199157148`) contains the full e161 per-service refresh constructor `FUN_02d8d4ac` and its request configuration helper `FUN_02d795c4`:
+
+- **CONFIRMED — constructor config tuple:** `FUN_02d8d4ac` initializes adjacent stack values `local_50=1`, `local_4c=2`, and `local_48=0`, then calls `FUN_02d795c4(this, local_78)` before adding the `ticket` field. The task's service-index and config fields are separately set at `+0xdf0` and `+0xdf4`.
+- **CONFIRMED — e161 helper interpretation:** `FUN_02d795c4` reads the integer at its second argument `+0x2c` (the constructor's `local_4c=2`) and passes method selector `2` to `FUN_02cfbdb0`. With the adjacent byte `local_50=1`, it adds `Content-Type: application/x-www-form-urlencoded; charset=utf-8` unless the request already has that header. The constructor then separately adds the body field `ticket` from its service-indexed buffer.
+- **LIMIT — HTTP verb / full body:** method selector `2` has not yet been mapped to a literal HTTP verb because `FUN_02cfbdb0` itself is not decompiled in the artifact. The helper may also append an optional string from its argument layout; for this constructor the corresponding pointer is null. The evidence supports the selector value and content type, not a claim of POST/PUT or the complete body serialization.
+- **CROSS-ENGINE LIMIT:** e173 `FUN_02dae2c8` passes the same tuple (`local_50=1`, `local_4c=2`, `local_48=0`) to `FUN_02d9a3e0`, then adds the same logical `ticket` field from its service-indexed buffer. The e173 helper body `FUN_02d9a3e0` was not present in Run #33; equivalent header/method interpretation still needs direct export.
+
+**Next:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0` to identify method selector mapping and confirm e173 header behavior. Keep this partial request-configuration evidence separate from the unresolved per-service slot13/18 endpoint/identity and raw wire format.

@@ -294,3 +294,12 @@ The initial Run #31 inspection established that the observer dispatcher passes `
 - **TOOLING:** commit `8e2ed19` adds XREF target globals for persistent CreateTicketSc3/response backing objects (e161 `047957c0` / `04795e00`; e173 `047cabc0` / `047cb200`) and helper exports for e161 `FUN_02d58f58` / e173 `FUN_02d79d74`, which process the per-service `assignedServer` subtree.
 - **RUN:** Ghidra Run #34 (`50235787665`) is dispatched on APKde `main` commit `3215935`, source cache `49700042302`; it is `in_progress` and has no artifact yet. Target includes per-service refresh-task slots13/18 and the added state/buffer XREFs/helpers.
 - **NEXT:** inspect the per-service role's own host resolver/operation component, then compare against manager `presence.asmx/GetPresenceServers`; inspect XREF owners/lifetime for `+0xe80` persistent state and `+0xe88` body buffer, plus `+0x88c` assignedServer subtree data. No Custom Server endpoint/method should be inferred from the manager operation. No Worker/Supabase/client/APK/native runtime changes.
+
+
+### 2026-12-18 — per-service refresh request configuration (partial)
+
+- **CONFIRMED (Run #33 artifact `17199157148`, e161):** per-service refresh constructor `FUN_02d8d4ac` passes config tuple `local_50=1`, `local_4c=2`, `local_48=0` to helper `FUN_02d795c4`, then separately adds body field `ticket` from its service-indexed ticket buffer.
+- **CONFIRMED:** e161 `FUN_02d795c4` passes method selector `2` to `FUN_02cfbdb0`; the tuple's byte `1` causes it to add `Content-Type: application/x-www-form-urlencoded; charset=utf-8` unless already set.
+- **LIMIT:** `FUN_02cfbdb0` is not yet decompiled, so selector `2` is not mapped to POST/PUT/etc. The complete request body/encoding remains unknown.
+- **CROSS-ENGINE:** e173 constructor `FUN_02dae2c8` passes the same config tuple to `FUN_02d9a3e0` and then adds its `ticket` field, but the e173 helper body is not in Run #33. Its actual method/header mapping remains unverified.
+- **NEXT:** export e161 `FUN_02cfbdb0` and e173 `FUN_02d9a3e0`; resolve per-service task slots13/18 via Run #34. Do not label this request POST or implement a server endpoint yet.
