@@ -283,6 +283,20 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                                 if (taskName.endsWith("GameTransactionHttpTask")) {
                                     decompile(owner, "TRANSACTION_TASK_VTABLE_OWNER",
                                         transactionTaskOwnerWriter, emittedTransactionTaskOwners);
+                                    // The HeartBeat owner uses the generic rlTaskBase::Configure
+                                    // template rather than the base transaction Configure overload.
+                                    // Export direct Configure callees so that this distinct path can
+                                    // be checked for the service-index write at task +0x7c0.
+                                    for (Function callee : owner.getCalledFunctions(monitor)) {
+                                        if (callee != null && !callee.isThunk() &&
+                                            callee.getName().contains("Configure")) {
+                                            println("TRANSACTION_TASK_CONFIGURE_CALLEE " +
+                                                owner.getEntryPoint() + " -> " +
+                                                callee.getEntryPoint() + " " + callee.getName());
+                                            decompile(callee, "TRANSACTION_TASK_CONFIGURE_CALLEE",
+                                                transactionTaskOwnerWriter, emittedTransactionTaskOwners);
+                                        }
+                                    }
                                 } else {
                                     decompile(owner, "SERVICE_TASK_VTABLE_OWNER");
                                 }
