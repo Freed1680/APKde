@@ -1001,6 +1001,36 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 tableWriter.write(programName + "\t" + httpBaseVtableAddress + "\t" + byteOffset + "\t" + slot + "\t" + cell + "\t" + rawValue + "\t" + pointerSymbolName.replace("\t", " ") + "\t" + pointerFunctionName.replace("\t", " ") + "\n");
                 if (targetFunction != null && executableTarget) decompile(targetFunction, "HTTP_BASE_VTABLE_SLOT_" + slot, funcs, emitted);
             }
+            // Narrow follow-up targets: task lifecycle Start/Update, GetCatalog body predicate,
+            // and the formatter used by RsonWriter string-valued members.
+            String[][] focusedTargets = programName.contains("e161")
+                ? new String[][] {
+                    {"027b3bac", "HTTP_TASK_START"},
+                    {"027b3c38", "HTTP_TASK_UPDATE"},
+                    {"007e9dec", "GETCATALOG_BODY_PREDICATE"},
+                    {"007f9274", "RSON_STRING_FORMAT_WRAPPER"}
+                  }
+                : new String[][] {
+                    {"027d1cc4", "HTTP_TASK_START"},
+                    {"027d1d50", "HTTP_TASK_UPDATE"},
+                    {"007f000c", "GETCATALOG_BODY_PREDICATE"},
+                    {"007ff494", "RSON_STRING_FORMAT_WRAPPER"}
+                  };
+            for (String[] targetInfo : focusedTargets) {
+                Address targetAddress = toAddr(targetInfo[0]);
+                Function targetFunction = currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) targetFunction = currentProgram.getFunctionManager().getFunctionContaining(targetAddress);
+                if (targetFunction == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(targetAddress);
+                    if (block != null && block.isExecute()) targetFunction = createFunction(targetAddress, null);
+                }
+                if (targetFunction == null) {
+                    funcs.write("\\n/* FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\\n");
+                    println("FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1]);
+                } else {
+                    decompile(targetFunction, targetInfo[1], funcs, emitted);
+                }
+            }
         }
         println("HTTP_BASE_VTABLE_EXPORTED " + httpBaseVtableOutput.getAbsolutePath());
         println("HTTP_BASE_VTABLE_FUNCTIONS_EXPORTED " + httpBaseVtableFunctionOutput.getAbsolutePath());

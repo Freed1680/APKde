@@ -292,6 +292,14 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('"HTTP_BASE_VTABLE_SLOT_" + slot', source)
         self.assertIn("ros-http-task-base-vtable.tsv", workflow)
         self.assertIn("ros-http-task-base-vtable-functions.c", workflow)
+        for address in (
+            '"027b3bac"', '"027b3c38"', '"027d1cc4"', '"027d1d50"',
+            '"007e9dec"', '"007f000c"', '"007f9274"', '"007ff494"',
+        ):
+            self.assertIn(address, source)
+        self.assertIn("HTTP_TASK_START", source)
+        self.assertIn("HTTP_TASK_UPDATE", source)
+        self.assertIn("RSON_STRING_FORMAT_WRAPPER", source)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
