@@ -10,6 +10,7 @@ import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import ghidra.program.model.symbol.Symbol;
+import ghidra.program.model.symbol.SymbolIterator;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
@@ -671,6 +672,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 {"Base_GetServerAppName", "027b2dc0"},
                 {"Base_ContentType", "027b2dcc"},
                 {"Base_GetServiceName", "027b2db4"},
+                {"Base_GetHttpVerb", "0081dae0"},
                 {"Base_ProcessResponse", "027b31f8"},
                 {"HeartBeat_GetServiceEndpoint", "027b68ec"},
                 {"HeartBeat_ProcessSuccess", "027aefe4"},
@@ -687,6 +689,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 {"Base_GetServerAppName", "027d0ed8"},
                 {"Base_ContentType", "027d0ee4"},
                 {"Base_GetServiceName", "027d0ecc"},
+                {"Base_GetHttpVerb", "00823d00"},
                 {"Base_ProcessResponse", "027d1310"},
                 {"HeartBeat_GetServiceEndpoint", "027d4a04"},
                 {"HeartBeat_ProcessSuccess", "027cd0fc"},
@@ -741,24 +744,51 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     }
                 }
             }
+            // Function names can be shortened even when a qualified C++ name exists in
+            // the symbol namespace. Search symbols as a second path and log the exact
+            // address used for any transaction serializer candidate.
+            SymbolIterator transactionSymbols = currentProgram.getSymbolTable().getAllSymbols(true);
+            while (transactionSymbols.hasNext() && !monitor.isCancelled()) {
+                Symbol symbol = transactionSymbols.next();
+                String fullName = symbol.getName(true);
+                boolean serializerSymbol =
+                    (fullName.contains("GameTransactionItems") || fullName.contains("SessionStartTransaction")) &&
+                    fullName.contains("Serialize");
+                if (!serializerSymbol) continue;
+                println("TRANSACTION_SERIALIZER_SYMBOL " + fullName + " address=" + symbol.getAddress());
+                Function function = currentProgram.getFunctionManager().getFunctionAt(symbol.getAddress());
+                if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(symbol.getAddress());
+                if (function == null) {
+                    ghidra.program.model.mem.MemoryBlock block = currentProgram.getMemory().getBlock(symbol.getAddress());
+                    if (block != null && block.isExecute()) {
+                        try {
+                            function = createFunction(symbol.getAddress(), null);
+                        } catch (Exception ex) {
+                            println("TRANSACTION_SERIALIZER_FORCE_FUNCTION_FAILED " + fullName + " " + ex.getMessage());
+                        }
+                    }
+                }
+                if (function != null) decompile(function, "TRANSACTION_SERIALIZER_SYMBOL", funcs, emitted);
+            }
 
             // ApplyServiceTokenHeader dispatches the RSACCESS/GSTOKEN choice through a
-            // virtual at vtable byte offset +0x110. These are the independently observed
-            // address points containing ApplyServiceTokenHeader at slot 0 for the four
-            // concrete transaction task types. Read slot +0x110 and decompile its target
-            // so we can map the actual predicate per task rather than infer it from class names.
+            // virtual at vtable byte offset +0x110. The vptr in each concrete task points
+            // to its primary vtable address point: GetUrlHostName is slot 0 and
+            // ApplyServiceTokenHeader is at +0x80. The earlier secondary address point,
+            // where ApplyServiceTokenHeader is slot 0, is not the base for this lookup.
+            // Read the primary AP +0x110 cell and decompile the pointed-to target.
             String[][] tokenPredicateSlots = programName.contains("e161")
                 ? new String[][] {
-                    {"HeartBeat_UsesGSToken", "032771e8"},
-                    {"GetCatalog_UsesGSToken", "03277540"},
-                    {"SessionRestart_UsesGSToken", "032776a0"},
-                    {"GetBalance_UsesGSToken", "03277800"}
+                    {"HeartBeat_UsesGSToken", "03277168"},
+                    {"GetCatalog_UsesGSToken", "032774c0"},
+                    {"SessionRestart_UsesGSToken", "03277620"},
+                    {"GetBalance_UsesGSToken", "03277780"}
                 }
                 : new String[][] {
-                    {"HeartBeat_UsesGSToken", "03299340"},
-                    {"GetCatalog_UsesGSToken", "03299698"},
-                    {"SessionRestart_UsesGSToken", "032997f8"},
-                    {"GetBalance_UsesGSToken", "03299958"}
+                    {"HeartBeat_UsesGSToken", "032992c0"},
+                    {"GetCatalog_UsesGSToken", "03299618"},
+                    {"SessionRestart_UsesGSToken", "03299778"},
+                    {"GetBalance_UsesGSToken", "032998d8"}
                 };
             for (String[] predicateSlot : tokenPredicateSlots) {
                 Address slotAddress = toAddr(predicateSlot[1]);
