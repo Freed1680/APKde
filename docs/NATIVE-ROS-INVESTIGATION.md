@@ -844,13 +844,12 @@ Run #35 (`50237059759`) successfully decompiled the request setup wrappers in bo
 No native runtime, application, Worker, Supabase or server code changed.
 
 
-### 14.33 Response-state/buffer lifecycle export added (Tests #333 passed)
+### Response-state/buffer lifecycle export status
 
-- **IMPLEMENTED (analysis tooling only):** APKde commit `f6b403e` adds targeted decompilation hints for e161 Access Info lifecycle functions `FUN_02d511e8` and `FUN_02d52b9c`, plus e173 init owner `FUN_02d739b8`. The e161 init path registers `LAB_02d511e8` with `__cxa_atexit`; the exporter now emits the exact owners so buffer initialization and cleanup registration can be reviewed together.
-- **TEST:** Tests Run #333 (`50239377669`) completed/success on commit `f6b403e`.
-- **RUN ORDER:** Run #36 (`50238676508`) is still in progress on older snapshot `2e07ced`, so it does not contain this lifecycle change. After Run #36 finishes, dispatch one follow-up Ghidra export on latest main (including `f6b403e`) to inspect init/shutdown ownership alongside the response buffer backing objects.
-- **UNKNOWN:** no new lifetime conclusion is claimed yet. `+0xe88` remains confirmed as the outer HTTP response-body `datGrowBuffer*`, but allocation, deallocation, reuse, and exact ownership across task lifetime remain unresolved.
-- **NEXT:** compare lifecycle init/cleanup for e161/e173, find where `datGrowBuffer` is constructed/destroyed or moved, and test whether the `+0xe88` pointer aliases the static backing object or is an independently allocated grow buffer.
+- **IMPLEMENTED (analysis tooling only):** APKde commit `f6b403e` adds targeted decompilation hints for e161 lifecycle functions `FUN_02d511e8` and `FUN_02d52b9c`, plus e173 init owner `FUN_02d739b8`; e161 init registers `LAB_02d511e8` through `__cxa_atexit`.
+- **TEST:** Tests Run #333 (`50239377669`) passed on `f6b403e`.
+- **RUN #36 LIMIT:** Run #36 (`50238676508`) used the earlier snapshot `2e07ced`, so its artifact did not include these lifecycle targets. The next Ghidra run on latest main includes them with method-table and request-serializer outputs.
+- **UNKNOWN:** `+0xe88` is confirmed as a global/static `datGrowBuffer*`, but exact cleanup timing, e173 destructor parity, per-request reset/reuse and allocation lifetime remain unresolved.
 
 
 ### 14.32 Service-scoped Authorization header and native service-index use (Run #34)
@@ -862,7 +861,7 @@ Run #34 artifact `17200645370` exports matching `GameTransactionBaseHttpTask` me
 - **CONFIRMED — e161/e173 parity:** both builds use the same logic with independently versioned global addresses and header-helper functions.
 - **LIMIT:** this proves that task-local/argument service indices select the matching Access Info entry for host and `RSACCESS` token use. It does not map nonzero index values to semantic service names, establish that every transaction task uses RSACCESS rather than GSTOKEN, or prove that per-service refresh request selector `2` is a service index (the `+0x4fc` method selector is a separate field).
 
-**Next:** inspect the callsites/XREFs of `ApplyServiceTokenHeader` to tie its integer argument to particular transaction task classes; trace nonzero service-index producers and task field `+0x7c0` initialization. Keep the method selector at `netHttpRequest +0x4fc` distinct from service index fields.
+**NEXT EXPORT:** APKde commit `a0157f6` adds caller-reference export for e161 `ApplyServiceTokenHeader` / `GetUrlHostName` (`027b3928` / `027b2dd8`) and e173 counterparts (`027d1a40` / `027d0ef0`); Tests #334 (`50239954488`) passed. Inspect `ros-service-index-callers.tsv` and decompiled callers from the next Ghidra artifact to identify transaction task classes and service-index propagation. Keep `netHttpRequest +0x4fc` distinct from service-index fields.
 
 
 ### 14.33 Outer CreateTicketSc3 `+0xe88` points to a global datGrowBuffer object (Run #34)
@@ -876,4 +875,4 @@ Run #34 artifact `17200645370` lets us connect the outer task constructor to the
 - **CONFIRMED — e173 global ownership edge:** the Access Info XREF export records `_INIT_126` writing `DAT_047cb200` and `FUN_02d6578c` passing its address as constructor param_5. Run #34 did not include the full e173 initializer or a named matching cleanup body.
 - **LIFETIME LIMIT:** the atexit callback body `LAB_02d511e8` has not yet been exported, and the e173 initializer/cleanup counterpart has not been resolved. We therefore know the buffer is global/static and passed to the outer request, but do not yet claim exact deallocation timing, per-request reset behavior, or whether its internal allocation is reused across all CreateTicketSc3 calls.
 
-**Next:** inspect the atexit/initializer code in both engines and any grow-buffer reset/clear operations. APKde commit `f6b403e` adds targeted lifecycle exports (e161 `02d511e8` and init owner `02d52b9c`; e173 init owner `02d739b8`); Tests #333 (`50239377669`) passed. Run #36 (`50238676508`) is still active on earlier snapshot `2e07ced`; after it finishes, run one latest-main Ghidra export covering method table, dispatch/serialization helpers, and this lifecycle work.
+**Next:** inspect the atexit/initializer code in both engines and grow-buffer reset/clear operations. The next Ghidra export on latest APKde `main` will include e161 lifecycle targets (`02d511e8`, `02d52b9c`), e173 init owner (`02d739b8`), service-index caller XREFs, method-table TSVs and request append/query helpers.
