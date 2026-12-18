@@ -906,6 +906,14 @@
 - Latest research commits: exporter `e2a1731872ed62698c941d6e0b01c9202dc397af`; workflow/tests `f3738e0135b25845a058078548bb6974f5f60a1e`; current HANDOFF update is this append. No implementation or out-of-scope repo changes.
 
 
+
+## CONTINUATION UPDATE — per-task GameTransactions Content-Type staging clarified (2026-12-19)
+- Run #53 artifact `17261263894` shows `GameTransactionBaseHttpTask::Configure` calls vtable `+0x98` and stores the return in local config `+0x20` (`param_2[4]`). `FUN_02d795c4` / `FUN_02d9a3e0` conditionally append this string into an `atStringBuilder` at request object `+0x128`, guarded by request state field `+0x65c` and non-null/nonempty string checks.
+- HeartBeat, SessionRestart, GetBalance: primary vtable `+0x98` resolves to `ContentType()` (e161 `0x027b2dcc`, e173 `0x027d0ee4`), returning `Content-Type: application/text\\r\\n`.
+- GetCatalog: primary vtable `+0x98` resolves to `GFxASCharacter::GetRelativeTarget()` (e161 `0x0081d7f0`, e173 `0x00823a10`), whose body returns 0. Therefore no Content-Type string is staged by this particular path for GetCatalog.
+- Configure initializes setup flag local byte `+0x28` (`param_2[5]`) to 0; the helper's alternate form-urlencoded Content-Type insertion branch is not selected. This confirms conditional staging in a request-side string builder, not the final transport/header wire serialization.
+- **PROTOCOL UPDATE:** commit `fbc0348738a1938d34af29a3d40ad463a36385a5` records the per-task Content-Type path and preserves the transport-layer limitation.
+
 ## CONTINUATION UPDATE — targeted rlInit caller and RsonWriter helper exports added (2026-12-19)
 - **EXPORTER COMMIT:** `e2a1731872ed62698c941d6e0b01c9202dc397af` adds direct code-XREF export for `rlInit` (e161 `0x02d43ac4`, e173 `0x02d648e0`) into `ros-rlinit-callers.tsv` and caller pseudocode into `ros-rlinit-callers.c`. This should reveal the source and values passed as `rlTitleId* param_3`.
 - **RSONWRITER EXPORT:** same commit adds pseudocode targets for three helpers used by GameTransactions serializers: e161 `FUN_028ab134`, `FUN_028ab7c4`, `FUN_028abc4c`; e173 `FUN_028c9270`, `FUN_028c9900`, `FUN_028c9d88`. Output: `ros-rsonwriter-helper-functions.c`. These should clarify container finish and named-value write operations but do not prejudge final wire encoding.
