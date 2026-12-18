@@ -15,6 +15,7 @@ void writer(void)
 {
   DAT_0405fab8 = 1;
   DAT_0405fe28 = 1;
+  DAT_04147358 = object_ptr;
 }
 
 /* 00002000 Global::Unrelated */
@@ -64,7 +65,7 @@ void refresh_rate_callback(void)
             rows = extract_engine("e161", source, out)
 
             self.assertEqual([row[0] for row in rows], ["00001000", "00003000", "00004000", "019c1784", "007e8a98"])
-            self.assertEqual(rows[0][2], "DAT_0405fab8,DAT_0405fe28")
+            self.assertEqual(rows[0][2], "DAT_0405fab8,DAT_0405fe28,DAT_04147358")
             self.assertEqual(rows[1][2], "DAT_0405fe28")
             self.assertEqual(rows[2][2], "FUN_019c5558")
             self.assertEqual(rows[3][2], "EXACT_ADDRESS,FUN_019c5558")
