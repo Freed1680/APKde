@@ -155,8 +155,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 "FUN_02d795c4", "FUN_02da8324",
                 // Per-service Access Info request configuration helpers and method selector mapper.
                 "FUN_02d9a3e0", "FUN_02cfbdb0",
-                // Per-engine form-field append helpers used to add the ticket request field.
-                "FUN_02cfcd00", "FUN_02d1db1c",
+                // Per-engine form-field append helpers and transport dispatch routines.
+                "FUN_02cfcd00", "FUN_02d1db1c", "FUN_02d012f8", "FUN_02d1cbcc",
                 // Discover named task framework completion candidates, not just enqueue.
                 "rlTaskBase::Update", "rlTaskBase::Complete", "rlTaskBase::Process",
                 "rlHttpTask::Update", "rlHttpTask::Complete", "rlHttpTask::Process",
@@ -178,6 +178,48 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 }
             }
 
+
+
+            // The request wrapper stores its method selector at netHttpRequest +0x4fc.
+            // The response/signature path indexes one of these engine-specific pointer tables
+            // with that same selector. Export the raw pointer and pointed-to C string for each
+            // entry so selector-to-verb mapping is evidence-based, not inferred from enum values.
+            String methodTableAddress = programName.contains("e161") ? "0338bfd8" : "033ae918";
+            File methodTableOutput = new File(parent, "ros-http-method-table.tsv");
+            try (BufferedWriter methodWriter = new BufferedWriter(new FileWriter(methodTableOutput, StandardCharsets.UTF_8))) {
+                methodWriter.write("program\ttable_address\tselector\tstring_pointer\tvalue\n");
+                Address tableAddress = toAddr(methodTableAddress);
+                for (int selector = 0; selector < 8; selector++) {
+                    Address entryAddress = tableAddress.add(selector * 8L);
+                    long pointer = currentProgram.getMemory().getLong(entryAddress);
+                    String pointerText = "0x" + Long.toUnsignedString(pointer, 16);
+                    String value = "<unreadable>";
+                    if (pointer != 0L) {
+                        try {
+                            Address stringAddress = toAddr(Long.toUnsignedString(pointer, 16));
+                            StringBuilder valueBuilder = new StringBuilder();
+                            for (int character = 0; character < 128; character++) {
+                                byte next = currentProgram.getMemory().getByte(stringAddress.add(character));
+                                if (next == 0) break;
+                                int unsigned = next & 0xff;
+                                if (unsigned < 0x20 || unsigned > 0x7e) {
+                                    valueBuilder.append(String.format("\\\\x%02x", unsigned));
+                                } else {
+                                    valueBuilder.append((char)unsigned);
+                                }
+                            }
+                            value = valueBuilder.toString();
+                        } catch (Exception ex) {
+                            value = "<unreadable:" + ex.getClass().getSimpleName() + ">";
+                        }
+                    } else {
+                        value = "<null>";
+                    }
+                    methodWriter.write(programName + "\t" + methodTableAddress + "\t" + selector + "\t" +
+                        pointerText + "\t" + value.replace("\t", " ").replace("\n", " ") + "\n");
+                }
+            }
+            println("HTTP_METHOD_TABLE_EXPORTED " + programName + " " + methodTableAddress + " entries=8");
             Address target = toAddr(resultGlobal);
             ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
             int count = 0;
