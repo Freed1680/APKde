@@ -45,7 +45,7 @@ The recovered serializer emits at least these fields:
 | fuzzyBuild | Build identity string when the loaded-module check permits it; otherwise empty. |
 | email | Copied from the launcher-provided GTAV_LAUNCH_EMAIL. |
 
-Both e161 and e173 show that CreateTicketSc3 uses the shared key/value form-field builder, not the RsonWriter path: serializer slot 26 calls the field helper six times in this order: ticket, platformName, nickname, launchToken, fuzzyBuild, email. The request setup config sets method selector 2 (POST) and enables the form Content-Type; the common setup helper adds Content-Type: application/x-www-form-urlencoded; charset=utf-8 when absent. The request is therefore POST with a form-urlencoded body. The field builder emits key=value pairs separated by ampersands (&) after the first field. Per-callsite value escaping remains unresolved because request-builder mode bit3 has not yet been traced.
+Both e161 and e173 show that CreateTicketSc3 uses the shared key/value form-field builder, not the RsonWriter path: serializer slot 26 calls the field helper six times in this order: ticket, platformName, nickname, launchToken, fuzzyBuild, email. The request setup config sets method selector 2 (POST) and enables the form Content-Type; the common setup helper adds Content-Type: application/x-www-form-urlencoded; charset=utf-8 when absent. The request is therefore POST with a form-urlencoded body. The field builder emits key=value pairs separated by ampersands (&) after the first field. Run #48 confirms that the HTTP task constructor used by this request initializes request-builder mode bit3, so these values are percent-encoded using the shared helper rules in §4.4.
 
 ### 3.2 Important credential distinction
 
@@ -53,7 +53,7 @@ The launchToken field and the per-service ticket field are distinct values with 
 
 ### 3.3 Still unknown
 
-The complete base URL, any additional required headers, per-callsite value escaping mode, and full semantics of the nested response objects remain unresolved. Field order and ampersand/key-value separators are recovered. The HTTP verb, form Content-Type, request field names/order, core response parser contract, and ticket-buffer writer are also recovered below.
+The complete base URL, any additional required headers, and full semantics of the nested response objects remain unresolved. Field order, ampersand/key-value separators, and percent-encoding are recovered. The HTTP verb, form Content-Type, request field names/order, core response parser contract, and ticket-buffer writer are also recovered below.
 
 
 ### 3.4 CreateTicketSc3 response parser contract
@@ -119,7 +119,7 @@ The host resolver wildcard-matches the assembled candidate against the server-su
 | ttlminutes | Decimal `43200` (constant `0xa8c0`). |
 | userdata | Empty string. |
 
-Both e161 and e173 use the shared key/value field builder. As elsewhere, ampersand separators and `key=value` are confirmed; final escaping still depends on request-builder mode bit3.
+Both e161 and e173 use the shared key/value field builder. Run #48 confirms the child request is created with `rage::rlHttpTask::rlHttpTask(...)`, which invokes the same embedded builder constructor used by the Conductor task; that constructor sets mode bit3, and the subsequent reset preserves it. Therefore the four CreateScAuthToken values are percent-encoded with the shared helper rules in §4.4.
 
 **Response:** child vtable slot 19 (`FUN_02db455c` e173; `FUN_02d93740` e161) searches the parsed property list for top-level `Result`, requires a non-null string value, and copies that string to the parent task's `+0x956` buffer (capacity 0x100). This is a string result, not the CreateTicketSc3 `Result` object and not `Result.Ticket`.
 
@@ -168,14 +168,27 @@ Both e161 and e173 per-service task-owner bodies prove the following:
 
 The field helper constructs a key/value pair (key, =, value) and tracks the field count. This proves that ticket is a form-style field in the request builder. It does **not** yet prove that ticket is the only body field that can be appended later in the complete request pipeline.
 
-### 4.4 Ticket value encoding limit
+### 4.4 Form value encoding confirmed
 
 The shared request-builder value helper has conditional behavior:
 
-- If request-builder mode bit3 is set: spaces become +; ASCII letters, digits, ., _, ~, and - pass unchanged; other bytes are percent-escaped as %hh using lowercase hexadecimal.
+- If request-builder mode bit3 is set: spaces become `+`; ASCII letters, digits, `.`, `_`, `~`, and `-` pass unchanged; other bytes are percent-escaped as `%hh` using lowercase hexadecimal.
 - If bit3 is clear: the value is appended raw.
 
-Both e161 and e173 Conductor owners zero-initialize the complete 0xe10-byte HTTP task object before invoking `rage::rlHttpTask::rlHttpTask(...)`. Run #46 exported the base constructors: e161 `FUN_02d78b94` and e173 `FUN_02d999b0`. Each base constructor calls a separate embedded request-builder constructor at task `+0xa0` (e161 `FUN_02cfb51c`; e173 `FUN_02d1c338`), then runs the builder reset helper (e161 `FUN_02cfb8e8`; e173 `FUN_02d1c704`) and sets only bit0 of the mode byte at task `+0x740`. The reset helper clears bit2 (`& 0xfb`) and later bits1+2 (`& 0xf9`), but neither mask changes bit3. Therefore the only constructor-stage code that can initially set bit3 is the embedded builder constructor; whether it does so is not yet exported. A later setter also remains possible. Do not conclude raw append or percent-encoding until the builder constructor and later writes are checked. The form Content-Type alone is not evidence of percent-encoding. The shared helper's `&` separator and `key=value` layout are confirmed.
+**Run #48 proves bit3 is set for the Launcher V2 form-request paths traced here.** The embedded builder constructor is identical in both payloads:
+
+- e173 `FUN_02d1c338` writes `*(byte *)(param_1 + 0xd4) = *(byte *)(param_1 + 0xd4) & 0xf0 | 8` at pseudocode line 6001. Since `param_1` is a qword pointer, this is builder offset `+0x6a0`, i.e. HTTP-task offset `+0x740` (embedded builder begins at task `+0xa0`).
+- e161 `FUN_02cfb51c` performs the same write at line 6005.
+
+The corresponding `rage::rlHttpTask::rlHttpTask` constructors (`FUN_02d999b0` e173; `FUN_02d78b94` e161) call those builder constructors, then call reset helpers (`FUN_02d1c704` / `FUN_02cfb8e8`). Those reset helpers clear bit2 (`& 0xfb`) and later bits1+2 (`& 0xf9`), but preserve bit3. The constructors finally set bit0 only; this does not disable encoding.
+
+**Call-path checks in Run #48:**
+
+- CreateTicketSc3 HTTP task: e173 `launch_credential_task` slot24 `FUN_02da56c4` allocates the HTTP child and calls `rage::rlHttpTask::rlHttpTask` (lines 4203–4207); e161 slot24 `FUN_02d848a8` has the matching constructor call (lines 4203–4207 in the e161 export). The six-field serializer then uses the task's embedded builder at `+0xa0`.
+- CreateScAuthToken HTTP task: e173 `launch_credential_task` slot4 `FUN_02da5d80` allocates the `create_ticket_http_task` child and calls the same `rage::rlHttpTask::rlHttpTask` (lines 3514–3517); e161 slot4 `FUN_02d84f64` has the mirrored call (lines 3514–3517). The four-field serializer appends to that task's embedded builder at `+0xa0`.
+- Conductor per-service task: both per-service task owners also allocate and initialize through the same `rage::rlHttpTask::rlHttpTask` constructors before appending the `ticket` field to the embedded builder.
+
+Therefore the known form-urlencoded fields in **CreateTicketSc3, CreateScAuthToken, and Conductor Route** use the percent-encoding branch; they are not raw-appended. The `&` separator and `key=value` layout are also confirmed. Do not generalize this form-builder rule to GameTransactions `RsonWriter` payloads.
 
 ## 5. Conductor response contract
 
@@ -306,14 +319,13 @@ The following is a safe decomposition of the observed contract, not a claim that
 
 ## 10. Highest-priority unresolved items
 
-1. Trace request-builder mode bit3 initialization for CreateTicketSc3, CreateScAuthToken and Conductor; prove per-operation value escaping.
-2. Recover the full CreateTicketSc3 base URL and any headers beyond Content-Type.
-3. Confirm whether any other body fields are appended after the explicit Conductor ticket field; the per-service owner currently shows only ticket.
-4. Resolve response-buffer reset/reuse and e173 teardown behavior.
-5. Recover the business meaning of the first two Conductor route-identity components and the semantics of each Services.Hosts entry.
-6. Recover the concrete GameTransactions endpoint paths, HTTP verbs, per-task token predicate, serializer implementations / field names, and full response schemas. Current caller evidence only identifies the internal RsonWriter source objects for HeartBeat, SessionRestart and GetBalance; it does not establish their wire format.
-7. Complete the optional/nested CreateTicketSc3 response schema and obtain live request/response samples before treating the static parser as a complete server specification.
-8. Confirm the first-run ticket state; the client explicitly sends an empty ticket when the per-service availability flag is clear.
+1. Recover the full CreateTicketSc3 base URL and any headers beyond Content-Type.
+2. Confirm whether any other body fields are appended after the explicit Conductor ticket field; the per-service owner currently shows only ticket.
+3. Resolve response-buffer reset/reuse and e173 teardown behavior.
+4. Recover the business meaning of the first two Conductor route-identity components and the semantics of each Services.Hosts entry.
+5. Recover the concrete GameTransactions endpoint paths, HTTP verbs, per-task token predicate, serializer implementations / field names, and full response schemas. Current caller evidence only identifies the internal RsonWriter source objects for HeartBeat, SessionRestart and GetBalance; it does not establish their wire format.
+6. Complete the optional/nested CreateTicketSc3 response schema and obtain live request/response samples before treating the static parser as a complete server specification.
+7. Confirm the first-run ticket state; the client explicitly sends an empty ticket when the per-service availability flag is clear.
 
 ## 11. Evidence provenance
 
@@ -322,6 +334,6 @@ The following is a safe decomposition of the observed contract, not a claim that
 - **CreateTicketSc3 response fields, ticket writer, and server-supplied Services.Hosts:** Run #45 (50350938989), artifact 17252381225; see e161/e173 ros-access-info-vtable-functions.c and ros-host-result-functions.c.
 - **Access Info response fields and task vtables:** Runs #20–#21; see §§11–12.
 - **Conductor Route identity / response parser / host selection:** Run #39 (50248426331), artifact 17204393953; see §14.40.
-- **Conductor POST, form Content-Type and ticket body field:** Run #44 (50305823516), artifact 17231207863; see §14.42.
+- **Conductor POST, form Content-Type and ticket body field:** Run #44 (50305823516), artifact 17231207863; see §14.42. **Conductor / CreateTicketSc3 / CreateScAuthToken form-encoding mode:** Run #48 (50359248120), artifact `17255866979`; see e161/e173 `ros-host-result-functions.c` builder/base constructors and `ros-access-info-vtable-functions.c` credential task creation callsites.
 - **HeartBeat + four transaction service-index mapping + internal RsonWriter caller objects:** Run #45 (50350938989), artifact 17252381225; see §14.43 and `ros-transaction-task-owner-functions.c` (e161/e173).
 - **HTTP method table and request field helpers:** Run #38 (50242421832), artifact 17202358213; see §§14.37–14.39.
