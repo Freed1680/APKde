@@ -85,7 +85,8 @@ class ELF64:
         for i in range(self.shnum):
             at = self.shoff + i * self.shentsize
             sh_type = struct.unpack_from("<I", self.data, at + 4)[0]
-            sh_offset, _sh_addr, sh_size = struct.unpack_from("<QQQ", self.data, at + 24)
+            sh_offset = struct.unpack_from("<Q", self.data, at + 24)[0]
+            sh_size = struct.unpack_from("<Q", self.data, at + 32)[0]
             sh_entsize = struct.unpack_from("<Q", self.data, at + 56)[0]
             if sh_type != SHT_RELA:
                 continue
