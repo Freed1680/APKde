@@ -891,3 +891,10 @@
 - **COMPONENT SOURCE ORDER — CONFIRMED:** component 1 is the NUL-terminated C-string at config pointer e161 `DAT_047afdc0` / e173 `DAT_047e51c0`; component 2 is the 32-bit value at config `+0x10`; components 3–5 come from task virtuals `+0x90`, `+0xa0`, `+0x88`. Base virtuals provide component 3 `GamePlayServices` and component 4 `GameTransactions.asmx`; concrete task endpoint virtual supplies component 5 (`UpdateData`, `GetCatalog`, `SessionRestart`, `GetBalance`). The config string/number's actual runtime values and semantics remain unknown; do not label them `titleId`/`version` without stronger evidence and do not treat the template as a complete URL.
 - **PROTOCOL UPDATE:** commit `9f14a9e26c9492ea12432b580d54a8f772b6c11d` records the five component sources/order and remaining limits.
 - Tests #398/#399 remain checkout/network failures before tests; do not dispatch Ghidra Run #54 until the updated predicate exporter commit has a passing Tests workflow.
+
+
+## CONTINUATION UPDATE — rlTitleId argument confirmed as source of service-path config (2026-12-19)
+- Refined Run #53 path analysis: e161 `rage::rlInit` `0x02d43ac4` / e173 `0x02d648e0` takes `rlTitleId* param_3`, copies `0x250` bytes from it to its global config buffer, then `GetServicePath` uses that buffer's C-string as component 1 and its `+0x10` dword as component 2.
+- The actual `rlTitleId` argument contents and the meaning/value of its `+0x10` dword are not in current Run #53 exports; no callsite to the `rlInit` entry has yet been exported. Do not assign field names or build concrete paths from assumptions.
+- Protocol refinement commit `6f48d621da611c0790115ed42e7e4a5267feed29` records the `rlTitleId*` source and unknown `+0x10` field. Next useful export is direct CODE XREFs to e161 `0x02d43ac4` and e173 `0x02d648e0`, with caller pseudocode and call arguments, to trace the actual object construction.
+- Tests #398/#399 remain network failures before test commands; latest exporter commit `bf359e8` remains unvalidated and Run #54 remains gated on a passing Tests workflow.
