@@ -197,6 +197,13 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         )
         self.assertIn("if ! timeout 5m", workflow)
         self.assertIn("tail -n 160 \"$log\"", workflow)
+        required_lines = [
+            line for line in workflow.splitlines()
+            if "ros-service-index-vtable-context.tsv" in line
+        ]
+        self.assertEqual(len(required_lines), 1)
+        self.assertTrue(required_lines[0].endswith("\\"))
+        self.assertFalse(required_lines[0].endswith("\\\\"))
         for output in (
             "ros-http-method-table.tsv",
             "ros-service-index-callers.tsv",
