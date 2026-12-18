@@ -276,6 +276,22 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("ros-http-header-helper-functions.c", workflow)
         self.assertIn("HTTP_HEADER_HELPER_", source)
 
+
+    def test_http_base_secondary_vtable_is_exported(self):
+        repo = Path(__file__).resolve().parents[1]
+        source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
+            encoding="utf-8"
+        )
+        workflow = (repo / ".github/workflows/export-ros-option-xrefs.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"0329d0b0" : "032bf208"', source)
+        self.assertIn('new File(parent, "ros-http-task-base-vtable.tsv")', source)
+        self.assertIn('new File(parent, "ros-http-task-base-vtable-functions.c")', source)
+        self.assertIn("for (int slot = -2; slot < 40; slot++)", source)
+        self.assertIn('"HTTP_BASE_VTABLE_SLOT_" + slot', source)
+        self.assertIn("ros-http-task-base-vtable.tsv", workflow)
+        self.assertIn("ros-http-task-base-vtable-functions.c", workflow)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
