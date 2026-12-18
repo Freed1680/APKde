@@ -545,3 +545,9 @@
 - **TESTS #360:** Tests run `50306613998` was queued from commit `38da067` with regression assertions for direct-callee enumeration and Configure filtering. It was queued at this update; wait for success before dispatching another Ghidra export.
 - **RUN #44:** `50305823516` was already in progress on checkout commit `a0829c1`; it does not include the later `38da067` direct-callee tracing change. Its isolated owner file can still provide the four/eight owner bodies, but if HeartBeat's Configure callee is not already available in that artifact, run a subsequent exporter only after #44 settles and Tests #360 passes.
 - **EVIDENCE STATUS:** Base Configure mapping remains proven for GetCatalog, SessionRestart and GetBalance (index 0 on successful Configure); HeartBeat remains unproven pending its template Configure body. Manager task's secondary vptr at its own `+0x7c0` remains distinct. No Worker/Supabase/client/native-runtime edits.
+
+
+## CONTINUATION UPDATE — 2026-12-18 (Tests #360 passed)
+- **TESTS PASS:** Tests #360 (`50306613998`) completed/success on APKde `main` commit `38da067`. New assertions for `Function.getCalledFunctions(monitor)` and Configure-callee filtering passed; native-reconstruction compile/test steps also passed.
+- **RUN #44 LIMIT:** Ghidra Run #44 (`50305823516`) is still `in_progress` on checkout commit `a0829c1`; it predates `38da067`, so it exports transaction owner bodies but not the newly traced direct Configure callees. No artifact is available yet; do not start a duplicate while #44 runs.
+- **NEXT:** after #44 completes, inspect its isolated owner files; then dispatch the updated Ghidra export from commit `38da067` (or newer) to capture HeartBeat's template Configure callee, and inspect its `+0x7c0` write. Until that callee is recovered, HeartBeat remains UNKNOWN; other three tasks set index 0 on successful base Configure. Preserve distinction from manager secondary vptr and keep other task scopes unchanged.
