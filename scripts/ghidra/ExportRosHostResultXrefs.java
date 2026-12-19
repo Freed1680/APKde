@@ -1010,6 +1010,13 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02cfc1f0", "HTTP_REQUEST_START_STATUS_CHECK"},
                     {"02cfb8e8", "HTTP_REQUEST_START_INIT"},
                     {"02cfe304", "HTTP_REQUEST_UPDATE_POLL"},
+                    {"02cff1c4", "HTTP_REQUEST_STATE_HEADERS"},
+                    {"02cffac4", "HTTP_REQUEST_STATE_HEADER_FINALIZE"},
+                    {"02cfedec", "HTTP_REQUEST_STATE_BODY"},
+                    {"02cff88c", "HTTP_REQUEST_STATE_STREAM"},
+                    {"02d01c4c", "HTTP_REQUEST_STATE_CALLBACK"},
+                    {"02d02b08", "HTTP_REQUEST_RESPONSE_READER"},
+                    {"02d0033c", "HTTP_REQUEST_STATE_COMPLETE"},
                     {"007e9dec", "GETCATALOG_BODY_PREDICATE"},
                     {"007f9274", "RSON_STRING_FORMAT_WRAPPER"}
                   }
@@ -1019,6 +1026,13 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d1d00c", "HTTP_REQUEST_START_STATUS_CHECK"},
                     {"02d1c704", "HTTP_REQUEST_START_INIT"},
                     {"02d1f120", "HTTP_REQUEST_UPDATE_POLL"},
+                    {"02d1ffe0", "HTTP_REQUEST_STATE_HEADERS"},
+                    {"02d208e0", "HTTP_REQUEST_STATE_HEADER_FINALIZE"},
+                    {"02d1fc08", "HTTP_REQUEST_STATE_BODY"},
+                    {"02d206a8", "HTTP_REQUEST_STATE_STREAM"},
+                    {"02d22a68", "HTTP_REQUEST_STATE_CALLBACK"},
+                    {"02d23924", "HTTP_REQUEST_RESPONSE_READER"},
+                    {"02d21158", "HTTP_REQUEST_STATE_COMPLETE"},
                     {"007f000c", "GETCATALOG_BODY_PREDICATE"},
                     {"007ff494", "RSON_STRING_FORMAT_WRAPPER"}
                   };
