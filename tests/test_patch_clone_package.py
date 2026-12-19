@@ -305,6 +305,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"02d214f0"', '"02d4230c"',
             '"02d22228"', '"02d222a8"', '"02d2215c"',
             '"02d43044"', '"02d430c4"', '"02d42f78"',
+            '"02d06ab4"', '"02d06af0"', '"02d06bbc"',
+            '"02d278d0"', '"02d2790c"', '"02d279d8"',
             '"007e9dec"', '"007f000c"', '"007f9274"', '"007ff494"',
         ):
             self.assertIn(address, source)
@@ -318,6 +320,12 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("s_CsPendingOpsList", source)
         self.assertIn('"0478f970"', source)
         self.assertIn('"047c4d70"', source)
+        self.assertIn('"0338c068"', source)
+        self.assertIn('"033ae9a8"', source)
+        self.assertIn('"0465f7c0"', source)
+        self.assertIn('"04694bc0"', source)
+        self.assertIn("HTTP_WORKER_THREAD_HANDLE_GLOBAL", source)
+        self.assertIn("HTTP_ASYNC_SUBSYSTEM_INITIALIZED_FLAG", source)
         self.assertIn("ros-http-pending-op-xrefs.tsv", workflow)
         self.assertIn("ros-http-pending-op-xref-functions.c", workflow)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
