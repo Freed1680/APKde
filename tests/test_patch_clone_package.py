@@ -301,6 +301,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"02d1ffe0"', '"02d208e0"', '"02d1fc08"', '"02d206a8"',
             '"02d22a68"', '"02d23924"', '"02d21158"', '"02d2135c"', '"02d20e70"',
             '"02d0239c"', '"02d231b8"', '"02cfbc9c"', '"02d1cab8"',
+            '"02d21650"', '"02d4246c"',
             '"007e9dec"', '"007f000c"', '"007f9274"', '"007ff494"',
         ):
             self.assertIn(address, source)
