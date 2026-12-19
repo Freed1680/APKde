@@ -1040,6 +1040,8 @@
 - **NEXT:** Inspect Run #59 artifact when available. Trace `FUN_02d0239c` / `FUN_02d231b8` into the actual network manager/socket/write path, and separately determine what the handle-release helpers do. Update the protocol and this HANDOFF after confirmed findings. HTTP serialization is now partly evidenced, but transport, complete body transmission, and final wire bytes remain unresolved.
 
 
-## CONTINUATION STATUS — Run #59 in progress (2026-12-19)
-- Tests #413 (`50466161520`) and #414 (`50466173163`) both completed successfully; #414 covers the address assertions for the new helper targets.
-- Run #59 (`50466279006`) was dispatched once from `main` at commit `ebe2239` and is currently `in_progress`; no artifact is available yet. Do not dispatch a duplicate. Poll this run, then inspect the e161/e173 bodies for `HTTP_REQUEST_BUFFER_DISPATCH` (`0x02d0239c` / `0x02d231b8`) and `HTTP_REQUEST_HANDLE_RELEASE_HELPER` (`0x02cfbc9c` / `0x02d1cab8`).
+## CONTINUATION UPDATE — Run #59 confirms asynchronous dispatch and handle release (2026-12-19)
+- **RUN #59:** `50466279006` completed successfully; artifact `17301352477` (`GhidraOptionXrefs`, ~566 KB compressed / 3.8 MB unpacked). Tests #413 (`50466161520`) and #414 (`50466173163`) both passed.
+- **ASYNC DISPATCH:** e161 `FUN_02d0239c` and e173 `FUN_02d231b8` initialize an asynchronous operation record: they store the serialized request-buffer pointer and length, method index, timeout converted to milliseconds, and operation state, then hand off to the next manager routines e161 `FUN_02d21650` and e173 `FUN_02d4246c`. The manager-submit bodies are not in this artifact. This proves async manager handoff, not socket creation or a concrete network write.
+- **HANDLE RELEASE:** e161 `FUN_02cfbc9c` and e173 `FUN_02d1cab8` check for an active operation, cancel it through its handle, destroy/release the operation object, and return it through a request-manager virtual callback at `+0x28` when manager pointer `+0x5c8` exists. Allocator fallback is still partly unresolved.
+- **NEXT:** Decompile and trace e161 `FUN_02d21650` and e173 `FUN_02d4246c` into the network/socket/write path. Then establish body-segment transmission and exact wire bytes; do not infer these from the async operation setup alone.
