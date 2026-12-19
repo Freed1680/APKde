@@ -1057,3 +1057,10 @@
 ## CONTINUATION UPDATE — protocol evidence index refreshed (2026-12-19)
 - Commit `96e76c81be82632ee9d070c1f0aa7a15fc10cb71` updates §6.6 scope to Runs #56–59 and refreshes the evidence index to cite Run #58 request construction and Run #59 async dispatch/release findings. Both changed lines were read back and verified.
 - Run #60 (`50499089418`) remains `in_progress` as of the latest status check; no artifact was available yet. Keep this as the sole active Ghidra export and do not dispatch another.
+
+
+## CONTINUATION UPDATE — state-4 helper corroborates shared async manager (2026-12-19)
+- Run #59 artifact `17301352477` also contains the state-4 poll helpers: e161 `FUN_02cfedec` and e173 `FUN_02d1fc08`. Both call the same manager-submit routines already found in request dispatch: e161 `FUN_02d21650` and e173 `FUN_02d4246c`.
+- Each helper builds the operation record at request `+0x5f0`, including the host pointer from `+0x510`, selected port (default 443 when mode `+0x504` is 2, otherwise 80; nonzero `+0x5ec` overrides), object pointer from `+0x698`, timeout rounded up to 1000 ms, and state/handle fields. The e161/e173 record layouts match at these offsets.
+- This establishes that the manager-submit functions are shared asynchronous-operation entrypoints, not necessarily the HTTP body/socket writer. Do not assign a lower-level transport role until their own bodies and downstream callees are inspected.
+- Run #60 (`50499089418`) remains the only active export; latest check still showed `in_progress` with no artifact. Do not dispatch a duplicate.
