@@ -126,6 +126,7 @@ jobs:
               "$out/ros-rlinit-callers.tsv" \
               "$out/ros-rlinit-callers.c" \
               "$out/ros-rlinit-caller-instruction-windows.tsv" \
+              "$out/ros-rlinit-caller-full-instruction-ranges.tsv" \
               "$out/ros-http-protocol-constants.tsv" \
               "$out/ros-rsonwriter-helper-functions.c" \
               "$out/ros-http-header-helper-functions.c" \
@@ -169,6 +170,7 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rlinit-callers.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-protocol-constants.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rlinit-callers.c
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rlinit-caller-full-instruction-ranges.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rlinit-caller-instruction-windows.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rsonwriter-helper-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-header-helper-functions.c
@@ -193,6 +195,7 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rlinit-callers.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-protocol-constants.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rlinit-callers.c
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rlinit-caller-full-instruction-ranges.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rlinit-caller-instruction-windows.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rsonwriter-helper-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-header-helper-functions.c
