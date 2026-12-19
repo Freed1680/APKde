@@ -1045,6 +1045,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d0239c", "HTTP_REQUEST_BUFFER_DISPATCH"},
                     {"02cfbc9c", "HTTP_REQUEST_HANDLE_RELEASE_HELPER"},
                     {"02d21650", "HTTP_ASYNC_REQUEST_MANAGER_SUBMIT"},
+                    {"02d214f0", "HTTP_STATE4_CONNECTION_PREPARE_CANDIDATE"},
+                    {"02d22228", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
+                    {"02d222a8", "HTTP_PENDING_OP_UNRESOLVED_XREF_WRITE"},
+                    {"02d2215c", "HTTP_WORKER_COORDINATOR_UNRESOLVED_XREF"},
                     {"007e9dec", "GETCATALOG_BODY_PREDICATE"},
                     {"007f9274", "RSON_STRING_FORMAT_WRAPPER"}
                   }
@@ -1066,6 +1070,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d231b8", "HTTP_REQUEST_BUFFER_DISPATCH"},
                     {"02d1cab8", "HTTP_REQUEST_HANDLE_RELEASE_HELPER"},
                     {"02d4246c", "HTTP_ASYNC_REQUEST_MANAGER_SUBMIT"},
+                    {"02d4230c", "HTTP_STATE4_CONNECTION_PREPARE_CANDIDATE"},
+                    {"02d43044", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
+                    {"02d430c4", "HTTP_PENDING_OP_UNRESOLVED_XREF_WRITE"},
+                    {"02d42f78", "HTTP_WORKER_COORDINATOR_UNRESOLVED_XREF"},
                     {"007f000c", "GETCATALOG_BODY_PREDICATE"},
                     {"007ff494", "RSON_STRING_FORMAT_WRAPPER"}
                   };
