@@ -1108,6 +1108,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 if (targetFunction == null) {
                     funcs.write("\n/* FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1] + " */\n");
                     println("FOCUSED_TARGET_MISSING " + targetInfo[0] + " " + targetInfo[1]);
+                } else if (targetFunction.getName().startsWith("_INIT_")) {
+                    // Static initializers can span large compiler-generated regions and time out.
+                    // Keep their XREF rows, but do not let an initializer body block focused HTTP exports.
+                    println("FOCUSED_TARGET_REFERENCE_ONLY " + targetInfo[0] + " " + targetInfo[1]
+                        + " owner=" + targetFunction.getName());
                 } else {
                     decompile(targetFunction, targetInfo[1], funcs, emitted);
                 }

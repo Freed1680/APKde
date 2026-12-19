@@ -321,6 +321,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("HTTP_SECURE_TRANSPORT_READ", source)
         self.assertIn("HTTP_BODY_SEGMENT_DISPATCH", source)
         self.assertIn("HTTP_BODY_CHUNK_FINALIZE", source)
+        self.assertIn('targetFunction.getName().startsWith("_INIT_")', source)
+        self.assertIn("FOCUSED_TARGET_REFERENCE_ONLY", source)
         self.assertIn("RsonWriter_WriteNamedValueString", source)
         self.assertIn("RsonWriter_ContainerStart", source)
         self.assertIn('new File(parent, "ros-http-pending-op-xrefs.tsv")', source)
