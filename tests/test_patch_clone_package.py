@@ -294,6 +294,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("ros-http-task-base-vtable-functions.c", workflow)
         for address in (
             '"027b3bac"', '"027b3c38"', '"027d1cc4"', '"027d1d50"',
+            '"02cfc1f0"', '"02cfb8e8"', '"02cfe304"',
+            '"02d1d00c"', '"02d1c704"', '"02d1f120"',
             '"007e9dec"', '"007f000c"', '"007f9274"', '"007ff494"',
         ):
             self.assertIn(address, source)
