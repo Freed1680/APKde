@@ -1050,8 +1050,7 @@
 ## CONTINUATION UPDATE — manager-submit targets and Run #60 (2026-12-19)
 - Commit `8a616e6a8c69850c4a9f698ca93c8241ce46e7b7` adds e161 `0x02d21650` and e173 `0x02d4246c` as `HTTP_ASYNC_REQUEST_MANAGER_SUBMIT` targets in `scripts/ghidra/ExportRosHostResultXrefs.java`, with matching address assertions in `tests/test_patch_clone_package.py`; both code changes were read back and verified.
 - Tests #415 (`50498977579`, push) and #416 (`50498996733`, workflow_dispatch) both passed on commit `8a616e6`. They were overlapping runs of the same test workflow/commit; no further test dispatch is needed for this change.
-- Run #60 (`50499089418`) was dispatched once from `main` after the tests passed and is queued. Do not dispatch a duplicate. Its purpose is to decompile the new e161/e173 manager-submit targets.
-- The subsequent HANDOFF update is committed as `d9845498c77014ca914222672315326e140b5f5f` before this Run #60 status correction.
+- Run #60 (`50499089418`) was dispatched once from `main` at commit `d984549` after the tests passed; it is currently `in_progress` and has no artifact yet. Later commits `96e76c8` (protocol documentation) and `3949143` (HANDOFF update) changed documentation only. Do not dispatch a duplicate.
 - **NEXT:** Poll Run #60, inspect the manager-submit bodies, and follow calls toward network transport/socket write and request-body transmission. Exact wire bytes remain unproven.
 
 
