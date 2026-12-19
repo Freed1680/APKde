@@ -336,6 +336,12 @@ The `rlHttpTask` HTTP-base secondary-vtable slot 32 assembles a URL in both payl
 
 This confirms a generic URL-composition layer and the HTTP/HTTPS branch, not the concrete callback values for GameTransactions. The host and path strings remain to be traced to their concrete task implementations; no port is explicitly added by this formatter itself, though the host callback may return a string containing additional authority data. This function does not show the final HTTP send/transport operation. Keep the complete GameTransactions URL and final wire request unresolved.
 
+### 6.6 Generic HTTP task lifecycle and Rson string formatter (Run #56, e161/e173)
+
+The focused decompilation of `NULLGameTransactionHttpTask::Start` and `Update` succeeded in both payloads (e161 `0x027b3bac` / `0x027b3c38`; e173 `0x027d1cc4` / `0x027d1d50`). `Start` transitions task state `+0x18` from 0 to 1, records a monotonic timestamp in `+0x7a8`, and, when the timer/counter at `+0x7c0` is below 1, makes an indirect call through primary-vtable byte offset `+0x48` with arguments `(1, 200)`. It does not visibly build a URL, read request body/header buffers, or call a recognizable transport API. `Update(delta)` decrements positive counters at `+0x20` and `+0x7c0`; it dispatches the same virtual callback at `+0x48` for a state/flag branch or when `+0x7c0` expires, passing `(2, -1)` or `(1, GetTransactionEventErrorCode(hash))`. This is lifecycle/timer/error-state behavior, not evidence that `Start` sends the HTTP request. The virtual callback target at `+0x48` and its downstream call chain remain to be resolved.
+
+The selected Rson string-format wrapper (e161 `FUN_007f9274`, e173 `FUN_007ff494`) decompiles to a call to `rage::vformatf_n()` followed by returning its first argument. This establishes use of the RAGE bounded formatting helper for that wrapper, but does not expose the helper implementation or prove JSON escaping, quoting, scalar encoding, or final wire bytes. Keep those details unresolved.
+
 ## 7. Response buffering and lifecycle
 
 The shared outer HTTP response reader appends response text at the current datGrowBuffer +0x0c used-size offset, grows the buffer as needed, copies bytes, updates the used size, and writes a NUL terminator when the buffer flag requires it.
