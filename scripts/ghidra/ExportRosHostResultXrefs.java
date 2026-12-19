@@ -66,6 +66,25 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             " instructions=" + exported + " containsCenter=" + containsCenter);
     }
 
+    private void exportCStringBytes(String addressText, String label, BufferedWriter destination)
+            throws Exception {
+        Address address = toAddr(addressText);
+        StringBuilder hex = new StringBuilder();
+        StringBuilder ascii = new StringBuilder();
+        int count = 0;
+        while (count < 64 && currentProgram.getMemory().contains(address.add(count))) {
+            int value = currentProgram.getMemory().getByte(address.add(count)) & 0xff;
+            if (value == 0) break;
+            if (count != 0) hex.append(' ');
+            hex.append(String.format("%02x", value));
+            ascii.append(value >= 0x20 && value <= 0x7e ? (char)value : '.');
+            count++;
+        }
+        destination.write(currentProgram.getName() + "\\t" + label + "\\t" + address + "\\t" +
+            hex + "\\t" + ascii + "\\n");
+        println("HTTP_PROTOCOL_CONSTANT " + label + " address=" + address + " bytes=" + count);
+    }
+
     private int exportReferenceOwners(Address target, String targetLabel,
                                       BufferedWriter xrefWriter, BufferedWriter functionOutput,
                                       Set<String> emittedFunctions) throws Exception {
@@ -1089,6 +1108,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d01a10", "HTTP_BODY_CHUNK_FINALIZE"},
                     {"02e8ba98", "HTTP_SECURE_TRANSPORT_WRITE"},
                     {"02e8bdc8", "HTTP_SECURE_TRANSPORT_READ"},
+                    {"02e840e0", "HTTP_TLS_WRITE_FEED"},
+                    {"02e83ecc", "HTTP_TLS_WRITE_RECORD_PREPARE"},
+                    {"02e84a58", "HTTP_TLS_WRITE_FLUSH"},
+                    {"02e7c134", "HTTP_TLS_HANDSHAKE_HELPER"},
+                    {"02e87e74", "HTTP_TLS_READ_DECODE"},
                     {"02d22228", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
                     {"02d222a8", "HTTP_PENDING_OP_UNRESOLVED_XREF_WRITE"},
                     {"02d2215c", "HTTP_WORKER_COORDINATOR_UNRESOLVED_XREF"},
@@ -1122,6 +1146,11 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d2282c", "HTTP_BODY_CHUNK_FINALIZE"},
                     {"02eadb50", "HTTP_SECURE_TRANSPORT_WRITE"},
                     {"02eade80", "HTTP_SECURE_TRANSPORT_READ"},
+                    {"02ea6198", "HTTP_TLS_WRITE_FEED"},
+                    {"02ea5f84", "HTTP_TLS_WRITE_RECORD_PREPARE"},
+                    {"02ea6b10", "HTTP_TLS_WRITE_FLUSH"},
+                    {"02e9e1ec", "HTTP_TLS_HANDSHAKE_HELPER"},
+                    {"02ea9f2c", "HTTP_TLS_READ_DECODE"},
                     {"02d43044", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
                     {"02d430c4", "HTTP_PENDING_OP_UNRESOLVED_XREF_WRITE"},
                     {"02d42f78", "HTTP_WORKER_COORDINATOR_UNRESOLVED_XREF"},
@@ -1151,6 +1180,21 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     decompile(targetFunction, targetInfo[1], funcs, emitted);
                 }
             }
+            File httpProtocolConstantsOutput = new File(parent, "ros-http-protocol-constants.tsv");
+            try (BufferedWriter constants = new BufferedWriter(
+                    new FileWriter(httpProtocolConstantsOutput, StandardCharsets.UTF_8))) {
+                constants.write("program\\tlabel\\taddress\\tbytes_hex\\tprintable_ascii\\n");
+                if (programName.contains("e161")) {
+                    exportCStringBytes("0019a195", "HTTP_CHUNK_END_PREFIX", constants);
+                    exportCStringBytes("0019b3fe", "RSON_CONTAINER_PREFIX_A", constants);
+                    exportCStringBytes("001936e6", "RSON_CONTAINER_PREFIX_B", constants);
+                } else {
+                    exportCStringBytes("0019ad1d", "HTTP_CHUNK_END_PREFIX", constants);
+                    exportCStringBytes("0019bf86", "RSON_CONTAINER_PREFIX_A", constants);
+                    exportCStringBytes("0019421a", "RSON_CONTAINER_PREFIX_B", constants);
+                }
+            }
+            println("HTTP_PROTOCOL_CONSTANTS_EXPORTED " + httpProtocolConstantsOutput.getAbsolutePath());
             // Trace consumers of the TCP pending-operation queue and its worker coordinator.
             // The named globals are looked up from Ghidra symbols; coordinator globals are
             // independently recovered from the e161/e173 manager-submit decompilations.
