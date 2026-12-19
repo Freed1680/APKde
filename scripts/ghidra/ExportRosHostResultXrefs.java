@@ -1049,6 +1049,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d22228", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
                     {"02d222a8", "HTTP_PENDING_OP_UNRESOLVED_XREF_WRITE"},
                     {"02d2215c", "HTTP_WORKER_COORDINATOR_UNRESOLVED_XREF"},
+                    {"02d06ab4", "HTTP_PENDING_OP_INIT_MUTEX_SETUP"},
+                    {"02d06af0", "HTTP_PENDING_OP_INIT_QUEUE_SETUP"},
+                    {"02d06bbc", "HTTP_WORKER_INIT_COORDINATOR_SETUP"},
                     {"007e9dec", "GETCATALOG_BODY_PREDICATE"},
                     {"007f9274", "RSON_STRING_FORMAT_WRAPPER"}
                   }
@@ -1074,6 +1077,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d43044", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
                     {"02d430c4", "HTTP_PENDING_OP_UNRESOLVED_XREF_WRITE"},
                     {"02d42f78", "HTTP_WORKER_COORDINATOR_UNRESOLVED_XREF"},
+                    {"02d278d0", "HTTP_PENDING_OP_INIT_MUTEX_SETUP"},
+                    {"02d2790c", "HTTP_PENDING_OP_INIT_QUEUE_SETUP"},
+                    {"02d279d8", "HTTP_WORKER_INIT_COORDINATOR_SETUP"},
                     {"007f000c", "GETCATALOG_BODY_PREDICATE"},
                     {"007ff494", "RSON_STRING_FORMAT_WRAPPER"}
                   };
@@ -1095,9 +1101,21 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             // Trace consumers of the TCP pending-operation queue and its worker coordinator.
             // The named globals are looked up from Ghidra symbols; coordinator globals are
             // independently recovered from the e161/e173 manager-submit decompilations.
-            String[] pendingCoordinatorGlobals = programName.contains("e161")
-                ? new String[] {"0478f970"}
-                : new String[] {"047c4d70"};
+            String[][] pendingRuntimeGlobals = programName.contains("e161")
+                ? new String[][] {
+                    {"0478f970", "HTTP_WORKER_COORDINATOR_GLOBAL"},
+                    {"0338c068", "HTTP_WORKER_THREAD_HANDLE_GLOBAL"},
+                    {"0465f7c0", "HTTP_ASYNC_SUBSYSTEM_INITIALIZED_FLAG"},
+                    {"0465f798", "HTTP_ASYNC_SUBSYSTEM_MUTEX"},
+                    {"0465f7c4", "HTTP_ASYNC_SUBSYSTEM_SHUTDOWN_STATE"}
+                  }
+                : new String[][] {
+                    {"047c4d70", "HTTP_WORKER_COORDINATOR_GLOBAL"},
+                    {"033ae9a8", "HTTP_WORKER_THREAD_HANDLE_GLOBAL"},
+                    {"04694bc0", "HTTP_ASYNC_SUBSYSTEM_INITIALIZED_FLAG"},
+                    {"04694b98", "HTTP_ASYNC_SUBSYSTEM_MUTEX"},
+                    {"04694bc4", "HTTP_ASYNC_SUBSYSTEM_SHUTDOWN_STATE"}
+                  };
             File pendingOpXrefOutput = new File(parent, "ros-http-pending-op-xrefs.tsv");
             File pendingOpFunctionOutput = new File(parent, "ros-http-pending-op-xref-functions.c");
             try (BufferedWriter pendingXrefs = new BufferedWriter(
@@ -1109,10 +1127,10 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 Set<String> pendingEmitted = new LinkedHashSet<>();
                 Set<String> pendingTargets = new LinkedHashSet<>();
 
-                for (String value : pendingCoordinatorGlobals) {
-                    Address target = toAddr(value);
+                for (String[] runtimeGlobal : pendingRuntimeGlobals) {
+                    Address target = toAddr(runtimeGlobal[0]);
                     if (pendingTargets.add(target.toString())) {
-                        exportReferenceOwners(target, "HTTP_WORKER_COORDINATOR_GLOBAL", pendingXrefs,
+                        exportReferenceOwners(target, runtimeGlobal[1], pendingXrefs,
                             pendingFunctions, pendingEmitted);
                     }
                 }
