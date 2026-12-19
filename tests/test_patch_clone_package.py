@@ -304,6 +304,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"02d21650"', '"02d4246c"',
             '"02d214f0"', '"02d4230c"',
             '"02d22084"', '"02d42ea0"',
+            '"02d02518"', '"02d23334"', '"02d01a10"', '"02d2282c"',
             '"02e8ba98"', '"02eadb50"', '"02e8bdc8"', '"02eade80"',
             '"02d22228"', '"02d222a8"', '"02d2215c"',
             '"02d43044"', '"02d430c4"', '"02d42f78"',
@@ -318,6 +319,10 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("HTTP_TCP_WORKER_CALLBACK_ENTRY", source)
         self.assertIn("HTTP_SECURE_TRANSPORT_WRITE", source)
         self.assertIn("HTTP_SECURE_TRANSPORT_READ", source)
+        self.assertIn("HTTP_BODY_SEGMENT_DISPATCH", source)
+        self.assertIn("HTTP_BODY_CHUNK_FINALIZE", source)
+        self.assertIn("RsonWriter_WriteNamedValueString", source)
+        self.assertIn("RsonWriter_ContainerStart", source)
         self.assertIn('new File(parent, "ros-http-pending-op-xrefs.tsv")', source)
         self.assertIn('new File(parent, "ros-http-pending-op-xref-functions.c")', source)
         self.assertIn('getAllSymbols(true)', source)

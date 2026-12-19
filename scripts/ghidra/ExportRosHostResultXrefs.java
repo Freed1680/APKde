@@ -905,13 +905,17 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         // serializers. Inspect their bodies before asserting any wire encoding (e.g. JSON).
         String[][] rsonWriterHelperTargets = programName.contains("e161")
             ? new String[][] {
+                {"RsonWriter_ContainerStart", "028aae30"},
                 {"RsonWriter_ContainerFinish", "028ab134"},
                 {"RsonWriter_WriteNamedValueA", "028ab7c4"},
+                {"RsonWriter_WriteNamedValueString", "028aba08"},
                 {"RsonWriter_WriteNamedValueB", "028abc4c"}
             }
             : new String[][] {
+                {"RsonWriter_ContainerStart", "028c8f6c"},
                 {"RsonWriter_ContainerFinish", "028c9270"},
                 {"RsonWriter_WriteNamedValueA", "028c9900"},
+                {"RsonWriter_WriteNamedValueString", "028c9b44"},
                 {"RsonWriter_WriteNamedValueB", "028c9d88"}
             };
         File rsonWriterHelperOutput = new File(parent, "ros-rsonwriter-helper-functions.c");
@@ -1047,6 +1051,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d21650", "HTTP_ASYNC_REQUEST_MANAGER_SUBMIT"},
                     {"02d214f0", "HTTP_STATE4_CONNECTION_PREPARE_CANDIDATE"},
                     {"02d22084", "HTTP_TCP_WORKER_CALLBACK_ENTRY"},
+                    {"02d02518", "HTTP_BODY_SEGMENT_DISPATCH"},
+                    {"02d01a10", "HTTP_BODY_CHUNK_FINALIZE"},
                     {"02e8ba98", "HTTP_SECURE_TRANSPORT_WRITE"},
                     {"02e8bdc8", "HTTP_SECURE_TRANSPORT_READ"},
                     {"02d22228", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
@@ -1078,6 +1084,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d4246c", "HTTP_ASYNC_REQUEST_MANAGER_SUBMIT"},
                     {"02d4230c", "HTTP_STATE4_CONNECTION_PREPARE_CANDIDATE"},
                     {"02d42ea0", "HTTP_TCP_WORKER_CALLBACK_ENTRY"},
+                    {"02d23334", "HTTP_BODY_SEGMENT_DISPATCH"},
+                    {"02d2282c", "HTTP_BODY_CHUNK_FINALIZE"},
                     {"02eadb50", "HTTP_SECURE_TRANSPORT_WRITE"},
                     {"02eade80", "HTTP_SECURE_TRANSPORT_READ"},
                     {"02d43044", "HTTP_PENDING_OP_UNRESOLVED_XREF_READ"},
