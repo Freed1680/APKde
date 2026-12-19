@@ -1050,4 +1050,10 @@
 ## CONTINUATION STATUS — manager-submit targets added; tests running (2026-12-19)
 - Commit `8a616e6a8c69850c4a9f698ca93c8241ce46e7b7` adds e161 `0x02d21650` and e173 `0x02d4246c` as `HTTP_ASYNC_REQUEST_MANAGER_SUBMIT` targets in `scripts/ghidra/ExportRosHostResultXrefs.java`, with corresponding address assertions in `tests/test_patch_clone_package.py`. The changes were read back and verified.
 - Tests are running on this commit: automatic push run #415 (`50498977579`) and manual dispatch #416 (`50498996733`). They overlap on the same commit; do not start any additional test run. Use the completed run result to gate the next export.
+
+
+## CONTINUATION UPDATE — manager-submit target tests passed (2026-12-19)
+- Tests #415 (`50498977579`, push) and #416 (`50498996733`, workflow_dispatch) both completed successfully on commit `8a616e6`. These were overlapping runs of the same test workflow/commit; no further test dispatch is needed for this change.
+- The HANDOFF-only commit is `2de3100d04ac38299f86219e1e638546bc98e118`; it preserves the exporter/test implementation and records the overlapping workflow status.
+- Safe to proceed with one Ghidra export run using the updated `main` branch.
 - **NEXT:** After tests pass, run `export-ros-option-xrefs.yml` once from `main` and inspect `HTTP_ASYNC_REQUEST_MANAGER_SUBMIT` bodies for e161/e173. Follow their calls toward the actual transport and request-body send path.
