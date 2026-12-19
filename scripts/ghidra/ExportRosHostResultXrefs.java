@@ -80,8 +80,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             ascii.append(value >= 0x20 && value <= 0x7e ? (char)value : '.');
             count++;
         }
-        destination.write(currentProgram.getName() + "\\t" + label + "\\t" + address + "\\t" +
-            hex + "\\t" + ascii + "\\n");
+        destination.write(currentProgram.getName() + "\t" + label + "\t" + address + "\t" +
+            hex + "\t" + ascii + "\n");
         println("HTTP_PROTOCOL_CONSTANT " + label + " address=" + address + " bytes=" + count);
     }
 
