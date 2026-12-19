@@ -1084,6 +1084,49 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     decompile(targetFunction, targetInfo[1], funcs, emitted);
                 }
             }
+            // Trace consumers of the TCP pending-operation queue and its worker coordinator.
+            // The named globals are looked up from Ghidra symbols; coordinator globals are
+            // independently recovered from the e161/e173 manager-submit decompilations.
+            String[] pendingCoordinatorGlobals = programName.contains("e161")
+                ? new String[] {"0478f970"}
+                : new String[] {"047c4d70"};
+            File pendingOpXrefOutput = new File(parent, "ros-http-pending-op-xrefs.tsv");
+            File pendingOpFunctionOutput = new File(parent, "ros-http-pending-op-xref-functions.c");
+            try (BufferedWriter pendingXrefs = new BufferedWriter(
+                        new FileWriter(pendingOpXrefOutput, StandardCharsets.UTF_8));
+                 BufferedWriter pendingFunctions = new BufferedWriter(
+                        new FileWriter(pendingOpFunctionOutput, StandardCharsets.UTF_8))) {
+                pendingXrefs.write("program\ttarget_address\ttarget_symbol\tfrom_address\tfrom_function\treference_type\n");
+                pendingFunctions.write("/* XREF owners of TCP pending-operation and worker-coordinator globals; Ghidra pseudocode, not original source. */\n");
+                Set<String> pendingEmitted = new LinkedHashSet<>();
+                Set<String> pendingTargets = new LinkedHashSet<>();
+
+                for (String value : pendingCoordinatorGlobals) {
+                    Address target = toAddr(value);
+                    if (pendingTargets.add(target.toString())) {
+                        exportReferenceOwners(target, "HTTP_WORKER_COORDINATOR_GLOBAL", pendingXrefs,
+                            pendingFunctions, pendingEmitted);
+                    }
+                }
+
+                SymbolIterator allSymbols = currentProgram.getSymbolTable().getAllSymbols(true);
+                while (allSymbols.hasNext() && !monitor.isCancelled()) {
+                    Symbol symbol = allSymbols.next();
+                    String rawName = symbol.getName();
+                    String demangledName = symbol.getName(true);
+                    boolean pendingQueueSymbol =
+                        rawName.contains("sm_PendingOpList") || demangledName.contains("sm_PendingOpList");
+                    boolean pendingMutexSymbol =
+                        rawName.contains("s_CsPendingOpsList") || demangledName.contains("s_CsPendingOpsList");
+                    if (!pendingQueueSymbol && !pendingMutexSymbol) continue;
+                    Address target = symbol.getAddress();
+                    if (!pendingTargets.add(target.toString())) continue;
+                    String targetLabel = pendingQueueSymbol ? "sm_PendingOpList" : "s_CsPendingOpsList";
+                    exportReferenceOwners(target, targetLabel, pendingXrefs, pendingFunctions, pendingEmitted);
+                }
+            }
+            println("HTTP_PENDING_OP_XREFS_EXPORTED " + pendingOpXrefOutput.getAbsolutePath());
+            println("HTTP_PENDING_OP_FUNCTIONS_EXPORTED " + pendingOpFunctionOutput.getAbsolutePath());
         }
         println("HTTP_BASE_VTABLE_EXPORTED " + httpBaseVtableOutput.getAbsolutePath());
         println("HTTP_BASE_VTABLE_FUNCTIONS_EXPORTED " + httpBaseVtableFunctionOutput.getAbsolutePath());
