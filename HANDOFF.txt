@@ -1053,3 +1053,8 @@
 - Run #60 (`50499089418`) was dispatched once from `main` after the tests passed and is queued. Do not dispatch a duplicate. Its purpose is to decompile the new e161/e173 manager-submit targets.
 - The subsequent HANDOFF update is committed as `d9845498c77014ca914222672315326e140b5f5f` before this Run #60 status correction.
 - **NEXT:** Poll Run #60, inspect the manager-submit bodies, and follow calls toward network transport/socket write and request-body transmission. Exact wire bytes remain unproven.
+
+
+## CONTINUATION UPDATE — protocol evidence index refreshed (2026-12-19)
+- Commit `96e76c81be82632ee9d070c1f0aa7a15fc10cb71` updates §6.6 scope to Runs #56–59 and refreshes the evidence index to cite Run #58 request construction and Run #59 async dispatch/release findings. Both changed lines were read back and verified.
+- Run #60 (`50499089418`) remains `in_progress` as of the latest status check; no artifact was available yet. Keep this as the sole active Ghidra export and do not dispatch another.
