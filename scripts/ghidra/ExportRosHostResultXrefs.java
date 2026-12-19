@@ -1183,7 +1183,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             File httpProtocolConstantsOutput = new File(parent, "ros-http-protocol-constants.tsv");
             try (BufferedWriter constants = new BufferedWriter(
                     new FileWriter(httpProtocolConstantsOutput, StandardCharsets.UTF_8))) {
-                constants.write("program\\tlabel\\taddress\\tbytes_hex\\tprintable_ascii\\n");
+                constants.write("program\tlabel\taddress\tbytes_hex\tprintable_ascii\n");
                 if (programName.contains("e161")) {
                     exportCStringBytes("0019a195", "HTTP_CHUNK_END_PREFIX", constants);
                     exportCStringBytes("0019b3fe", "RSON_CONTAINER_PREFIX_A", constants);
