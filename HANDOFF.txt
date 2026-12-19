@@ -1045,3 +1045,9 @@
 - **ASYNC DISPATCH:** e161 `FUN_02d0239c` and e173 `FUN_02d231b8` initialize an asynchronous operation record: they store the serialized request-buffer pointer and length, method index, timeout converted to milliseconds, and operation state, then hand off to the next manager routines e161 `FUN_02d21650` and e173 `FUN_02d4246c`. The manager-submit bodies are not in this artifact. This proves async manager handoff, not socket creation or a concrete network write.
 - **HANDLE RELEASE:** e161 `FUN_02cfbc9c` and e173 `FUN_02d1cab8` check for an active operation, cancel it through its handle, destroy/release the operation object, and return it through a request-manager virtual callback at `+0x28` when manager pointer `+0x5c8` exists. Allocator fallback is still partly unresolved.
 - **NEXT:** Decompile and trace e161 `FUN_02d21650` and e173 `FUN_02d4246c` into the network/socket/write path. Then establish body-segment transmission and exact wire bytes; do not infer these from the async operation setup alone.
+
+
+## CONTINUATION STATUS — manager-submit targets added; tests running (2026-12-19)
+- Commit `8a616e6a8c69850c4a9f698ca93c8241ce46e7b7` adds e161 `0x02d21650` and e173 `0x02d4246c` as `HTTP_ASYNC_REQUEST_MANAGER_SUBMIT` targets in `scripts/ghidra/ExportRosHostResultXrefs.java`, with corresponding address assertions in `tests/test_patch_clone_package.py`. The changes were read back and verified.
+- Tests are running on this commit: automatic push run #415 (`50498977579`) and manual dispatch #416 (`50498996733`). They overlap on the same commit; do not start any additional test run. Use the completed run result to gate the next export.
+- **NEXT:** After tests pass, run `export-ros-option-xrefs.yml` once from `main` and inspect `HTTP_ASYNC_REQUEST_MANAGER_SUBMIT` bodies for e161/e173. Follow their calls toward the actual transport and request-body send path.
