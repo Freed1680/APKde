@@ -308,6 +308,15 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("HTTP_TASK_START", source)
         self.assertIn("HTTP_TASK_UPDATE", source)
         self.assertIn("RSON_STRING_FORMAT_WRAPPER", source)
+        self.assertIn('new File(parent, "ros-http-pending-op-xrefs.tsv")', source)
+        self.assertIn('new File(parent, "ros-http-pending-op-xref-functions.c")', source)
+        self.assertIn('getAllSymbols(true)', source)
+        self.assertIn("sm_PendingOpList", source)
+        self.assertIn("s_CsPendingOpsList", source)
+        self.assertIn('"0478f970"', source)
+        self.assertIn('"047c4d70"', source)
+        self.assertIn("ros-http-pending-op-xrefs.tsv", workflow)
+        self.assertIn("ros-http-pending-op-xref-functions.c", workflow)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
