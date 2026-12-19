@@ -305,6 +305,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"02d214f0"', '"02d4230c"',
             '"02d22084"', '"02d42ea0"',
             '"02d02518"', '"02d23334"', '"02d01a10"', '"02d2282c"',
+            '"00b8a150"', '"00b9037c"',
             '"02e8ba98"', '"02eadb50"', '"02e8bdc8"', '"02eade80"',
             '"02d22228"', '"02d222a8"', '"02d2215c"',
             '"02d43044"', '"02d430c4"', '"02d42f78"',
@@ -318,6 +319,9 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("RSON_STRING_FORMAT_WRAPPER", source)
         self.assertIn("RL_INIT_CALLER_DECOMPILE_SKIPPED", source)
         self.assertIn("RL_INIT_INSTRUCTION_WINDOW", source)
+        self.assertIn("exportFunctionInstructionRange", source)
+        self.assertIn("RL_INIT_CALLER_FULL_INSTRUCTION_RANGE", source)
+        self.assertIn("ros-rlinit-caller-full-instruction-ranges.tsv", source)
         self.assertIn('getInstructions(start, true)', source)
         self.assertIn("HTTP_TCP_WORKER_CALLBACK_ENTRY", source)
         self.assertIn("HTTP_SECURE_TRANSPORT_WRITE", source)
@@ -346,6 +350,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('"04694bc0"', source)
         self.assertIn("HTTP_WORKER_THREAD_HANDLE_GLOBAL", source)
         self.assertIn("HTTP_ASYNC_SUBSYSTEM_INITIALIZED_FLAG", source)
+        self.assertIn("ros-rlinit-caller-full-instruction-ranges.tsv", workflow)
         self.assertIn("ros-http-pending-op-xrefs.tsv", workflow)
         self.assertIn("ros-http-pending-op-xref-functions.c", workflow)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
