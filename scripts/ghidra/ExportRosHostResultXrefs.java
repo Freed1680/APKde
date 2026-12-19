@@ -43,6 +43,29 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             println("RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + " " + error);
         }
     }
+    private int exportReferenceOwners(Address target, String targetLabel,
+                                      BufferedWriter xrefWriter, BufferedWriter functionOutput,
+                                      Set<String> emittedFunctions) throws Exception {
+        ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+        int count = 0;
+        while (refs.hasNext() && !monitor.isCancelled()) {
+            Reference ref = refs.next();
+            Address from = ref.getFromAddress();
+            Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+            String ownerName = owner == null ? "<no_function>" : owner.getName();
+            xrefWriter.write(currentProgram.getName() + "\t" + target + "\t" + targetLabel + "\t" +
+                from + "\t" + ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                ref.getReferenceType().getName() + "\n");
+            count++;
+            if (owner != null && !owner.getName().startsWith("_INIT_") &&
+                !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                decompile(owner, "HTTP_PENDING_OP_XREF_" + targetLabel, functionOutput, emittedFunctions);
+            }
+        }
+        println("HTTP_PENDING_OP_XREFS " + targetLabel + " " + target + " references=" + count);
+        return count;
+    }
+
 
     @Override
     public void run() throws Exception {
