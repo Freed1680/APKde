@@ -7,6 +7,8 @@ import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import ghidra.program.model.symbol.Symbol;
@@ -43,6 +45,27 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             println("RESULT_FLOW_DECOMPILE_FAILED " + function.getEntryPoint() + " " + error);
         }
     }
+    private void exportInstructionWindow(String centerAddressText, String label,
+                                         BufferedWriter destination) throws Exception {
+        Address center = toAddr(centerAddressText);
+        Address start = center.subtract(0x80);
+        Address end = center.add(0x80);
+        InstructionIterator instructions = currentProgram.getListing().getInstructions(start, true);
+        int exported = 0;
+        boolean containsCenter = false;
+        while (instructions.hasNext() && !monitor.isCancelled()) {
+            Instruction instruction = instructions.next();
+            Address address = instruction.getAddress();
+            if (address.compareTo(end) > 0) break;
+            destination.write(currentProgram.getName() + "\t" + label + "\t" + address + "\t" +
+                instruction.toString().replace("\t", " ").replace("\n", " ") + "\n");
+            if (address.compareTo(center) >= 0) containsCenter = true;
+            exported++;
+        }
+        println("RL_INIT_INSTRUCTION_WINDOW " + label + " center=" + center +
+            " instructions=" + exported + " containsCenter=" + containsCenter);
+    }
+
     private int exportReferenceOwners(Address target, String targetLabel,
                                       BufferedWriter xrefWriter, BufferedWriter functionOutput,
                                       Set<String> emittedFunctions) throws Exception {
@@ -895,10 +918,21 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     ref.getReferenceType().getName() + "\n");
                 if (ref.getReferenceType().isCall() && owner != null) {
                     callCount++;
-                    decompile(owner, "RL_INIT_CALLER", funcs, emitted);
+                    funcs.write("\n/* RL_INIT_CALLER_DECOMPILE_SKIPPED " + owner.getEntryPoint() +
+                        " " + owner.getName() + "; focused instruction window exported separately. */\n");
                 }
             }
             println("RL_INIT_CALLERS_EXPORTED " + rlInitAddress + " callsites=" + callCount);
+        }
+        File rlInitCallerInstructionOutput = new File(parent, "ros-rlinit-caller-instruction-windows.tsv");
+        try (BufferedWriter instructions = new BufferedWriter(
+                new FileWriter(rlInitCallerInstructionOutput, StandardCharsets.UTF_8))) {
+            instructions.write("program\tlabel\taddress\tinstruction\n");
+            if (programName.contains("e161")) {
+                exportInstructionWindow("025813b0", "RL_INIT_CALLER_E161", instructions);
+            } else {
+                exportInstructionWindow("0259ea40", "RL_INIT_CALLER_E173", instructions);
+            }
         }
 
         // Export the low-level helpers used by the recovered GameTransactions RsonWriter
