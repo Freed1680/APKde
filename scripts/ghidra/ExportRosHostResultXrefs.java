@@ -65,6 +65,27 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         println("RL_INIT_INSTRUCTION_WINDOW " + label + " center=" + center +
             " instructions=" + exported + " containsCenter=" + containsCenter);
     }
+    private void exportFunctionInstructionRange(String functionEntryText, String fallbackEndText,
+                                               String label, BufferedWriter destination) throws Exception {
+        Address start = toAddr(functionEntryText);
+        Address fallbackEnd = toAddr(fallbackEndText);
+        Function function = currentProgram.getFunctionManager().getFunctionAt(start);
+        Address end = function == null ? fallbackEnd : function.getBody().getMaxAddress();
+        InstructionIterator instructions = currentProgram.getListing().getInstructions(start, true);
+        int exported = 0;
+        while (instructions.hasNext() && !monitor.isCancelled()) {
+            Instruction instruction = instructions.next();
+            Address address = instruction.getAddress();
+            if (address.compareTo(end) > 0) break;
+            destination.write(currentProgram.getName() + "\t" + label + "\t" + address + "\t" +
+                instruction.toString().replace("\t", " ").replace("\n", " ") + "\n");
+            exported++;
+        }
+        println("RL_INIT_CALLER_FULL_INSTRUCTION_RANGE " + label + " start=" + start +
+            " end=" + end + " instructions=" + exported +
+            " function=" + (function == null ? "<missing>" : function.getName()));
+    }
+
 
     private void exportCStringBytes(String addressText, String label, BufferedWriter destination)
             throws Exception {
@@ -932,6 +953,16 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 Address from = ref.getFromAddress();
                 Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                 String ownerName = owner == null ? "<no_function>" : owner.getName();
+        File rlInitCallerFullRangeOutput = new File(parent, "ros-rlinit-caller-full-instruction-ranges.tsv");
+        try (BufferedWriter instructions = new BufferedWriter(
+                new FileWriter(rlInitCallerFullRangeOutput, StandardCharsets.UTF_8))) {
+            instructions.write("program\tlabel\taddress\tinstruction\n");
+            if (programName.contains("e161")) {
+                exportFunctionInstructionRange("02580b6c", "02581800", "RL_INIT_CALLER_FULL_E161", instructions);
+            } else {
+                exportFunctionInstructionRange("0259e1fc", "0259ee00", "RL_INIT_CALLER_FULL_E173", instructions);
+            }
+        }
                 writer.write(programName + "\t" + rlInitAddress + "\t" + from + "\t" +
                     ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
                     ref.getReferenceType().getName() + "\n");
@@ -1106,6 +1137,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d22084", "HTTP_TCP_WORKER_CALLBACK_ENTRY"},
                     {"02d02518", "HTTP_BODY_SEGMENT_DISPATCH"},
                     {"02d01a10", "HTTP_BODY_CHUNK_FINALIZE"},
+                    {"00b8a150", "HTTP_CHUNK_PREFIX_FORMAT"},
                     {"02e8ba98", "HTTP_SECURE_TRANSPORT_WRITE"},
                     {"02e8bdc8", "HTTP_SECURE_TRANSPORT_READ"},
                     {"02e840e0", "HTTP_TLS_WRITE_FEED"},
@@ -1144,6 +1176,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d42ea0", "HTTP_TCP_WORKER_CALLBACK_ENTRY"},
                     {"02d23334", "HTTP_BODY_SEGMENT_DISPATCH"},
                     {"02d2282c", "HTTP_BODY_CHUNK_FINALIZE"},
+                    {"00b9037c", "HTTP_CHUNK_PREFIX_FORMAT"},
                     {"02eadb50", "HTTP_SECURE_TRANSPORT_WRITE"},
                     {"02eade80", "HTTP_SECURE_TRANSPORT_READ"},
                     {"02ea6198", "HTTP_TLS_WRITE_FEED"},
