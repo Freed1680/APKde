@@ -974,6 +974,16 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 exportInstructionWindow("0259ea40", "RL_INIT_CALLER_E173", instructions);
             }
         }
+        File rlInitCallerFullRangeOutput = new File(parent, "ros-rlinit-caller-full-instruction-ranges.tsv");
+        try (BufferedWriter instructions = new BufferedWriter(
+                new FileWriter(rlInitCallerFullRangeOutput, StandardCharsets.UTF_8))) {
+            instructions.write("program\tlabel\taddress\tinstruction\n");
+            if (programName.contains("e161")) {
+                exportFunctionInstructionRange("02580b6c", "02581800", "RL_INIT_CALLER_FULL_E161", instructions);
+            } else {
+                exportFunctionInstructionRange("0259e1fc", "0259ee00", "RL_INIT_CALLER_FULL_E173", instructions);
+            }
+        }
 
         // Export the low-level helpers used by the recovered GameTransactions RsonWriter
         // serializers. Inspect their bodies before asserting any wire encoding (e.g. JSON).
