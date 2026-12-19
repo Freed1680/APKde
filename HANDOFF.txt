@@ -1040,6 +1040,6 @@
 - **NEXT:** Once the latest Tests run is successful, dispatch exactly one `export-ros-option-xrefs.yml` run on `main` and inspect the four target bodies. Trace from `FUN_02d0239c` / `FUN_02d231b8` into the actual network manager/socket/write path, and separately determine what the handle-release helpers do. Update the protocol and this HANDOFF after confirmed findings. HTTP serialization is now partly evidenced, but transport, complete body transmission, and final wire bytes remain unresolved.
 
 
-## CONTINUATION STATUS — Run #59 queued (2026-12-19)
+## CONTINUATION STATUS — Run #59 in progress (2026-12-19)
 - Tests #413 (`50466161520`) and #414 (`50466173163`) both completed successfully; #414 covers the address assertions for the new helper targets.
 - Run #59 (`50466279006`) was dispatched once from `main` at commit `ebe2239` and is currently `in_progress`; no artifact is available yet. Do not dispatch a duplicate. Poll this run, then inspect the e161/e173 bodies for `HTTP_REQUEST_BUFFER_DISPATCH` (`0x02d0239c` / `0x02d231b8`) and `HTTP_REQUEST_HANDLE_RELEASE_HELPER` (`0x02cfbc9c` / `0x02d1cab8`).
