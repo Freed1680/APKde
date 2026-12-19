@@ -953,16 +953,6 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 Address from = ref.getFromAddress();
                 Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                 String ownerName = owner == null ? "<no_function>" : owner.getName();
-        File rlInitCallerFullRangeOutput = new File(parent, "ros-rlinit-caller-full-instruction-ranges.tsv");
-        try (BufferedWriter instructions = new BufferedWriter(
-                new FileWriter(rlInitCallerFullRangeOutput, StandardCharsets.UTF_8))) {
-            instructions.write("program\tlabel\taddress\tinstruction\n");
-            if (programName.contains("e161")) {
-                exportFunctionInstructionRange("02580b6c", "02581800", "RL_INIT_CALLER_FULL_E161", instructions);
-            } else {
-                exportFunctionInstructionRange("0259e1fc", "0259ee00", "RL_INIT_CALLER_FULL_E173", instructions);
-            }
-        }
                 writer.write(programName + "\t" + rlInitAddress + "\t" + from + "\t" +
                     ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
                     ref.getReferenceType().getName() + "\n");
