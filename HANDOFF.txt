@@ -1158,3 +1158,8 @@
 - The callback source slots are now known, so exporter logic was extended to read the pointer value at each slot, resolve its executable target, and decompile that target when possible: e161 `032c76e8` (default) / `032c7700` (alternate); e173 `032e9b40` (default) / `032e9b58` (alternate). This reuses the existing function-pointer resolution pattern already used for transaction token predicates.
 - Added exporter assertions in `tests/test_patch_clone_package.py`. Commit `094c8dc3cbcb7b0673bc08c7649f1fc6c734112c`; Tests run expected from this push and must complete before another Ghidra export.
 - Next action: poll the test run; if green, dispatch one Ghidra export and inspect callback pointer values/target bodies. Do not start another export until any queued/running export is terminal.
+
+
+## CONTINUATION UPDATE — callback exporter label assertion corrected (2026-12-20)
+- Tests #445 (`50604526307`) failed one unit assertion because the exporter slot labels were `TLS_CALLBACK_DEFAULT/ALTERNATE` while the test contract checks `HTTP_TLS_CALLBACK_DEFAULT/ALTERNATE`. The pointer-resolution logic itself was not executed by CI and is not yet verified; do not interpret this as a Ghidra result.
+- Corrected the four slot labels to the expected `HTTP_TLS_CALLBACK_*` names in commit `b8a83671d1998fd31958907abf025d1af26831ea`. The push should trigger a fresh Tests run. Poll it to terminal; if green, dispatch exactly one Ghidra export. No Ghidra export is currently queued/running.
