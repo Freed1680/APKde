@@ -1198,3 +1198,8 @@
 ## CONTINUATION UPDATE — Rson string formatter wrapper evidence corrected (2026-12-20)
 - Re-inspected Run #70 artifact `17357344230`: e161 `FUN_007f9274` and e173 `FUN_007ff494` both have `RESULT_FLOW_DECOMPILE_OK` and are present near the end of `ros-http-task-base-vtable-functions.c`. Each decompiles only as a one-argument prototype with body `rage::vformatf_n(); return param_1;`; the decompiler omits the variadic argument list and call arguments.
 - Corrected §6.4 wording: the wrapper has been decompiled, but not enough to establish `rage::vformatf_n` internals, Rson string escaping, or final body bytes. This is a documentation correction, not new runtime evidence. Run #70 provenance remains the source.
+
+
+## CONTINUATION UPDATE — chunk dispatcher flag semantics confirmed from Run #70 pseudocode (2026-12-20)
+- Re-read Run #70 artifact `17357344230`, `ros-http-task-base-vtable-functions.c` lines 8398–8442 in both builds. The caller at lines around 6651 passes `bVar1 = (request_state == 8)` as dispatcher argument 3. The dispatcher allows an empty segment only when `param_3 & 1` is set; chunk-prefix formatting is separately gated by request field `+0x668 == 1`. Therefore the final-segment flag is confirmed, but it is not visibly passed as an ordinary formatter argument and does not establish the `%x` value.
+- Added this distinction to §6.6. No new export was used for this finding; it is a more precise reading of the existing Run #70 artifact. Run #71 remains the only pending Ghidra export for the dispatcher instruction sequence.
