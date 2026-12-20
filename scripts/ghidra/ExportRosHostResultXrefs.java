@@ -1034,6 +1034,18 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 exportFunctionInstructionRange("02d23334", "02d2347c", "HTTP_CHUNK_DISPATCH_E173", instructions);
             }
         }
+        File rsonStringInstructions = new File(parent, "ros-rson-string-instructions.tsv");
+        try (BufferedWriter instructions = new BufferedWriter(
+                new FileWriter(rsonStringInstructions, StandardCharsets.UTF_8))) {
+            instructions.write("program\tlabel\taddress\tinstruction\n");
+            if (programName.contains("e161")) {
+                exportFunctionInstructionRange("028aba08", "028abc38", "RSON_STRING_HELPER_E161", instructions);
+                exportFunctionInstructionRange("007f9274", "007f92c0", "RSON_STRING_FORMAT_WRAPPER_E161", instructions);
+            } else {
+                exportFunctionInstructionRange("028c9b44", "028c9d6c", "RSON_STRING_HELPER_E173", instructions);
+                exportFunctionInstructionRange("007ff494", "007ff540", "RSON_STRING_FORMAT_WRAPPER_E173", instructions);
+            }
+        }
 
         // Export the low-level helpers used by the recovered GameTransactions RsonWriter
         // serializers. Inspect their bodies before asserting any wire encoding (e.g. JSON).
