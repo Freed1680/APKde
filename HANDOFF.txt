@@ -1203,3 +1203,11 @@
 ## CONTINUATION UPDATE — chunk dispatcher flag semantics confirmed from Run #70 pseudocode (2026-12-20)
 - Re-read Run #70 artifact `17357344230`, `ros-http-task-base-vtable-functions.c` lines 8398–8442 in both builds. The caller at lines around 6651 passes `bVar1 = (request_state == 8)` as dispatcher argument 3. The dispatcher allows an empty segment only when `param_3 & 1` is set; chunk-prefix formatting is separately gated by request field `+0x668 == 1`. Therefore the final-segment flag is confirmed, but it is not visibly passed as an ordinary formatter argument and does not establish the `%x` value.
 - Added this distinction to §6.6. No new export was used for this finding; it is a more precise reading of the existing Run #70 artifact. Run #71 remains the only pending Ghidra export for the dispatcher instruction sequence.
+
+
+## CONTINUATION UPDATE — chunk prefix `%x` argument resolved from Run #71 instructions (2026-12-20)
+- Run #71 (`50611037545`) completed successfully; artifact `17360412531` contains `launcherV2/assets/engine/e161.bin/ros-http-chunk-dispatch-instructions.tsv` and the matching e173 file.
+- Both dispatchers load segment used length from `[x1 + 0x0c]` into `w2` (e161 `0x02d02564`; e173 `0x02d23380`), then set `x0` to the destination and `x1` to the `%x\r\n` format string before the formatter call (e161 `0x02d025a0`; e173 `0x02d233bc`). No instruction overwrites `x2` between loading the length and the call. Under ARM64 AAPCS64, `x2` is the first variadic argument, so `%x` formats the segment byte length. The two builds match.
+- The final-segment flag remains a separate dispatcher argument saved in `w8`; its low bit permits a zero-length segment. Prefix generation remains gated by request field `+0x668 == 1`. The formatter output is followed by a separate CRLF and sent as a write buffer.
+- The finalizer still only allocates an empty buffer, and the exported dispatcher instructions do not prove literal terminal bytes `0\r\n\r\n`. Keep terminal-chunk behavior unresolved. Updated protocol §6.6 with this distinction; no replacement server/client implementation was added.
+- Run #71 export provenance: commit `dd6e767`, artifact `17360412531`; exporter regression Tests #447 (`50610970244`) passed. No further Ghidra export was started.
