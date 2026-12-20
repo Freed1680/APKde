@@ -1183,3 +1183,8 @@
 - Run #70's decompiled dispatcher confirms the third argument is tested as a final-segment flag, but its call to the `%x\r\n` formatter still appears with only destination and format string in pseudocode. The vararg source is therefore not established; do not assume it is the final flag or that it produces a valid zero chunk.
 - Added a narrow full-function instruction export for e161 `FUN_02d02518` and e173 `FUN_02d23334` to `scripts/ghidra/ExportRosHostResultXrefs.java`, writing `ros-http-chunk-dispatch-instructions.tsv`. Added workflow artifact/required-file coverage and regression assertions in `tests/test_patch_clone_package.py`. Commit `ed1475ee3d4a1af89fe8767e5a55b8c411e55d24`.
 - This only adds exporter coverage; no new Ghidra export has been started. Wait for the push-triggered Tests run to pass, then dispatch one export and inspect the instruction sequence around the formatter call in both builds. Update HANDOFF and protocol doc from the recovered register values only.
+
+
+## CONTINUATION UPDATE — focused chunk-dispatch export tests passed (2026-12-20)
+- Tests #447 (`50610970244`) completed successfully on commit `ed1475ee3d4a1af89fe8767e5a55b8c411e55d24`. The new exporter output path, both build-specific function ranges, and workflow artifact wiring passed regression tests.
+- Run #70 is terminal/success. Exactly one follow-up Ghidra export may now be dispatched for the dispatcher instruction ranges; do not start another export until that run is terminal.
