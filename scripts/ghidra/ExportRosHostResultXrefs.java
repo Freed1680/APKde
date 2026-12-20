@@ -935,12 +935,12 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             // The initializer selects one of two global pointer slots according to *param_2 == -2.
             String[][] tlsCallbackSlots = programName.contains("e161")
                 ? new String[][] {
-                    {"TLS_CALLBACK_DEFAULT", "032c76e8"},
-                    {"TLS_CALLBACK_ALTERNATE", "032c7700"}
+                    {"HTTP_TLS_CALLBACK_DEFAULT", "032c76e8"},
+                    {"HTTP_TLS_CALLBACK_ALTERNATE", "032c7700"}
                 }
                 : new String[][] {
-                    {"TLS_CALLBACK_DEFAULT", "032e9b40"},
-                    {"TLS_CALLBACK_ALTERNATE", "032e9b58"}
+                    {"HTTP_TLS_CALLBACK_DEFAULT", "032e9b40"},
+                    {"HTTP_TLS_CALLBACK_ALTERNATE", "032e9b58"}
                 };
             for (String[] callbackSlot : tlsCallbackSlots) {
                 Address slotAddress = toAddr(callbackSlot[1]);
