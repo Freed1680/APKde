@@ -413,7 +413,7 @@ The following is a safe decomposition of the observed contract, not a claim that
 
 
 
-## 12. Core Protocol client architecture and implementation boundary
+## 11. Core Protocol client architecture and implementation boundary
 
 This section defines a client-side implementation architecture from the recovered native behavior. It is not a replacement-server specification and does not claim that unresolved transport bytes or runtime credentials are known.
 
@@ -456,7 +456,7 @@ This section defines a client-side implementation architecture from the recovere
 - Whether the engine-specific TLS profile immediate words identify protocol versions; no version label is assigned here.
 
 The architecture above is sufficient to begin modular client implementation and unit testing, but it is not sufficient to claim drop-in wire compatibility. The compatibility gate is differential evidence, not completion of the module skeleton.
-## 11. Evidence provenance
+## 12. Evidence provenance
 
 - **LauncherV2 identity / payloads:** Analyze Single APK Run #29 (49731474249); V2 SHA-256 and e161/e173 payload provenance recorded in HANDOFF.txt.
 - **CreateTicketSc3 request fields and POST/form config:** Run #45 (50350938989), artifact 17252381225; e161 slot 24/25/26 at FUN_02d848a8 / FUN_02dcce14 / FUN_02d85a1c and e173 at FUN_02da56c4 / FUN_02deeba8 / FUN_02da6838.
