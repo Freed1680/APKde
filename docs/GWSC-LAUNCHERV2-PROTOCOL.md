@@ -417,7 +417,7 @@ The following is a safe decomposition of the observed contract, not a claim that
 
 This section defines a client-side implementation architecture from the recovered native behavior. It is not a replacement-server specification and does not claim that unresolved transport bytes or runtime credentials are known.
 
-### 12.1 Module boundaries
+### 11.1 Module boundaries
 
 1. **Transaction descriptor layer** — declares endpoint, method selector, service index, Authorization policy, Content-Type policy, serializer, and response handler. Keep task-specific decisions in descriptors; do not infer them from endpoint names. Confirmed examples: HeartBeat = POST/GSTOKEN, GetCatalog = GET/RSACCESS, SessionRestart = POST/RSACCESS, GetBalance = POST/GSTOKEN on the normal non-guarded path.
 2. **Request model / URL composer** — composes scheme, host, path, and optional port as separate values. The generic compositor supports `http`/`https`; GameTransactions path template is `<rlTitleId-prefix>/<rlTitleId-version>/GamePlayServices/GameTransactions.asmx/<endpoint>`. The concrete prefix/version and runtime host/token values must remain configuration/runtime inputs.
@@ -428,7 +428,7 @@ This section defines a client-side implementation architecture from the recovere
 7. **Response pipeline** — first buffers response bytes and parses HTTP status/headers/transfer framing; then routes the response body to the task-specific parser. Base GameTransactions response parsing requires `Status`, and non-success requires `ResponseCode`; HeartBeat reads `timeIntervalSec`, GetBalance optionally reads `playerBalance`/`inventoryItems`, and GetCatalog has a distinct `Error`/raw-buffer validation path.
 8. **Session and Access Info state** — keep service-indexed host, port, id, service token, readiness state, and session token as separate fields. `RSACCESS` and `GSTOKEN` are distinct policies. Do not merge them into one generic token field.
 
-### 12.2 Suggested internal contracts
+### 11.2 Suggested internal contracts
 
 - `TransactionDescriptor`: `endpoint`, `method`, `serviceIndex`, `authorizationPolicy`, `contentTypePolicy`, `serializeRequest(state)`, `parseResponse(status, headers, body, sessionState)`.
 - `Request`: `scheme`, `host`, `port`, `path`, `headers`, `bodySegments`, `transferMode`, `timeout`.
@@ -436,7 +436,7 @@ This section defines a client-side implementation architecture from the recovere
 - `Transport`: `connect(endpoint)`, `write(bytes)`, `read(maxBytes)`, `cancel(operationId)`; completion/error callbacks must preserve partial-write offsets and retry/backpressure states.
 - `Response`: `httpStatus`, normalized headers, transfer-decoded body bytes, and parser result. Keep HTTP transport errors distinct from GameTransactions `Status`/`ResponseCode` errors.
 
-### 12.3 Implementation order and acceptance gates
+### 11.3 Implementation order and acceptance gates
 
 1. Implement pure request-model and URL/header composition tests using only confirmed literals/templates; no network dependency.
 2. Implement Rson and form-field codecs as separate modules. Add golden tests only for byte sequences directly supported by recovered helper behavior; mark string escaping and final GameTransactions wire bytes as unresolved fixtures.
@@ -446,7 +446,7 @@ This section defines a client-side implementation architecture from the recovere
 6. Implement TLS compatibility only after identifying the callback target functions and capturing reference traffic. Verify record framing, handshake, retry semantics, and close behavior before claiming compatibility.
 7. Run differential tests across both e161 and e173 profiles. A module is compatible only when method, URL, headers, body bytes, response handling, and error behavior match observed fixtures.
 
-### 12.4 Explicitly unresolved; do not guess
+### 11.4 Explicitly unresolved; do not guess
 
 - Actual function addresses and bodies behind the TLS callback global slots listed in §6.6; their pointer selection condition is known, but their socket-I/O behavior is not.
 - Concrete `rlTitleId` prefix/version values and runtime host/port/token values.
