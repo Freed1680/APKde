@@ -1167,5 +1167,5 @@
 
 ## CONTINUATION UPDATE — callback pointer export test green; Run #70 dispatched (2026-12-20)
 - Tests #446 (`50604613192`) passed on commit `b8a83671d1998fd31958907abf025d1af26831ea`; the callback label assertions now match the exporter output labels.
-- Dispatched exactly one follow-up Ghidra export, Run #70 (`50604653506`), on `main` using `export-ros-option-xrefs.yml`. It is in progress. This run reads the four global callback pointer slots and decompile executable targets when Ghidra resolves them.
+- Dispatched exactly one follow-up Ghidra export, Run #70 (`50604653506`), on `main` using `export-ros-option-xrefs.yml`. It is in progress. This run reads the four global callback pointer slots and attempts to decompile executable targets when Ghidra resolves them.
 - Do not dispatch another export while Run #70 is queued/running. After completion, inspect pointer values and target bodies; if targets resolve, update §6.6 and §11, then read back both docs and HANDOFF.
