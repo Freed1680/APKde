@@ -1220,6 +1220,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d06af0", "HTTP_PENDING_OP_INIT_QUEUE_SETUP"},
                     {"02d06bbc", "HTTP_WORKER_INIT_COORDINATOR_SETUP"},
                     {"007e9dec", "GETCATALOG_BODY_PREDICATE"},
+                    {"0292868c", "GETCATALOG_RAW_CATALOG_VALIDATOR"},
                     {"007f9274", "RSON_STRING_FORMAT_WRAPPER"}
                   }
                 : new String[][] {
@@ -1265,6 +1266,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d2790c", "HTTP_PENDING_OP_INIT_QUEUE_SETUP"},
                     {"02d279d8", "HTTP_WORKER_INIT_COORDINATOR_SETUP"},
                     {"007f000c", "GETCATALOG_BODY_PREDICATE"},
+                    {"029467c8", "GETCATALOG_RAW_CATALOG_VALIDATOR"},
                     {"007ff494", "RSON_STRING_FORMAT_WRAPPER"}
                   };
             for (String[] targetInfo : focusedTargets) {

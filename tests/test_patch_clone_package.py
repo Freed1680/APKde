@@ -356,6 +356,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('targetFunction.getName().startsWith("_INIT_")', source)
         self.assertIn("FOCUSED_TARGET_REFERENCE_ONLY", source)
         self.assertIn("RsonWriter_WriteNamedValueString", source)
+        self.assertIn('{"0292868c", "GETCATALOG_RAW_CATALOG_VALIDATOR"}', source)
+        self.assertIn('{"029467c8", "GETCATALOG_RAW_CATALOG_VALIDATOR"}', source)
         self.assertIn("RsonWriter_ContainerStart", source)
         self.assertIn('new File(parent, "ros-http-pending-op-xrefs.tsv")', source)
         self.assertIn('new File(parent, "ros-http-pending-op-xref-functions.c")', source)
