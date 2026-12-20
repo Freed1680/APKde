@@ -1193,3 +1193,8 @@
 ## CONTINUATION UPDATE — chunk-dispatch instruction export Run #71 queued (2026-12-20)
 - Dispatched exactly one `export-ros-option-xrefs.yml` run on `main`: Run #71 (`50611037545`), queued. The run exports complete instruction ranges for e161 `FUN_02d02518` and e173 `FUN_02d23334` to `ros-http-chunk-dispatch-instructions.tsv`.
 - Do not dispatch another Ghidra export while Run #71 is queued/running. Once terminal, inspect both callsites at the formatter call and determine which register supplies the `%x` vararg; preserve uncertainty if disassembly does not prove it.
+
+
+## CONTINUATION UPDATE — Rson string formatter wrapper evidence corrected (2026-12-20)
+- Re-inspected Run #70 artifact `17357344230`: e161 `FUN_007f9274` and e173 `FUN_007ff494` both have `RESULT_FLOW_DECOMPILE_OK` and are present near the end of `ros-http-task-base-vtable-functions.c`. Each decompiles only as a one-argument prototype with body `rage::vformatf_n(); return param_1;`; the decompiler omits the variadic argument list and call arguments.
+- Corrected §6.4 wording: the wrapper has been decompiled, but not enough to establish `rage::vformatf_n` internals, Rson string escaping, or final body bytes. This is a documentation correction, not new runtime evidence. Run #70 provenance remains the source.
