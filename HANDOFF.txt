@@ -1202,7 +1202,7 @@
 
 ## CONTINUATION UPDATE — chunk dispatcher flag semantics confirmed from Run #70 pseudocode (2026-12-20)
 - Re-read Run #70 artifact `17357344230`, `ros-http-task-base-vtable-functions.c` lines 8398–8442 in both builds. The caller at lines around 6651 passes `bVar1 = (request_state == 8)` as dispatcher argument 3. The dispatcher allows an empty segment only when `param_3 & 1` is set; chunk-prefix formatting is separately gated by request field `+0x668 == 1`. Therefore the final-segment flag is confirmed, but it is not visibly passed as an ordinary formatter argument and does not establish the `%x` value.
-- Added this distinction to §6.6. No new export was used for this finding; it is a more precise reading of the existing Run #70 artifact. Run #71 remains the only pending Ghidra export for the dispatcher instruction sequence.
+- Added this distinction to §6.6. No new export was used for this finding; it is a more precise reading of the existing Run #70 artifact. At the time of this note, Run #71 was still pending; its later successful instruction export and resolved `%x` argument are recorded in the continuation update below.
 
 
 ## CONTINUATION UPDATE — chunk prefix `%x` argument resolved from Run #71 instructions (2026-12-20)
