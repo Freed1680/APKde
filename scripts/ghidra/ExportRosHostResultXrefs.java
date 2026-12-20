@@ -1291,6 +1291,39 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     decompile(targetFunction, targetInfo[1], funcs, emitted);
                 }
             }
+            // Recover the response-code-to-transaction-event mapper by both function
+            // and full symbol names; its address differs between the e161/e173 payloads.
+            int responseErrorMapperCount = 0;
+            FunctionIterator responseErrorFunctions = currentProgram.getFunctionManager().getFunctions(true);
+            while (responseErrorFunctions.hasNext() && !monitor.isCancelled()) {
+                Function function = responseErrorFunctions.next();
+                if (function.getName().contains("GetTransactionEventErrorCode")) {
+                    println("HTTP_RESPONSE_ERROR_CODE_MAPPER_FOUND function=" + function.getName()
+                        + " address=" + function.getEntryPoint());
+                    decompile(function, "HTTP_RESPONSE_ERROR_CODE_MAPPER", funcs, emitted);
+                    responseErrorMapperCount++;
+                }
+            }
+            SymbolIterator responseErrorSymbols = currentProgram.getSymbolTable().getAllSymbols(true);
+            while (responseErrorSymbols.hasNext() && !monitor.isCancelled()) {
+                Symbol symbol = responseErrorSymbols.next();
+                String fullName = symbol.getName(true);
+                if (!fullName.contains("GetTransactionEventErrorCode")) continue;
+                println("HTTP_RESPONSE_ERROR_CODE_MAPPER_SYMBOL " + fullName
+                    + " address=" + symbol.getAddress());
+                Function function = currentProgram.getFunctionManager().getFunctionAt(symbol.getAddress());
+                if (function == null) {
+                    function = currentProgram.getFunctionManager().getFunctionContaining(symbol.getAddress());
+                }
+                if (function != null) {
+                    decompile(function, "HTTP_RESPONSE_ERROR_CODE_MAPPER_SYMBOL", funcs, emitted);
+                    responseErrorMapperCount++;
+                }
+            }
+            println("HTTP_RESPONSE_ERROR_CODE_MAPPER_TARGET_COUNT " + responseErrorMapperCount);
+            if (responseErrorMapperCount == 0) {
+                funcs.write("\\n/* HTTP_RESPONSE_ERROR_CODE_MAPPER_NOT_FOUND */\\n");
+            }
             File httpProtocolConstantsOutput = new File(parent, "ros-http-protocol-constants.tsv");
             try (BufferedWriter constants = new BufferedWriter(
                     new FileWriter(httpProtocolConstantsOutput, StandardCharsets.UTF_8))) {
