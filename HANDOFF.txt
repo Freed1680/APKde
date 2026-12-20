@@ -1121,3 +1121,10 @@
 - Run #66 (`50519357505`) completed successfully; artifact `17322328016` confirms e161 `FUN_00b8a150` / e173 `FUN_00b9037c` are `rage::vformatf_n` wrappers for the `%x\\r\\n` chunk prefix. The `%x` argument remains unresolved. The full `rlInit` caller instruction ranges are exported (7,510 e161 / 7,512 e173), but both large caller decompilations timed out and source-struct population is still unknown. Protocol §6.6 records the verified formatter behavior (commit `abfa15bf3e0907e1ea5fcc98a72731b248e167a8`).
 - Added focused TLS connection object targets to `scripts/ghidra/ExportRosHostResultXrefs.java`: e161 init `FUN_02e80194`, cleanup `FUN_02e82d58`; e173 init `FUN_02ea224c`, cleanup `FUN_02ea4e10`. Tests #440 (`50583546233`) and #441 (`50583551353`) both completed successfully on commit `dbe522c`.
 - Run #67 (`50583597938`) was dispatched once on `main` to decompile those four targets using the cached V2 Ghidra projects. Latest checked status: queued; no artifact yet. Do not start another Ghidra export while #67 is queued/running. Next inspect constructor/cleanup bodies for initialization or assignment of TLS object callback `+0x58`.
+
+
+## CONTINUATION UPDATE — TLS context factory export dispatched (2026-12-20)
+- Tests #442 (`50595879721`) and #443 (`50595882596`) both completed successfully on main commit `218373088bc1039e6be19bce666585b32952b7d5`; exporter assertions for the four TLS context targets are green.
+- Dispatched exactly one follow-up Ghidra export, Run #68 (`50596051254`), using `export-ros-option-xrefs.yml` on `main`. It is currently queued. Target set: e161 TLS context factory `FUN_02e7bbd0`, profile data loader `FUN_02e7d008`; e173 factory `FUN_02e9dc88`, profile loader `FUN_02e9f0c0`. No artifact is available yet.
+- The immediate protocol-design work remains evidence-led: first resolve how TLS context `+0xb8` is initialized, then document stable client-side protocol boundaries separately from unresolved transport details. Do not implement a replacement server or infer unknown wire behavior.
+- Next action: inspect Run #68 artifact when it completes; do not dispatch another Ghidra export while it is queued/running.
