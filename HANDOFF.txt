@@ -1153,3 +1153,9 @@
 - Protocol doc commit: `72efc54d923802ba5ccefbfde4eabf142fcef8f8`. The doc-only change does not alter runtime code. Tests #444 (`50602031399`) passed for the exporter changes; no additional test run is required solely for this documentation update.
 - Core Protocol architecture is now specified sufficiently to start modular client implementation and unit/golden testing. It is not yet drop-in compatible: callback targets, final Rson bytes/escaping, chunk terminator, runtime `rlTitleId`, and live differential fixtures remain open.
 - This phase's requested architecture/specification work is complete. If continuing RE, next highest-value narrow target is the four TLS callback global pointer slots in e161/e173, followed by a captured native request/response differential fixture. Do not implement a replacement server or claim full compatibility.
+
+
+## CONTINUATION UPDATE — TLS callback target pointer export added (2026-12-20)
+- The callback source slots are now known, so exporter logic was extended to read the pointer value at each slot, resolve its executable target, and decompile that target when possible: e161 `032c76e8` (default) / `032c7700` (alternate); e173 `032e9b40` (default) / `032e9b58` (alternate). This reuses the existing function-pointer resolution pattern already used for transaction token predicates.
+- Added exporter assertions in `tests/test_patch_clone_package.py`. Commit `094c8dc3cbcb7b0673bc08c7649f1fc6c734112c`; Tests run expected from this push and must complete before another Ghidra export.
+- Next action: poll the test run; if green, dispatch one Ghidra export and inspect callback pointer values/target bodies. Do not start another export until any queued/running export is terminal.
