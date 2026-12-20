@@ -930,6 +930,46 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     decompile(predicate, "TRANSACTION_TOKEN_PREDICATE_" + predicateSlot[0], funcs, emitted);
                 }
             }
+
+            // Resolve the callback function pointers installed in TLS context +0xb8.
+            // The initializer selects one of two global pointer slots according to *param_2 == -2.
+            String[][] tlsCallbackSlots = programName.contains("e161")
+                ? new String[][] {
+                    {"TLS_CALLBACK_DEFAULT", "032c76e8"},
+                    {"TLS_CALLBACK_ALTERNATE", "032c7700"}
+                }
+                : new String[][] {
+                    {"TLS_CALLBACK_DEFAULT", "032e9b40"},
+                    {"TLS_CALLBACK_ALTERNATE", "032e9b58"}
+                };
+            for (String[] callbackSlot : tlsCallbackSlots) {
+                Address slotAddress = toAddr(callbackSlot[1]);
+                long pointer = currentProgram.getMemory().getLong(slotAddress);
+                Address callbackAddress = toAddr(Long.toUnsignedString(pointer, 16));
+                Function callback = currentProgram.getFunctionManager().getFunctionAt(callbackAddress);
+                if (callback == null) callback = currentProgram.getFunctionManager().getFunctionContaining(callbackAddress);
+                if (callback == null) {
+                    ghidra.program.model.mem.MemoryBlock callbackBlock = currentProgram.getMemory().getBlock(callbackAddress);
+                    if (callbackBlock != null && callbackBlock.isExecute()) {
+                        try {
+                            callback = createFunction(callbackAddress, null);
+                        } catch (Exception ex) {
+                            println("HTTP_TLS_CALLBACK_FORCE_FUNCTION_FAILED " + callbackSlot[0] + " " + ex.getMessage());
+                        }
+                    }
+                }
+                println("HTTP_TLS_CALLBACK_SLOT " + callbackSlot[0] + " slot=" + slotAddress +
+                    " pointer=0x" + Long.toUnsignedString(pointer, 16) + " function=" +
+                    (callback == null ? "<no_function>" : callback.getName()));
+                if (callback == null) {
+                    funcs.write("\\n/* HTTP_TLS_CALLBACK_MISSING " + callbackSlot[0] + " slot=" + slotAddress +
+                        " pointer=0x" + Long.toUnsignedString(pointer, 16) + " */\\n");
+                } else {
+                    funcs.write("\\n/* HTTP_TLS_CALLBACK " + callbackSlot[0] + " slot=" + slotAddress +
+                        " target=" + callbackAddress + " */\\n");
+                    decompile(callback, "HTTP_TLS_CALLBACK_" + callbackSlot[0], funcs, emitted);
+                }
+            }
         }
         println("TRANSACTION_SPECIFIC_FUNCTIONS_EXPORTED " + transactionSpecificFunctionOutput.getAbsolutePath());
 
