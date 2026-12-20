@@ -307,6 +307,7 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             '"02d02518"', '"02d23334"', '"02d01a10"', '"02d2282c"',
             '"00b8a150"', '"00b9037c"',
             '"02e8ba98"', '"02eadb50"', '"02e8bdc8"', '"02eade80"',
+            '"02e80194"', '"02ea224c"', '"02e82d58"', '"02ea4e10"',
             '"02d22228"', '"02d222a8"', '"02d2215c"',
             '"02d43044"', '"02d430c4"', '"02d42f78"',
             '"02d06ab4"', '"02d06af0"', '"02d06bbc"',
@@ -329,6 +330,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("HTTP_TLS_WRITE_FEED", source)
         self.assertIn("HTTP_TLS_WRITE_FLUSH", source)
         self.assertIn("HTTP_TLS_READ_DECODE", source)
+        self.assertIn("HTTP_TLS_CONNECTION_OBJECT_INIT", source)
+        self.assertIn("HTTP_TLS_CONNECTION_OBJECT_CLEANUP", source)
         self.assertIn("HTTP_CHUNK_END_PREFIX", source)
         self.assertIn("exportCStringBytes", source)
         self.assertIn("HTTP_BODY_SEGMENT_DISPATCH", source)
