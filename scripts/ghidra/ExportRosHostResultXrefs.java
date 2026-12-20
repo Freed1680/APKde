@@ -1024,6 +1024,16 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 exportFunctionInstructionRange("0259e1fc", "0259ee00", "RL_INIT_CALLER_FULL_E173", instructions);
             }
         }
+        File httpChunkDispatchInstructions = new File(parent, "ros-http-chunk-dispatch-instructions.tsv");
+        try (BufferedWriter instructions = new BufferedWriter(
+                new FileWriter(httpChunkDispatchInstructions, StandardCharsets.UTF_8))) {
+            instructions.write("program\tlabel\taddress\tinstruction\n");
+            if (programName.contains("e161")) {
+                exportFunctionInstructionRange("02d02518", "02d02660", "HTTP_CHUNK_DISPATCH_E161", instructions);
+            } else {
+                exportFunctionInstructionRange("02d23334", "02d2347c", "HTTP_CHUNK_DISPATCH_E173", instructions);
+            }
+        }
 
         // Export the low-level helpers used by the recovered GameTransactions RsonWriter
         // serializers. Inspect their bodies before asserting any wire encoding (e.g. JSON).
