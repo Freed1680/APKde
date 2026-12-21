@@ -8,7 +8,7 @@
 - SHA-256: 913f56e3fe0b5f45d5e890fef6fb0d1fa0b2f844369e9795b23e097ab467304d.
 - Package: com.rockstarport.gtav; one DEX file (DEX 039), 212 classes.
 - Analyze Single run #31: 50769352654, completed successfully.
-- Artifacts: AnalysisReport 17423759203; JADX-Java-Source 17423727777; ModifiedProject 17423789166; CleanSourceProject 17424326218.
+- Artifacts: AnalysisReport 17423759203; JADX-Java-Source 17423727777; ModifiedProject 17423789166; CleanSourceProject 17424326218. Ghidra 12.2 JNI export Run #2 (50772921444), artifact 17425117625 (2,240 decompiled functions, zero decompile failures); focused function extraction Run #3 (50774224340), artifact 17426431948 (34 requested targets extracted); endpoint decode Run #2 (50774808473), artifact 17425929602 (Ghidra image base resolved to 0x100000; both decoded URLs validated as HTTPS).
 - Native libraries: libgtacompat.so 867,408 bytes, SHA-256 cf97f498234e4f267d40d0a62ec19a799e4a1fc4a6aba9f8df05dc5012b656d5, 61 JNI exports; libgta5.so 57,665,344 bytes, SHA-256 71a2f6a0645e012fef040257aa88397624c5a303aff5012c82cbb9a4af9ce770, stripped, one dynamic export and 627 dynamic imports.
 - The native string inventory counted 144,837 strings in libgta5.so, but the current exporter retained only the first 25,000. The complete 3,184 strings from libgtacompat.so were retained. Negative search results from the truncated libgta5.so inventory are not proof that a string is absent from the binary.
 - Static analysis only. No device execution, packet capture or live request/response fixture was obtained.
@@ -29,7 +29,7 @@ Evidence: JADX sources/com/macport/gtav/KeyGateOverlay.java; native declarations
 - Unregistered-device flow: POST to endpoint index 3 with nativeBuildPayload(2, "", timestamp), 15,000 ms.
 - nativeProcessResponse(response, mode) produces a tab-delimited result consumed by Java. The Java handler treats field 1 equal to 1 as success; additional fields provide message/account display text. In the unregistered flow, mode 1 result starting with 4 followed by a tab triggers a notification path.
 
-### 2.2 Native boundary and unresolved fields
+### 2.2 Native boundary and endpoint map
 
 JNI functions exported from libgtacompat.so include:
 - KeyGateOverlay.nativeKeyInit
@@ -138,8 +138,8 @@ No matching GamePlayServices, GameTransactions.asmx, UpdateData, RSACCESS or GST
 
 ## 6. Next evidence required
 
-1. Review Ghidra decompilation of V3 libgtacompat.so JNI functions to resolve KeyGate URL index mapping, payload builder and response parser.
+1. Remaining KeyGate unknowns are the exact final request-string component separators/order and timestamp placement, visitor-ID derivation, the accepted 13-byte response status literal, and decrypted live config field values. No request/response fixture was obtained.
 2. If exact Rockstar wire compatibility must be decided, decompile targeted V3 libgta5.so GameTransaction functions and compare request path/auth/body/framing call paths against V2. The V3 engine is a stripped 57.7 MB binary; this is a separate, heavier target from the small JNI bridge.
 3. Obtain a native request/response fixture or controlled runtime capture before claiming full byte-for-byte compatibility.
 
-**Status:** V3 Android Java HTTP paths are statically recovered to the method/header/path layer. The native KeyGate payload/config layer and exact V3-versus-V2 GameTransactions wire equivalence remain unresolved. No V2 implementation was changed.
+**Status:** V3 KeyGate URLs and the native PBKDF2/AES/HMAC envelope structures are statically recovered; Cloud Save paths and body/header behavior are recovered from Java. Exact final KeyGate request-string layout and live config values remain partly unresolved. The V3 Rockstar GameTransactions subsystem is confirmed present, but exact V2/V3 wire equivalence remains unproven. No V2 implementation was changed.
