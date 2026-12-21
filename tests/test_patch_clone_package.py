@@ -415,6 +415,21 @@ class GhidraExportWorkflowTests(unittest.TestCase):
                 workflow,
             )
             self.assertIn(
+        required_lines = workflow.splitlines()
+        init_line = next(
+            line for line in required_lines
+            if "ros-getcatalog-queue-init-instructions.tsv" in line
+            and line.strip().startswith('"$out/')
+        )
+        self.assertTrue(init_line.endswith("\\"))
+        self.assertFalse(init_line.endswith("\\\\"))
+        vtable_line = next(
+            line for line in required_lines
+            if "ros-getcatalog-work-item-vtable.tsv" in line
+            and line.strip().startswith('"$out/')
+        )
+        self.assertTrue(vtable_line.endswith("\\"))
+        self.assertFalse(vtable_line.endswith("\\\\"))
                 f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-work-item-vtable-functions.c",
                 workflow,
             )

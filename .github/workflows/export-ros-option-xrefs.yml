@@ -138,8 +138,8 @@ jobs:
               "$out/ros-http-pending-op-xref-functions.c" \
               "$out/ros-getcatalog-queue-xrefs.tsv" \
               "$out/ros-getcatalog-queue-xref-functions.c" \
-              "$out/ros-getcatalog-queue-init-instructions.tsv" \\
-              "$out/ros-getcatalog-work-item-vtable.tsv" \\
+              "$out/ros-getcatalog-queue-init-instructions.tsv" \
+              "$out/ros-getcatalog-work-item-vtable.tsv" \
               "$out/ros-getcatalog-work-item-vtable-functions.c"; do
               if [[ ! -s "$required" ]]; then
                 echo "::error::Expected Ghidra export output missing or empty: $required"
