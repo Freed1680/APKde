@@ -48,6 +48,8 @@ jobs:
           nm -D --defined-only "$so" > analysis/v3/libgtacompat/dynamic-exports.txt
 
       - name: Download pinned Ghidra 12.2
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           asset='ghidra_12.2_PUBLIC_20261016.zip'
