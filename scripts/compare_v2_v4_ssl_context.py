@@ -219,6 +219,105 @@ def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
         "disassembly": disassembly_parts,
     }
 
+def scan_context_field_offsets(path: Path, md, offsets=(0x99, 0x9b), max_hits=5000):
+    """Scan executable AArch64 code for direct memory operands at context field offsets."""
+    image = path.read_bytes()
+    loads, map_va, symbols, relocated, relocation_types, sections = parse_elf(image)
+    function_symbols = [
+        s for s in symbols
+        if s["type"] == 2 and s["size"] > 0 and s["value"] > 0
+    ]
+    function_symbols.sort(key=lambda s: (s["value"], -s["size"], s["name"]))
+    starts = [s["value"] for s in function_symbols]
+    hits = []
+    grouped = {}
+
+    def owners_at(pc):
+        from bisect import bisect_right
+        idx = bisect_right(starts, pc) - 1
+        owners = []
+        seen = set()
+        for j in range(idx, max(-1, idx - 24), -1):
+            sym = function_symbols[j]
+            if sym["value"] <= pc < sym["value"] + sym["size"]:
+                key = (sym["value"], sym["size"], sym["name"])
+                if key not in seen:
+                    owners.append(sym)
+                    seen.add(key)
+        return owners
+
+    for seg in loads:
+        if not (seg["flags"] & 1) or seg["filesz"] < 4:
+            continue
+        file_start = seg["offset"]
+        file_end = min(len(image), file_start + seg["filesz"])
+        code = image[file_start:file_end]
+        va_start = seg["vaddr"]
+        for insn in md.disasm(code, va_start):
+            mem_ops = [
+                operand for operand in insn.operands
+                if operand.type == 3 and operand.mem.disp in offsets
+            ]
+            if not mem_ops:
+                continue
+            owners = owners_at(insn.address)
+            owner_names = [owner["name"] for owner in owners[:8]]
+            owner = owners[0] if owners else None
+            for operand in mem_ops:
+                base = insn.reg_name(operand.mem.base)
+                access = (
+                    "read" if insn.mnemonic.startswith(("ldr", "ldur", "ldp", "ldnp"))
+                    else "write" if insn.mnemonic.startswith(("str", "stur", "stp", "stnp"))
+                    else "other"
+                )
+                row = {
+                    "pc": hex(insn.address),
+                    "instruction": insn.bytes.hex(),
+                    "mnemonic": insn.mnemonic,
+                    "operands": insn.op_str,
+                    "field_offset": hex(operand.mem.disp),
+                    "base_register": base,
+                    "access": access,
+                    "function": None if owner is None else owner["name"],
+                    "function_address": None if owner is None else hex(owner["value"]),
+                    "function_size": None if owner is None else owner["size"],
+                    "function_aliases": owner_names,
+                }
+                if len(hits) < max_hits:
+                    hits.append(row)
+                if owner is not None:
+                    key = (owner["value"], owner["size"], owner["name"])
+                    group = grouped.setdefault(key, {
+                        "address": hex(owner["value"]),
+                        "size": owner["size"],
+                        "names": [],
+                        "access_counts": {},
+                    })
+                    if owner["name"] not in group["names"]:
+                        group["names"].append(owner["name"])
+                    count_key = f'{row["field_offset"]}:{access}'
+                    group["access_counts"][count_key] = group["access_counts"].get(count_key, 0) + 1
+
+    function_rows = []
+    for (address, size, name), group in sorted(grouped.items()):
+        fileoff, _ = map_va(address)
+        code = image[fileoff:fileoff + size] if fileoff is not None else b""
+        group["sha256"] = hashlib.sha256(code).hexdigest() if code else None
+        function_rows.append(group)
+    return {
+        "path": str(path),
+        "sha256": hashlib.sha256(image).hexdigest(),
+        "scanned_executable_bytes": sum(seg["filesz"] for seg in loads if seg["flags"] & 1),
+        "target_offsets": [hex(x) for x in offsets],
+        "hit_count_total": sum(sum(g["access_counts"].values()) for g in function_rows),
+        "hit_count_exported": len(hits),
+        "hit_truncated": (
+            sum(sum(g["access_counts"].values()) for g in function_rows) > len(hits)
+        ),
+        "hits": hits,
+        "functions": function_rows,
+    }
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--v2", required=True, type=Path)
@@ -271,6 +370,32 @@ def main():
         extra_function_specs=extra_specs,
     )
 
+    # The two factories write different mode bits into context fields +0x99/+0x9b.
+    # Scan both complete executable images for every direct access to those fields.
+    v2_field_accesses = scan_context_field_offsets(args.v2, md)
+    v4_field_accesses = scan_context_field_offsets(args.v4, md)
+    v2_field_functions = {
+        (fn["address"], fn["size"]): fn for fn in v2_field_accesses["functions"]
+    }
+    v4_field_functions = {
+        (fn["address"], fn["size"]): fn for fn in v4_field_accesses["functions"]
+    }
+    field_function_comparisons = []
+    for key in sorted(set(v2_field_functions) & set(v4_field_functions)):
+        fn2 = v2_field_functions[key]
+        fn4 = v4_field_functions[key]
+        field_function_comparisons.append({
+            "address": key[0],
+            "size": key[1],
+            "names_v2": fn2["names"],
+            "names_v4": fn4["names"],
+            "access_counts_v2": fn2["access_counts"],
+            "access_counts_v4": fn4["access_counts"],
+            "sha256_v2": fn2["sha256"],
+            "sha256_v4": fn4["sha256"],
+            "byte_identical": fn2["sha256"] is not None and fn2["sha256"] == fn4["sha256"],
+        })
+
     v2_getter_targets = {
         getter["pointer_getter"].get("target")
         for getter in v2["get_ssl_ctx_getters"]
@@ -311,6 +436,11 @@ def main():
         "v2": v2,
         "v4": v4,
         "cross_build_function_comparisons": cross_build_function_comparisons,
+        "context_field_accesses": {
+            "v2": v2_field_accesses,
+            "v4": v4_field_accesses,
+        },
+        "context_field_function_comparisons": field_function_comparisons,
         "symbol_presence_comparison": {
             name: {
                 "v2": any(name in symbol["name"] for symbol in v2["symbols"]),
@@ -346,6 +476,12 @@ def main():
     for label, build in (("v2", v2), ("v4", v4)):
         text = "\n\n".join(build["disassembly"])
         (args.out / f"{label}-ssl-init-disassembly.txt").write_text(text + ("\n" if text else ""))
+    (args.out / "context-field-accesses.json").write_text(
+        json.dumps(report["context_field_accesses"], indent=2) + "\n"
+    )
+    (args.out / "context-field-function-comparisons.json").write_text(
+        json.dumps(field_function_comparisons, indent=2) + "\n"
+    )
 
     summary = {
         "v2_sha256": v2["sha256"],
@@ -361,6 +497,11 @@ def main():
         "v2_relevant_functions": len(v2["relevant_functions"]),
         "v4_relevant_functions": len(v4["relevant_functions"]),
         "cross_build_function_comparisons": cross_build_function_comparisons,
+        "context_field_accesses_v2": v2_field_accesses["hit_count_total"],
+        "context_field_accesses_v4": v4_field_accesses["hit_count_total"],
+        "context_field_functions_v2": len(v2_field_accesses["functions"]),
+        "context_field_functions_v4": len(v4_field_accesses["functions"]),
+        "context_field_function_comparisons": field_function_comparisons,
     }
     (args.out / "ssl-init-run-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))
