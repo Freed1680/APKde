@@ -406,6 +406,8 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn('programName.contains("e161") ? "03275dd0" : "03297f28"', source)
         self.assertIn("ros-getcatalog-work-item-vtable.tsv", source)
         self.assertIn("ros-getcatalog-work-item-vtable-functions.c", source)
+        self.assertIn(r'tableWriter.write("program\tvtable_address_point', source)
+        self.assertIn("for (int slot = -2; slot < 17; slot++)", source)
         for payload in ("e161", "e173"):
             self.assertIn(
                 f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-work-item-vtable.tsv",
