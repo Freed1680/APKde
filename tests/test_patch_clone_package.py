@@ -415,6 +415,9 @@ class GhidraExportWorkflowTests(unittest.TestCase):
                 workflow,
             )
             self.assertIn(
+                f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-work-item-vtable-functions.c",
+                workflow,
+            )
         required_lines = workflow.splitlines()
         init_line = next(
             line for line in required_lines
@@ -430,9 +433,6 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         )
         self.assertTrue(vtable_line.endswith("\\"))
         self.assertFalse(vtable_line.endswith("\\\\"))
-                f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-work-item-vtable-functions.c",
-                workflow,
-            )
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
