@@ -1,0 +1,80 @@
+name: Export Launcher V3 GameTransaction Xrefs
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single run containing launcherV3 ModifiedProject'
+        required: true
+        default: '50769352654'
+      artifact_name:
+        description: 'Artifact containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download V3 engine library
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked analysis/v3/libgta5 logs/ghidra tools
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/lib/arm64-v8a/libgta5.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V3 libgta5.so not found"; exit 1; }
+          echo "V3_GAME_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee analysis/v3/libgta5/source.sha256
+          readelf -h -d -W "$so" > analysis/v3/libgta5/elf-metadata.txt
+          strings -a -n 5 -t x "$so" > analysis/v3/libgta5/full-strings-with-offsets.txt
+          grep -Ei 'GameTransaction|netGameTransaction|ApplyServiceTokenHeader|Authorization|Content-Length|Transfer-Encoding|GamePlayServices|GameTransactions\\.asmx|RSACCESS|GSTOKEN|TransactionNonce|RsonWriter|application/text|UpdateData|GetCatalog' analysis/v3/libgta5/full-strings-with-offsets.txt > analysis/v3/libgta5/protocol-string-hits.txt || true
+          echo "V3_GAME_STRINGS_TOTAL=$(wc -l < analysis/v3/libgta5/full-strings-with-offsets.txt)" >> "$GITHUB_ENV"
+          echo "V3_GAME_STRING_HITS=$(wc -l < analysis/v3/libgta5/protocol-string-hits.txt)" >> "$GITHUB_ENV"
+          sed -n '1,160p' analysis/v3/libgta5/protocol-string-hits.txt
+      - name: Install pinned Ghidra 12.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset='ghidra_12.2_PUBLIC_20261016.zip'
+          tag='Ghidra_12.2_build'
+          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
+          gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+          echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+          unzip -q "tools/$asset" -d tools/ghidra
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless missing"; exit 1; }
+          echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
+      - name: Analyze and decompile targeted V3 GameTransaction string consumers
+        run: |
+          set -euo pipefail
+          project="$GITHUB_WORKSPACE/ghidra-projects"
+          mkdir -p "$project" analysis/v3/libgta5
+          log="$GITHUB_WORKSPACE/logs/ghidra/v3-libgta5-game-transactions.log"
+          timeout 135m "$GHIDRA_HOME/support/analyzeHeadless" "$project" launcherV3_libgta5_game_transactions             -analysisTimeoutPerFile 7200 -import "$V3_GAME_SO"             -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra"             -postScript ExportV3GameTransactionXrefs.java "$GITHUB_WORKSPACE/analysis/v3/libgta5" > "$log" 2>&1
+          test -s analysis/v3/libgta5/matched-strings.tsv
+          test -s analysis/v3/libgta5/string-xrefs.tsv
+          test -s analysis/v3/libgta5/referencing-functions.c
+          tail -n 60 "$log"
+      - name: Upload targeted V3 GameTransaction evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV3GameTransactionXrefs
+          path: |
+            analysis/v3/libgta5
+            logs/ghidra/v3-libgta5-game-transactions.log
+          retention-days: 14
