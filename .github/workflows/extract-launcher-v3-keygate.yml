@@ -29,13 +29,10 @@ jobs:
           ARTIFACT_NAME: ${{ inputs.artifact_name }}
         run: |
           set -euo pipefail
-          mkdir -p incoming unpacked extracted
+          mkdir -p incoming extracted
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
-          archive=$(find incoming -type f -name '*.zip' -print -quit)
-          [ -n "$archive" ] || { echo "::error::Pseudocode artifact archive not found"; exit 1; }
-          unzip -q "$archive" -d unpacked
-          source=$(find unpacked -type f -name 'functions-and-pseudocode.c' -print -quit)
-          [ -n "$source" ] || { echo "::error::Ghidra pseudocode file not found"; exit 1; }
+          source=$(find incoming -type f -name 'functions-and-pseudocode.c' -print -quit)
+          [ -n "$source" ] || { echo "::error::Ghidra pseudocode file not found in downloaded artifact"; find incoming -maxdepth 4 -type f -printf '%p %s bytes\\n'; exit 1; }
           echo "PSEUDOCODE_FILE=$source" >> "$GITHUB_ENV"
       - name: Extract focused JNI and helper functions
         run: |
