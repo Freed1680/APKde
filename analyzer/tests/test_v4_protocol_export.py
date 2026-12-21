@@ -78,6 +78,23 @@ class V4ProtocolGapExportTests(unittest.TestCase):
         self.assertIn("tls_core_function_comparisons", source)
         self.assertIn("tls-core-function-comparisons.json", source)
 
+    def test_ssl_comparison_scans_direct_wolfssl_call_sites(self):
+        source = (ROOT / "scripts/compare_v2_v4_ssl_context.py").read_text(encoding="utf-8")
+        for marker in (
+            "select_tls_api_xref_targets",
+            "scan_direct_bl_xrefs",
+            "struct.iter_unpack",
+            "0xFC000000",
+            "0x94000000",
+            "tls_direct_call_xrefs",
+            "tls-direct-call-xrefs.json",
+            "direct_bl_site_count",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
+        self.assertIn("v2_tls_direct_xrefs", source)
+        self.assertIn("v4_tls_direct_xrefs", source)
+
 
 if __name__ == "__main__":
     unittest.main()
