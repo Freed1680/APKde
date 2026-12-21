@@ -66,6 +66,12 @@ class V4ProtocolGapExportTests(unittest.TestCase):
             "DoVerifyCallback",
             "ProcessPeerCerts",
             "wolfSSL_check_domain_name",
+
+    def test_ssl_comparison_exports_v2_v4_tls_core_function_hashes(self):
+        source = (ROOT / "scripts/compare_v2_v4_ssl_context.py").read_text(encoding="utf-8")
+        self.assertIn("(*HTTP_BRIDGE_MARKERS, *TLS_CORE_MARKERS)", source)
+        self.assertIn("tls_core_function_comparisons", source)
+        self.assertIn("tls-core-function-comparisons.json", source)
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, source)

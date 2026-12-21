@@ -392,9 +392,13 @@ def main():
         for fn in v4_factory_functions
     ]
     extra_spec_keys = {(spec["address"], spec["size"]) for spec in extra_specs}
-    # Include only the HTTP/SSL bridge functions established by V4 cross-references.
+    # Include only the relevant HTTP/SSL bridge and core TLS functions.
+    # Reuse their exact V4 VA/size ranges to inspect V2 even when symbols are stripped.
     for fn in v4["relevant_functions"]:
-        if not any(marker in fn["name"] for marker in HTTP_BRIDGE_MARKERS):
+        if not any(
+            marker in fn["name"]
+            for marker in (*HTTP_BRIDGE_MARKERS, *TLS_CORE_MARKERS)
+        ):
             continue
         key = (int(fn["address"], 16), fn["size"])
         if key not in extra_spec_keys:
@@ -492,11 +496,16 @@ def main():
         fn for fn in cross_build_function_comparisons
         if any(marker in fn["name"] for marker in HTTP_BRIDGE_MARKERS)
     ]
+    tls_core_function_comparisons = [
+        fn for fn in cross_build_function_comparisons
+        if any(marker in fn["name"] for marker in TLS_CORE_MARKERS)
+    ]
     report = {
         "v2": v2,
         "v4": v4,
         "cross_build_function_comparisons": cross_build_function_comparisons,
         "http_ssl_bridge_function_comparisons": http_ssl_bridge_comparisons,
+        "tls_core_function_comparisons": tls_core_function_comparisons,
         "context_field_accesses": {
             "v2": v2_field_accesses,
             "v4": v4_field_accesses,
@@ -546,6 +555,9 @@ def main():
     (args.out / "http-ssl-bridge-comparisons.json").write_text(
         json.dumps(http_ssl_bridge_comparisons, indent=2) + "\n"
     )
+    (args.out / "tls-core-function-comparisons.json").write_text(
+        json.dumps(tls_core_function_comparisons, indent=2) + "\n"
+    )
 
     summary = {
         "v2_sha256": v2["sha256"],
@@ -561,6 +573,13 @@ def main():
         "v2_relevant_functions": len(v2["relevant_functions"]),
         "v4_relevant_functions": len(v4["relevant_functions"]),
         "cross_build_function_comparisons": cross_build_function_comparisons,
+        "http_ssl_bridge_function_count": len(http_ssl_bridge_comparisons),
+        "tls_core_function_comparisons": tls_core_function_comparisons,
+        "tls_core_function_count": len(tls_core_function_comparisons),
+        "all_compared_functions_byte_identical": (
+            len(cross_build_function_comparisons) > 0
+            and all(fn["byte_identical"] for fn in cross_build_function_comparisons)
+        ),
         "ssl_consumer_candidate_functions": len(ssl_consumer_specs),
         "context_field_scan_bytes_v2": v2_field_accesses["scanned_function_bytes"],
         "context_field_scan_bytes_v4": v4_field_accesses["scanned_function_bytes"],
