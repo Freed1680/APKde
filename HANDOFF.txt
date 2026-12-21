@@ -1355,3 +1355,10 @@
 - Updated docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md through commits d39bac7, fa90f05 and de8e375. Readback confirms status literal, UUID v4 policy, license-cache envelope, GPC1/config distinction, and explicit caution: response fields d/iv/s are Base64-decoded, but FUN_001564cc pseudocode is not reliable enough to prove identical outbound encoding.
 - Tests #494 passed for the status decoder. The doc-only follow-up test run has not yet been observed. No V2 files/implementation changed.
 - V3 GameTransaction native export Run #1 (50775882317) remains in_progress without artifact/log; do not duplicate. Next action: inspect this same run when it settles, then review marker xrefs/pseudocode.
+
+
+## CONTINUATION UPDATE — V3 GPC1 config field-name extraction dispatched (2026-12-21)
+- Reviewed nativeSyncSurface pseudocode (artifact 17426431948) and identified six obfuscated JSON field-name constants generated from byte arrays at Ghidra VAs 0x00122572, 0x00122581, 0x00122595, 0x001225a4, 0x001225b8 and 0x001225cc, with distinct per-loop XOR biases and byte lengths directly present in pseudocode.
+- Extended .github/workflows/decode-launcher-v3-keygate-endpoints.yml to decode these six field names from the already-known ELF image base and emit them in decoded-endpoints.json, validating raw decoded bytes as printable ASCII. File readback verified. Decoder Run #4 (50778175158) dispatched from existing Analyze Single Run #31 (50769352654) ModifiedProject artifact; no Ghidra re-import was needed. At dispatch it was queued/in_progress with no artifact yet.
+- Tests #495 (50778120083) and #496 (50778143909) were queued/in_progress for the workflow revisions. Existing V3 GameTransaction Ghidra Run #1 (50775882317) remains in_progress; do not dispatch a duplicate.
+- Next action: inspect decoder Run #4 artifact for config keys and map each key to its runtime global using nativeSyncSurface pseudocode; then inspect the existing GameTransaction export Run #1 when it completes.
