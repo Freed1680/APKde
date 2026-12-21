@@ -571,6 +571,9 @@ def main():
     (args.out / "init-array-entries.json").write_text(
         json.dumps(init_entries, indent=2) + "\n"
     )
+    (args.out / "ssl-global-store-contexts.json").write_text(
+        json.dumps(ssl_store_contexts, indent=2) + "\n"
+    )
     with (args.out / "ssl-global-code-references.tsv").open("w") as out:
         out.write("global\tpc\tfunction\tfunction_address\taccesses\tinstruction_window\n")
         for report_item in ssl_reference_reports:
@@ -587,6 +590,7 @@ def main():
         "policy_methods_found": len(direct_methods),
         "ssl_context_data_symbols": len(report["ssl_context_data_symbols"]),
         "ssl_global_code_references": sum(len(x["code_references"]) for x in ssl_reference_reports),
+        "ssl_global_store_contexts": len(ssl_store_contexts),
         "init_array_entries": len(init_entries),
         "output": str(args.out / "task-vtable-report.json"),
     }, indent=2))
