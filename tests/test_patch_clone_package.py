@@ -393,6 +393,9 @@ class GhidraExportWorkflowTests(unittest.TestCase):
             self.assertIn(address, source)
         self.assertIn("ros-getcatalog-queue-xrefs.tsv", workflow)
         self.assertIn("ros-getcatalog-queue-xref-functions.c", workflow)
+        self.assertIn("ros-getcatalog-queue-init-instructions.tsv", source)
+        self.assertIn("ros-getcatalog-queue-init-instructions.tsv", workflow)
+        self.assertIn("GETCATALOG_QUEUE_STATIC_INIT", source)
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(

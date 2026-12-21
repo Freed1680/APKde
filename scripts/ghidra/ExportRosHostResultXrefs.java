@@ -1451,6 +1451,17 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
             println("GETCATALOG_QUEUE_XREFS_EXPORTED " + catalogQueueXrefOutput.getAbsolutePath());
             println("GETCATALOG_QUEUE_FUNCTIONS_EXPORTED " + catalogQueueFunctionOutput.getAbsolutePath());
+            File catalogInitInstructionsOutput = new File(parent, "ros-getcatalog-queue-init-instructions.tsv");
+            try (BufferedWriter catalogInitInstructions = new BufferedWriter(
+                    new FileWriter(catalogInitInstructionsOutput, StandardCharsets.UTF_8))) {
+                catalogInitInstructions.write("program\\tlabel\\taddress\\tinstruction\\n");
+                if (programName.contains("e161")) {
+                    exportInstructionWindow("027ca6c4", "GETCATALOG_QUEUE_STATIC_INIT", catalogInitInstructions);
+                } else {
+                    exportInstructionWindow("027e8804", "GETCATALOG_QUEUE_STATIC_INIT", catalogInitInstructions);
+                }
+            }
+            println("GETCATALOG_QUEUE_INIT_INSTRUCTIONS_EXPORTED " + catalogInitInstructionsOutput.getAbsolutePath());
         }
         println("HTTP_BASE_VTABLE_EXPORTED " + httpBaseVtableOutput.getAbsolutePath());
         println("HTTP_BASE_VTABLE_FUNCTIONS_EXPORTED " + httpBaseVtableFunctionOutput.getAbsolutePath());
