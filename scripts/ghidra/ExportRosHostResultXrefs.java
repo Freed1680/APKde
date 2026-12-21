@@ -1445,16 +1445,6 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     println("GETCATALOG_QUEUE_XREFS " + catalogGlobal[1] + " " + target +
                         " references=" + count);
                 }
-                        count++;
-                        if (owner != null && !owner.getName().startsWith("_INIT_") &&
-                            !owner.getName().startsWith("_GLOBAL__sub_I")) {
-                            decompile(owner, "GETCATALOG_QUEUE_XREF_" + catalogGlobal[1],
-                                catalogFunctions, catalogEmitted);
-                        }
-                    }
-                    println("GETCATALOG_QUEUE_XREFS " + catalogGlobal[1] + " " + target +
-                        " references=" + count);
-                }
             }
             println("GETCATALOG_QUEUE_XREFS_EXPORTED " + catalogQueueXrefOutput.getAbsolutePath());
             println("GETCATALOG_QUEUE_FUNCTIONS_EXPORTED " + catalogQueueFunctionOutput.getAbsolutePath());
