@@ -108,10 +108,14 @@ def parse_elf(image):
                 relocated[r_offset] = resolved
     return loads, map_va, all_symbols, relocated, relocation_types
 
-def find_function_symbol(symbols, target):
+def find_function_symbol(symbols, target, preferred_name=None):
     exact = [s for s in symbols if s["type"] == 2 and s["value"] == target]
+    if preferred_name:
+        preferred = [s for s in exact if preferred_name in s["name"]]
+        if preferred:
+            exact = preferred
     if exact:
-        exact.sort(key=lambda s: (s["size"] == 0, s["bind"] == 0))
+        exact.sort(key=lambda s: (s["size"] == 0, s["bind"] == 0, s["name"]))
         return exact[0]
     containing = [s for s in symbols if s["type"] == 2 and s["size"] > 0 and s["value"] <= target < s["value"] + s["size"]]
     if containing:
@@ -131,6 +135,9 @@ def constant_return(image, map_va, symbol):
     for off in range(0, len(code) - 3, 4):
         insn = struct.unpack_from("<I", code, off)[0]
         if insn in (0xD503201F, 0xD503245F):
+            continue
+        if insn == 0x2A1F03E0:  # MOV W0, WZR (ORR W0, WZR, WZR)
+            saw_value = 0
             continue
         if (insn & 0xFFE0001F) == 0x52800000:
             saw_value = (insn >> 5) & 0xFFFF
@@ -184,7 +191,7 @@ def main():
                     continue
                 raw = struct.unpack_from("<Q", image, slot_fo)[0]
                 target = relocated.get(location, raw)
-                target_symbol = find_function_symbol(symbols, target)
+                target_symbol = find_function_symbol(symbols, target, slot_name)
                 row["slots"][slot_name] = {
                     "offset": hex(slot_offset), "pointer": hex(target),
                     "raw": hex(raw), "relocated": location in relocated,
@@ -217,8 +224,8 @@ def main():
         for row in results:
             token = row["slots"].get("UsesGSToken", {})
             verb = row["slots"].get("GetHttpVerb", {})
-            token_method = next((m for m in direct_methods if m["address"] == token.get("pointer")), None)
-            verb_method = next((m for m in direct_methods if m["address"] == verb.get("pointer")), None)
+            token_method = next((m for m in direct_methods if m["address"] == token.get("pointer") and "UsesGSToken" in m["name"]), None)
+            verb_method = next((m for m in direct_methods if m["address"] == verb.get("pointer") and "GetHttpVerb" in m["name"]), None)
             token_return = None if token_method is None else token_method["constant_return"]["value"]
             verb_return = None if verb_method is None else verb_method["constant_return"]["value"]
             out.write("\t".join([
