@@ -135,7 +135,9 @@ jobs:
               "$out/ros-http-chunk-dispatch-instructions.tsv" \
               "$out/ros-rson-string-instructions.tsv" \
               "$out/ros-http-pending-op-xrefs.tsv" \
-              "$out/ros-http-pending-op-xref-functions.c"; do
+              "$out/ros-http-pending-op-xref-functions.c" \
+              "$out/ros-getcatalog-queue-xrefs.tsv" \
+              "$out/ros-getcatalog-queue-xref-functions.c"; do
               if [[ ! -s "$required" ]]; then
                 echo "::error::Expected Ghidra export output missing or empty: $required"
                 echo "::group::Ghidra helper export log ($payload)"
@@ -182,6 +184,8 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-rson-string-instructions.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-pending-op-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-pending-op-xref-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-queue-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-queue-xref-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-vtable-xrefs.tsv
@@ -209,6 +213,8 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-rson-string-instructions.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-pending-op-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-pending-op-xref-functions.c
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-queue-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-queue-xref-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-vtable-xrefs.tsv

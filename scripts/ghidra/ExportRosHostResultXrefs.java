@@ -1394,6 +1394,60 @@ public class ExportRosHostResultXrefs extends GhidraScript {
             }
             println("HTTP_PENDING_OP_XREFS_EXPORTED " + pendingOpXrefOutput.getAbsolutePath());
             println("HTTP_PENDING_OP_FUNCTIONS_EXPORTED " + pendingOpFunctionOutput.getAbsolutePath());
+
+            // Trace the asynchronous GetCatalog raw-response queue and its static work item.
+            // Queue/work-item addresses are recovered independently in each payload.
+            String[][] catalogQueueGlobals = programName.contains("e161")
+                ? new String[][] {
+                    {"03eec238", "GETCATALOG_WORK_QUEUE_GLOBAL"},
+                    {"03eeb190", "GETCATALOG_WORK_ITEM_BASE"},
+                    {"03eeb198", "GETCATALOG_WORK_ITEM_STATE"},
+                    {"03eeb1b8", "GETCATALOG_RAW_BUFFER_POINTER"},
+                    {"03eeb1c0", "GETCATALOG_RAW_BUFFER_LENGTH"},
+                    {"03eeb1c4", "GETCATALOG_WORK_ITEM_FIELD_34"}
+                  }
+                : new String[][] {
+                    {"03f17930", "GETCATALOG_WORK_QUEUE_GLOBAL"},
+                    {"03f16860", "GETCATALOG_WORK_ITEM_BASE"},
+                    {"03f16868", "GETCATALOG_WORK_ITEM_STATE"},
+                    {"03f16888", "GETCATALOG_RAW_BUFFER_POINTER"},
+                    {"03f16890", "GETCATALOG_RAW_BUFFER_LENGTH"},
+                    {"03f16894", "GETCATALOG_WORK_ITEM_FIELD_34"}
+                  };
+            File catalogQueueXrefOutput = new File(parent, "ros-getcatalog-queue-xrefs.tsv");
+            File catalogQueueFunctionOutput = new File(parent, "ros-getcatalog-queue-xref-functions.c");
+            try (BufferedWriter catalogXrefs = new BufferedWriter(
+                        new FileWriter(catalogQueueXrefOutput, StandardCharsets.UTF_8));
+                 BufferedWriter catalogFunctions = new BufferedWriter(
+                        new FileWriter(catalogQueueFunctionOutput, StandardCharsets.UTF_8))) {
+                catalogXrefs.write("program\\ttarget_address\\ttarget_label\\tfrom_address\\tfrom_function\\treference_type\\n");
+                catalogFunctions.write("/* Direct XREF owners of the GetCatalog async queue, work item and copied raw-response buffer; Ghidra pseudocode, not original source. */\\n");
+                Set<String> catalogEmitted = new LinkedHashSet<>();
+                for (String[] catalogGlobal : catalogQueueGlobals) {
+                    Address target = toAddr(catalogGlobal[0]);
+                    ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                    int count = 0;
+                    while (refs.hasNext() && !monitor.isCancelled()) {
+                        Reference ref = refs.next();
+                        Address from = ref.getFromAddress();
+                        Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                        String ownerName = owner == null ? "<no_function>" : owner.getName();
+                        catalogXrefs.write(programName + "\\t" + target + "\\t" + catalogGlobal[1] + "\\t" +
+                            from + "\\t" + ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
+                            ref.getReferenceType().getName() + "\\n");
+                        count++;
+                        if (owner != null && !owner.getName().startsWith("_INIT_") &&
+                            !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                            decompile(owner, "GETCATALOG_QUEUE_XREF_" + catalogGlobal[1],
+                                catalogFunctions, catalogEmitted);
+                        }
+                    }
+                    println("GETCATALOG_QUEUE_XREFS " + catalogGlobal[1] + " " + target +
+                        " references=" + count);
+                }
+            }
+            println("GETCATALOG_QUEUE_XREFS_EXPORTED " + catalogQueueXrefOutput.getAbsolutePath());
+            println("GETCATALOG_QUEUE_FUNCTIONS_EXPORTED " + catalogQueueFunctionOutput.getAbsolutePath());
         }
         println("HTTP_BASE_VTABLE_EXPORTED " + httpBaseVtableOutput.getAbsolutePath());
         println("HTTP_BASE_VTABLE_FUNCTIONS_EXPORTED " + httpBaseVtableFunctionOutput.getAbsolutePath());
