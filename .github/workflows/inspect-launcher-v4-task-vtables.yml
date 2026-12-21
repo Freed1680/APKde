@@ -20,6 +20,10 @@ permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: inspect-v4-task-vtables-${{ inputs.source_run }}-${{ inputs.v2_source_run }}
+  cancel-in-progress: false
+
 jobs:
   inspect:
     runs-on: ubuntu-latest
