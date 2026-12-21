@@ -1420,8 +1420,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         new FileWriter(catalogQueueXrefOutput, StandardCharsets.UTF_8));
                  BufferedWriter catalogFunctions = new BufferedWriter(
                         new FileWriter(catalogQueueFunctionOutput, StandardCharsets.UTF_8))) {
-                catalogXrefs.write("program\\ttarget_address\\ttarget_label\\tfrom_address\\tfrom_function\\treference_type\\n");
-                catalogFunctions.write("/* Direct XREF owners of the GetCatalog async queue, work item and copied raw-response buffer; Ghidra pseudocode, not original source. */\\n");
+                catalogXrefs.write("program\ttarget_address\ttarget_label\tfrom_address\tfrom_function\treference_type\n");
+                catalogFunctions.write("/* Direct XREF owners of the GetCatalog async queue, work item and copied raw-response buffer; Ghidra pseudocode, not original source. */\n");
                 Set<String> catalogEmitted = new LinkedHashSet<>();
                 for (String[] catalogGlobal : catalogQueueGlobals) {
                     Address target = toAddr(catalogGlobal[0]);
@@ -1432,9 +1432,19 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                         Address from = ref.getFromAddress();
                         Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
                         String ownerName = owner == null ? "<no_function>" : owner.getName();
-                        catalogXrefs.write(programName + "\\t" + target + "\\t" + catalogGlobal[1] + "\\t" +
-                            from + "\\t" + ownerName.replace("\\t", " ").replace("\\n", " ") + "\\t" +
-                            ref.getReferenceType().getName() + "\\n");
+                        catalogXrefs.write(programName + "\t" + target + "\t" + catalogGlobal[1] + "\t" +
+                            from + "\t" + ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                            ref.getReferenceType().getName() + "\n");
+                        count++;
+                        if (owner != null && !owner.getName().startsWith("_INIT_") &&
+                            !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                            decompile(owner, "GETCATALOG_QUEUE_XREF_" + catalogGlobal[1],
+                                catalogFunctions, catalogEmitted);
+                        }
+                    }
+                    println("GETCATALOG_QUEUE_XREFS " + catalogGlobal[1] + " " + target +
+                        " references=" + count);
+                }
                         count++;
                         if (owner != null && !owner.getName().startsWith("_INIT_") &&
                             !owner.getName().startsWith("_GLOBAL__sub_I")) {
