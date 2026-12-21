@@ -408,6 +408,7 @@ def main():
             "code_references": scan_global_code_references(image, loads, symbols, ssl_symbol["value"]),
         })
     init_entries = list_init_array_entries(image, sections, map_va, relocated, symbols)
+    ssl_store_contexts = collect_global_store_contexts(image, map_va, symbols, ssl_reference_reports)
     by_name = {}
     for sym in symbols:
         by_name.setdefault(sym["name"], sym)
@@ -512,6 +513,7 @@ def main():
             for s in ssl_symbols
         ],
         "ssl_context_reference_reports": ssl_reference_reports,
+        "ssl_context_store_contexts": ssl_store_contexts,
         "init_array_entries": init_entries,
     }
     args.out.mkdir(parents=True, exist_ok=True)
