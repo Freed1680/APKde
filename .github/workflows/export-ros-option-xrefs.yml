@@ -138,7 +138,9 @@ jobs:
               "$out/ros-http-pending-op-xref-functions.c" \
               "$out/ros-getcatalog-queue-xrefs.tsv" \
               "$out/ros-getcatalog-queue-xref-functions.c" \
-              "$out/ros-getcatalog-queue-init-instructions.tsv"; do
+              "$out/ros-getcatalog-queue-init-instructions.tsv" \\
+              "$out/ros-getcatalog-work-item-vtable.tsv" \\
+              "$out/ros-getcatalog-work-item-vtable-functions.c"; do
               if [[ ! -s "$required" ]]; then
                 echo "::error::Expected Ghidra export output missing or empty: $required"
                 echo "::group::Ghidra helper export log ($payload)"
@@ -186,6 +188,8 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-pending-op-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-http-pending-op-xref-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-queue-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-work-item-vtable.tsv
+            analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-work-item-vtable-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-queue-init-instructions.tsv
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-getcatalog-queue-xref-functions.c
             analysis/ghidra/launcherV2/assets/engine/e161.bin/ros-access-info-xrefs.tsv
@@ -216,6 +220,8 @@ jobs:
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-pending-op-xrefs.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-http-pending-op-xref-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-queue-xrefs.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-work-item-vtable.tsv
+            analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-work-item-vtable-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-queue-init-instructions.tsv
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-getcatalog-queue-xref-functions.c
             analysis/ghidra/launcherV2/assets/engine/e173.bin/ros-access-info-xrefs.tsv

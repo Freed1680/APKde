@@ -403,6 +403,18 @@ class GhidraExportWorkflowTests(unittest.TestCase):
                 f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-queue-init-instructions.tsv",
                 workflow,
             )
+        self.assertIn('programName.contains("e161") ? "03275dd0" : "03297f28"', source)
+        self.assertIn("ros-getcatalog-work-item-vtable.tsv", source)
+        self.assertIn("ros-getcatalog-work-item-vtable-functions.c", source)
+        for payload in ("e161", "e173"):
+            self.assertIn(
+                f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-work-item-vtable.tsv",
+                workflow,
+            )
+            self.assertIn(
+                f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-work-item-vtable-functions.c",
+                workflow,
+            )
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
