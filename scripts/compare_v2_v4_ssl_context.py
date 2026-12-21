@@ -118,6 +118,106 @@ def direct_calls(image, map_va, symbols, address, size, md):
         })
     return calls
 
+def select_tls_api_xref_targets(path: Path):
+    """Use V4's full ELF symbol table to select wolfSSL API call targets."""
+    image = path.read_bytes()
+    _, _, symbols, _, _, _ = parse_elf(image)
+    grouped = {}
+    for sym in symbols:
+        if sym["type"] != 2 or sym["size"] <= 0 or sym["value"] <= 0:
+            continue
+        name = sym["name"]
+        if not (name.startswith("wolfSSL_") or name in (
+            "ProcessBuffer", "ProcessPeerCerts", "DoVerifyCallback",
+            "InitSSL", "InitSSL_Ctx", "InitSSL_Suites",
+        )):
+            continue
+        row = grouped.setdefault(sym["value"], {
+            "address": sym["value"],
+            "names": [],
+            "sizes": [],
+        })
+        if name not in row["names"]:
+            row["names"].append(name)
+        if sym["size"] not in row["sizes"]:
+            row["sizes"].append(sym["size"])
+    return [grouped[key] for key in sorted(grouped)]
+
+
+def scan_direct_bl_xrefs(path: Path, target_specs):
+    """Find direct AArch64 BL instructions targeting known wolfSSL functions.
+
+    This is a raw 32-bit instruction scan over executable PT_LOAD segments,
+    not a full Capstone disassembly. It intentionally does not claim to find
+    indirect calls, function-pointer dispatch, or tail-call branches.
+    """
+    image = path.read_bytes()
+    loads, _, symbols, _, _, _ = parse_elf(image)
+    targets = {
+        spec["address"]: {
+            "address": hex(spec["address"]),
+            "names": spec["names"],
+            "sizes": spec["sizes"],
+            "direct_bl_sites": [],
+            "direct_bl_site_count": 0,
+        }
+        for spec in target_specs
+    }
+    function_symbols = [
+        sym for sym in symbols
+        if sym["type"] == 2 and sym["size"] > 0 and sym["value"] > 0
+    ]
+    scanned_bytes = 0
+    scanned_instructions = 0
+    executable_segments = 0
+    for seg in loads:
+        if not (seg["flags"] & 1):  # PT_LOAD PF_X
+            continue
+        start = seg["offset"]
+        end = min(start + seg["filesz"], len(image))
+        byte_count = max(0, end - start)
+        byte_count -= byte_count % 4
+        if byte_count < 4:
+            continue
+        executable_segments += 1
+        scanned_bytes += byte_count
+        view = memoryview(image)[start:start + byte_count]
+        for index, (word,) in enumerate(struct.iter_unpack("<I", view)):
+            scanned_instructions += 1
+            if (word & 0xFC000000) != 0x94000000:  # AArch64 BL imm26
+                continue
+            imm26 = word & 0x03FFFFFF
+            if imm26 & 0x02000000:
+                imm26 -= 0x04000000
+            pc = seg["vaddr"] + index * 4
+            destination = (pc + (imm26 << 2)) & 0xFFFFFFFFFFFFFFFF
+            hit = targets.get(destination)
+            if hit is None:
+                continue
+            hit["direct_bl_site_count"] += 1
+            if len(hit["direct_bl_sites"]) >= 256:
+                continue
+            owners = [
+                sym for sym in function_symbols
+                if sym["value"] <= pc < sym["value"] + sym["size"]
+            ]
+            owners.sort(key=lambda sym: (sym["size"], sym.get("bind", 0) == 0, sym["name"]))
+            hit["direct_bl_sites"].append({
+                "call_site": hex(pc),
+                "instruction": f"0x{word:08x}",
+                "caller": owners[0]["name"] if owners else None,
+                "caller_address": hex(owners[0]["value"]) if owners else None,
+            })
+    return {
+        "path": str(path),
+        "sha256": hashlib.sha256(image).hexdigest(),
+        "executable_segment_count": executable_segments,
+        "scanned_executable_bytes": scanned_bytes,
+        "scanned_instructions": scanned_instructions,
+        "targets": [targets[address] for address in sorted(targets)],
+    }
+
+
 def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
     image = path.read_bytes()
     loads, map_va, symbols, relocated, relocation_types, sections = parse_elf(image)
