@@ -13,7 +13,6 @@ from pathlib import Path
 
 TASKS = {
     "HeartBeat": "32HeartBeatGameTransactionHttpTask",
-    "BaseSession": "34BaseSessionGameTransactionHttpTask",
     "GetCatalog": "33GetCatalogGameTransactionHttpTask",
     "GetBalance": "33GetBalanceGameTransactionHttpTask",
     "SessionRestart": "37SessionRestartGameTransactionHttpTask",
