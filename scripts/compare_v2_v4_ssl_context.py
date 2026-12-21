@@ -21,6 +21,7 @@ from scripts.inspect_v4_task_vtables import (
 MARKERS = (
     "s_RosSslCtx",
     "GetInsecureSslCtx",
+    "GetSecureSslCtx",
     "wolfSSL_Init",
     "rlInit",
     "GetSslCtx",
@@ -84,7 +85,7 @@ def direct_calls(image, map_va, symbols, address, size, md):
         })
     return calls
 
-def analyze(path: Path, md, expected_ssl_address=None):
+def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
     image = path.read_bytes()
     loads, map_va, symbols, relocated, relocation_types, sections = parse_elf(image)
 
@@ -141,7 +142,9 @@ def analyze(path: Path, md, expected_ssl_address=None):
             continue
         wanted = (
             "GetInsecureSslCtx" in sym["name"]
+            or "GetSecureSslCtx" in sym["name"]
             or "wolfSSL_Init" in sym["name"]
+            or "wolfSSL_CTX_new_ex" in sym["name"]
             or "GetSslCtx" in sym["name"]
             or ("rlInit" in sym["name"] and sym["size"] > 500)
         )
@@ -160,6 +163,34 @@ def analyze(path: Path, md, expected_ssl_address=None):
         })
         disassembly_parts.append(disassemble(
             image, map_va, sym["value"], sym["size"], sym["name"], md
+        ))
+
+    # The V2 e173 payload has the same executable virtual layout but omits
+    # some local function names. Use V4's verified symbol addresses/sizes to
+    # inspect the exact corresponding V2 bytes instead of relying on symbol names.
+    for spec in extra_function_specs:
+        address = spec["address"]
+        size = spec["size"]
+        if size <= 0 or size > 20000 or (address, size) in seen_functions:
+            continue
+        seen_functions.add((address, size))
+        fileoff, _ = map_va(address)
+        code = image[fileoff:fileoff + size] if fileoff is not None else b""
+        label = spec["name"] + " [address/size borrowed from V4 symbol table]"
+        calls = direct_calls(image, map_va, symbols, address, size, md)
+        relevant_functions.append({
+            "name": label,
+            "address": hex(address),
+            "size": size,
+            "code_sha256": hashlib.sha256(code).hexdigest() if code else None,
+            "direct_calls": calls,
+            "symbol_present_in_this_build": any(
+                s["type"] == 2 and s["value"] == address for s in symbols
+            ),
+            "cross_build_symbol": spec["name"],
+        })
+        disassembly_parts.append(disassemble(
+            image, map_va, address, size, label, md
         ))
     for ctx in ssl_store_contexts:
         store_pc = int(ctx["store_pc"], 16)
@@ -205,7 +236,40 @@ def main():
         getter = v4["get_ssl_ctx_getters"][0]["pointer_getter"]
         if getter.get("target"):
             v4_ssl_address = int(getter["target"], 16)
-    v2 = analyze(args.v2, md, expected_ssl_address=v4_ssl_address)
+    # Recover the two factory bodies and the wolfSSL callees reached
+    # directly from them. This lets V2 be disassembled at the same addresses
+    # even where its ELF symbol table omits the names.
+    v4_factory_functions = [
+        fn for fn in v4["relevant_functions"]
+        if any(marker in fn["name"] for marker in (
+            "GetInsecureSslCtx", "GetSecureSslCtx", "wolfSSL_Init", "wolfSSL_CTX_new_ex"
+        ))
+    ]
+    factory_targets = {
+        int(fn["address"], 16) for fn in v4_factory_functions
+    }
+    extra_specs = [
+        {"name": fn["name"], "address": int(fn["address"], 16), "size": fn["size"]}
+        for fn in v4_factory_functions
+    ]
+    # Add direct wolfSSL entry points referenced by either context factory.
+    for fn in v4_factory_functions:
+        if not any(marker in fn["name"] for marker in ("GetInsecureSslCtx", "GetSecureSslCtx", "wolfSSL_Init")):
+            continue
+        for call in fn["direct_calls"]:
+            for alias in call["symbols"]:
+                if "wolfSSL" in alias["name"] and int(alias["address"], 16) not in factory_targets:
+                    factory_targets.add(int(alias["address"], 16))
+                    extra_specs.append({
+                        "name": alias["name"],
+                        "address": int(alias["address"], 16),
+                        "size": alias["size"],
+                    })
+    v2 = analyze(
+        args.v2, md,
+        expected_ssl_address=v4_ssl_address,
+        extra_function_specs=extra_specs,
+    )
 
     v2_getter_targets = {
         getter["pointer_getter"].get("target")
@@ -217,9 +281,36 @@ def main():
         for getter in v4["get_ssl_ctx_getters"]
         if getter["pointer_getter"].get("target")
     }
+    v2_functions = {
+        (fn.get("cross_build_symbol", fn["name"].split(" [address/size")[0]), fn["address"]): fn
+        for fn in v2["relevant_functions"]
+    }
+    v4_functions = {
+        (fn["name"], fn["address"]): fn for fn in v4["relevant_functions"]
+    }
+    cross_build_function_comparisons = []
+    for key, v4_fn in sorted(v4_functions.items()):
+        v2_fn = v2_functions.get(key)
+        if v2_fn is None:
+            continue
+        cross_build_function_comparisons.append({
+            "name": key[0],
+            "address": key[1],
+            "size_v2": v2_fn["size"],
+            "size_v4": v4_fn["size"],
+            "sha256_v2": v2_fn["code_sha256"],
+            "sha256_v4": v4_fn["code_sha256"],
+            "byte_identical": (
+                v2_fn["code_sha256"] is not None
+                and v2_fn["code_sha256"] == v4_fn["code_sha256"]
+                and v2_fn["size"] == v4_fn["size"]
+            ),
+            "v2_symbol_present": v2_fn.get("symbol_present_in_this_build", True),
+        })
     report = {
         "v2": v2,
         "v4": v4,
+        "cross_build_function_comparisons": cross_build_function_comparisons,
         "symbol_presence_comparison": {
             name: {
                 "v2": any(name in symbol["name"] for symbol in v2["symbols"]),
@@ -269,6 +360,7 @@ def main():
         "v4_global_store_count": len(v4["ssl_store_contexts"]),
         "v2_relevant_functions": len(v2["relevant_functions"]),
         "v4_relevant_functions": len(v4["relevant_functions"]),
+        "cross_build_function_comparisons": cross_build_function_comparisons,
     }
     (args.out / "ssl-init-run-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))
