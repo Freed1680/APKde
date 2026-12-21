@@ -1220,6 +1220,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d06af0", "HTTP_PENDING_OP_INIT_QUEUE_SETUP"},
                     {"02d06bbc", "HTTP_WORKER_INIT_COORDINATOR_SETUP"},
                     {"007e9dec", "GETCATALOG_BODY_PREDICATE"},
+                    {"027a0bf8", "GETCATALOG_UPDATE_COMPLETION_HELPER"},
                     {"0292868c", "GETCATALOG_ASYNC_CATALOG_QUEUE_SUBMIT"},
                     {"007f9274", "RSON_STRING_FORMAT_WRAPPER"},
                     {"0291c00c", "RSON_VFORMATF_N_CORE"}
@@ -1267,6 +1268,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                     {"02d2790c", "HTTP_PENDING_OP_INIT_QUEUE_SETUP"},
                     {"02d279d8", "HTTP_WORKER_INIT_COORDINATOR_SETUP"},
                     {"007f000c", "GETCATALOG_BODY_PREDICATE"},
+                    {"027bebb4", "GETCATALOG_UPDATE_COMPLETION_HELPER"},
                     {"029467c8", "GETCATALOG_ASYNC_CATALOG_QUEUE_SUBMIT"},
                     {"007ff494", "RSON_STRING_FORMAT_WRAPPER"},
                     {"0293a148", "RSON_VFORMATF_N_CORE"}

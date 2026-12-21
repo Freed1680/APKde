@@ -383,10 +383,12 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("ros-getcatalog-queue-xrefs.tsv", source)
         self.assertIn("ros-getcatalog-queue-xref-functions.c", source)
         self.assertIn("GETCATALOG_QUEUE_XREF_", source)
+        self.assertIn("GETCATALOG_UPDATE_COMPLETION_HELPER", source)
         self.assertIn("Static initializers can install the queue worker callback", source)
         for address in (
             '"03eec238"', '"03eeb190"', '"03eeb198"', '"03eeb1b8"', '"03eeb1c0"',
             '"03f17930"', '"03f16860"', '"03f16868"', '"03f16888"', '"03f16890"',
+            '"027a0bf8"', '"027bebb4"',
         ):
             self.assertIn(address, source)
         self.assertIn("ros-getcatalog-queue-xrefs.tsv", workflow)
