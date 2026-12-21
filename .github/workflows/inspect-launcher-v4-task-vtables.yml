@@ -67,10 +67,20 @@ jobs:
                   for slot in row.get("security_virtual_slots", [])
                   for name in slot["symbols"]
               }
-              if not any("GetSslCtx" in name for name in security_names):
-                  raise SystemExit(f"Missing GetSslCtx virtual in {task}")
+              ssl_slots = [
+                  slot for slot in row.get("security_virtual_slots", [])
+                  if any("GetSslCtx" in name for name in slot["symbols"])
+              ]
+              if len(ssl_slots) != 1 or ssl_slots[0]["offset"] != "0x60":
+                  raise SystemExit(f"Unexpected GetSslCtx virtual slot in {task}: {ssl_slots}")
               if not any("UseHttps" in name for name in security_names):
                   raise SystemExit(f"Missing UseHttps virtual in {task}")
+              https_methods = [
+                  method for method in report["security_virtual_methods"]
+                  if "UseHttps" in method["name"]
+              ]
+              if not https_methods or any(m["constant_return"]["value"] != 1 for m in https_methods):
+                  raise SystemExit(f"UseHttps is not proven true in {task}")
               if task not in expected:
                   continue
               values = []

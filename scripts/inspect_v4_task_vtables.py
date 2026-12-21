@@ -307,7 +307,7 @@ def main():
                 str(token_return), str(verb.get("symbol") or verb.get("pointer")), str(verb_return),
             ]) + "\n")
     with (args.out / "security-vtable-slots.tsv").open("w") as out:
-        out.write("task\\tGetSslCtx_offsets\\tGetSslCtx_target\\tGetSslCtx_pointer_result\\tUseHttps_candidate_offsets\\tUseHttps_constant_return\\n")
+        out.write("task\tGetSslCtx_offsets\tGetSslCtx_target\tGetSslCtx_pointer_result\tUseHttps_candidate_offsets\tUseHttps_constant_return\n")
         for row in results:
             ssl_slots = [
                 slot for slot in row.get("security_virtual_slots", [])
@@ -331,14 +331,14 @@ def main():
                 for m in direct_methods
                 if "UseHttps" in m["name"] and m["constant_return"]["value"] is not None
             })
-            out.write("\\t".join([
+            out.write("\t".join([
                 row["task"],
                 ",".join(sorted({slot["offset"] for slot in ssl_slots})),
                 ",".join(ssl_targets),
                 ",".join(pointer_results) or "unresolved",
                 ",".join(sorted({slot["offset"] for slot in https_slots})),
                 ",".join(https_returns) or "unresolved",
-            ]) + "\\n")
+            ]) + "\n")
     print(json.dumps({
         "sha256": report["sha256"], "task_vtables_found": report["task_vtables_found"],
         "task_vtables_expected": report["task_vtables_expected"], "missing_vtables": missing,
