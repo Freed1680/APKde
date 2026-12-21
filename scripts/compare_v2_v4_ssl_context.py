@@ -26,6 +26,23 @@ MARKERS = (
     "rlInit",
     "GetSslCtx",
     "UseHttps",
+    "GameTransactionBaseHttpTask9Configure",
+    "fiCloudHandle3Get",
+    "fiCloudHandle4Post",
+    "rlHttpTask9Configure",
+    "netHttpRequest4Init",
+    "netHttpRequest7Connect",
+)
+
+# Narrow HTTP/SSL bridge functions whose V4 symbol bodies can be compared at
+# the same VA/size in V2 e173, even when V2 omits some local symbol names.
+HTTP_BRIDGE_MARKERS = (
+    "GameTransactionBaseHttpTask9Configure",
+    "fiCloudHandle3Get",
+    "fiCloudHandle4Post",
+    "rlHttpTask9Configure",
+    "netHttpRequest4Init",
+    "netHttpRequest7Connect",
 )
 
 def summarize_symbols(symbols):
@@ -147,6 +164,7 @@ def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
             or "wolfSSL_CTX_new_ex" in sym["name"]
             or "GetSslCtx" in sym["name"]
             or ("rlInit" in sym["name"] and sym["size"] > 500)
+            or any(marker in sym["name"] for marker in HTTP_BRIDGE_MARKERS)
         )
         if not wanted or (sym["value"], sym["size"]) in seen_functions:
             continue
@@ -227,7 +245,10 @@ def select_ssl_related_function_specs(path: Path):
     """
     image = path.read_bytes()
     _, _, symbols, _, _, _ = parse_elf(image)
-    markers = ("wolfSSL", "GetSecureSslCtx", "GetInsecureSslCtx", "GetSslCtx", "rlInit")
+    markers = (
+        "wolfSSL", "GetSecureSslCtx", "GetInsecureSslCtx", "GetSslCtx", "rlInit",
+        *HTTP_BRIDGE_MARKERS,
+    )
     grouped = {}
     for sym in symbols:
         if sym["type"] != 2 or sym["size"] <= 0 or sym["value"] <= 0:
@@ -352,6 +373,19 @@ def main():
         {"name": fn["name"], "address": int(fn["address"], 16), "size": fn["size"]}
         for fn in v4_factory_functions
     ]
+    extra_spec_keys = {(spec["address"], spec["size"]) for spec in extra_specs}
+    # Include only the HTTP/SSL bridge functions established by V4 cross-references.
+    for fn in v4["relevant_functions"]:
+        if not any(marker in fn["name"] for marker in HTTP_BRIDGE_MARKERS):
+            continue
+        key = (int(fn["address"], 16), fn["size"])
+        if key not in extra_spec_keys:
+            extra_specs.append({
+                "name": fn["name"],
+                "address": key[0],
+                "size": key[1],
+            })
+            extra_spec_keys.add(key)
     # Add direct wolfSSL entry points referenced by either context factory.
     for fn in v4_factory_functions:
         if not any(marker in fn["name"] for marker in ("GetInsecureSslCtx", "GetSecureSslCtx", "wolfSSL_Init")):
@@ -436,10 +470,15 @@ def main():
             ),
             "v2_symbol_present": v2_fn.get("symbol_present_in_this_build", True),
         })
+    http_ssl_bridge_comparisons = [
+        fn for fn in cross_build_function_comparisons
+        if any(marker in fn["name"] for marker in HTTP_BRIDGE_MARKERS)
+    ]
     report = {
         "v2": v2,
         "v4": v4,
         "cross_build_function_comparisons": cross_build_function_comparisons,
+        "http_ssl_bridge_function_comparisons": http_ssl_bridge_comparisons,
         "context_field_accesses": {
             "v2": v2_field_accesses,
             "v4": v4_field_accesses,
@@ -485,6 +524,9 @@ def main():
     )
     (args.out / "context-field-function-comparisons.json").write_text(
         json.dumps(field_function_comparisons, indent=2) + "\n"
+    )
+    (args.out / "http-ssl-bridge-comparisons.json").write_text(
+        json.dumps(http_ssl_bridge_comparisons, indent=2) + "\n"
     )
 
     summary = {
