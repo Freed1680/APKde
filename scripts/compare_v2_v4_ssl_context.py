@@ -69,6 +69,17 @@ TLS_CORE_MARKERS = (
     "wolfSSL_check_domain_name",
 )
 
+# Functions that directly call hostname validation or TLS handshake helpers.
+TLS_CALLER_MARKERS = (
+    "GetCreateEndpoint",
+    "netTcp12WorkerUpdate",
+    "netRelay6Update",
+    "DoHandShakeMsgType",
+    "SendData",
+    "ReceiveData",
+    "HandleTlsResumption",
+)
+
 def summarize_symbols(symbols):
     found = []
     for sym in symbols:
