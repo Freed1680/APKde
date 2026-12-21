@@ -1436,8 +1436,9 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                             from + "\t" + ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
                             ref.getReferenceType().getName() + "\n");
                         count++;
-                        if (owner != null && !owner.getName().startsWith("_INIT_") &&
-                            !owner.getName().startsWith("_GLOBAL__sub_I")) {
+                        if (owner != null) {
+                            // Static initializers can install the queue worker callback and
+                            // work-item vtable; include them rather than filtering them out.
                             decompile(owner, "GETCATALOG_QUEUE_XREF_" + catalogGlobal[1],
                                 catalogFunctions, catalogEmitted);
                         }
