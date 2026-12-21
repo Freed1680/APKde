@@ -183,6 +183,14 @@ def decode_adrp_add_ret_pointer(image, map_va, symbol):
         return {"target": hex(target & 0xFFFFFFFFFFFFFFFF), "reason": "ADRP X0 + ADD X0,X0 + RET"}
     return {"target": None, "reason": "pointer-getter pattern not proven"}
 
+def function_code_hex(image, map_va, symbol):
+    if not symbol or symbol["size"] <= 0 or symbol["size"] > 64:
+        return None
+    fileoff, _ = map_va(symbol["value"])
+    if fileoff is None or fileoff + symbol["size"] > len(image):
+        return None
+    return image[fileoff:fileoff + symbol["size"]].hex()
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("elf", type=Path)
@@ -270,6 +278,10 @@ def main():
                 ),
                 "pointer_getter": (
                     decode_adrp_add_ret_pointer(image, map_va, sym)
+                    if "GetSslCtx" in sym["name"] else None
+                ),
+                "code_hex": (
+                    function_code_hex(image, map_va, sym)
                     if "GetSslCtx" in sym["name"] else None
                 ),
             })
