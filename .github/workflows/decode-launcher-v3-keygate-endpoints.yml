@@ -84,6 +84,14 @@ jobs:
               clear = bytes(b ^ ((i*13 + bias) & 0xff) for i,b in enumerate(raw))
               return {"ghidra_va":hex(va),"elf_va":hex(raw_va),"file_offset":hex(fileoff),"segment_vaddr":hex(seg[0]),"segment_flags":seg[2],
                       "raw_hex":raw.hex(),"decoded_hex":clear.hex(),"decoded_ascii":clear.decode("ascii","backslashreplace")}
+          def read_cstr(va, maxlen=96):
+              raw, fileoff, seg, raw_va = read_ghidra_va(va,maxlen)
+              end = raw.find(bytes([0]))
+              if end < 0:
+                  end = len(raw)
+              value = raw[:end]
+              return {"ghidra_va":hex(va),"elf_va":hex(raw_va),"file_offset":hex(fileoff),
+                      "raw_hex":value.hex(),"ascii":value.decode("ascii","backslashreplace"),"length":len(value)}
           values = {
               "image_base": hex(image_base),
               "nativeKeyEndpoint_elf_value": hex(raw_symbol),
@@ -100,6 +108,10 @@ jobs:
           ]
           values["config_field_names"] = {
               name: decode(va,n,bias) for name,va,n,bias in config_specs
+          }
+          values["literal_config_keys"] = {
+              "config_key_for_global_002200d8_index4": read_cstr(0x00121ce0),
+              "config_key_for_global_00220150_index19": read_cstr(0x00121b60)
           }
           status_head, status_head_off, status_seg, status_va = read_ghidra_va(0x00121af0,8)
           status_tail, status_tail_off, status_tail_seg, status_tail_va = read_ghidra_va(0x00121c20,4)
@@ -121,6 +133,8 @@ jobs:
           print("native_success_status:",values["native_success_status"]["status_ascii"],values["native_success_status"]["status_hex"])
           for name,item in values["config_field_names"].items():
               print(f"{name}: {item['decoded_ascii']} (Ghidra VA={item['ghidra_va']}, raw={item['raw_hex']})")
+          for name,item in values["literal_config_keys"].items():
+              print(f"{name}: {item['ascii']} (Ghidra VA={item['ghidra_va']}, raw={item['raw_hex']})")
           if any(any(ch < 0x20 or ch > 0x7e for ch in bytes.fromhex(item["decoded_hex"])) for item in values["config_field_names"].values()):
               raise SystemExit("One or more decoded config field names are not printable ASCII; review addresses/formulas.")
           if len(status_literal) != 13 or any(ch < 0x20 or ch > 0x7e for ch in status_literal):
