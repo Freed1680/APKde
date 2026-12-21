@@ -1,0 +1,113 @@
+name: Inspect Launcher V3 GameTransaction Data Constants
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single run containing launcherV3 ModifiedProject'
+        required: true
+        default: '50769352654'
+      artifact_name:
+        description: 'Artifact containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download V3 engine ELF
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked analysis/v3/data-constants
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/lib/arm64-v8a/libgta5.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V3 libgta5.so not found"; exit 1; }
+          echo "V3_GAME_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee analysis/v3/data-constants/source.sha256
+          readelf -lW "$so" > analysis/v3/data-constants/program-headers.txt
+      - name: Map Ghidra addresses and inspect DAT_0036b169
+        run: |
+          set -euo pipefail
+          python3 - "$V3_GAME_SO" analysis/v3/data-constants <<'PY'
+          import json, struct, sys
+          from pathlib import Path
+
+          image = Path(sys.argv[1]).read_bytes()
+          out = Path(sys.argv[2])
+          if image[:4] != bytes([127]) + b"ELF" or image[4] != 2 or image[5] != 1:
+              raise SystemExit("Expected little-endian ELF64")
+          phoff = struct.unpack_from("<Q", image, 32)[0]
+          phentsize = struct.unpack_from("<H", image, 54)[0]
+          phnum = struct.unpack_from("<H", image, 56)[0]
+          loads = []
+          for i in range(phnum):
+              off = phoff + i*phentsize
+              p_type,p_flags,p_offset,p_vaddr,p_paddr,p_filesz,p_memsz,p_align = struct.unpack_from("<IIQQQQQQ",image,off)
+              if p_type == 1:
+                  loads.append({"vaddr":p_vaddr,"offset":p_offset,"filesz":p_filesz,"memsz":p_memsz,"flags":p_flags})
+          def map_va(va):
+              for s in loads:
+                  if s["vaddr"] <= va < s["vaddr"]+s["filesz"]:
+                      return s["offset"] + va - s["vaddr"],s
+              return None,None
+          anchor_va = 0x0022a459
+          target_va = 0x0036b169
+          expected = b"GameTransactions.asmx"
+          mappings = []
+          for bias in (0,0x100000,0x10000,0x1000000,0x400000):
+              elf_va = anchor_va - bias
+              fileoff,seg = map_va(elf_va)
+              if fileoff is not None and image[fileoff:fileoff+len(expected)] == expected:
+                  mappings.append({"image_base":hex(bias),"anchor_ghidra_va":hex(anchor_va),"anchor_elf_va":hex(elf_va),"anchor_file_offset":hex(fileoff)})
+          if len(mappings) != 1:
+              detail=[]
+              for bias in (0,0x100000,0x10000,0x1000000,0x400000):
+                  elf_va=anchor_va-bias
+                  fo,seg=map_va(elf_va)
+                  detail.append({"bias":hex(bias),"elf_va":hex(elf_va),"file_offset":None if fo is None else hex(fo),
+                                 "bytes":None if fo is None else image[fo:fo+len(expected)].hex()})
+              raise SystemExit("Could not uniquely verify Ghidra image base from GameTransactions.asmx anchor: "+json.dumps(detail))
+          bias=int(mappings[0]["image_base"],16)
+          elf_target=target_va-bias
+          target_fileoff,seg=map_va(elf_target)
+          if target_fileoff is None:
+              raise SystemExit(f"DAT_0036b169 not in file-backed PT_LOAD: Ghidra={target_va:#x}, ELF={elf_target:#x}")
+          raw=image[target_fileoff:target_fileoff+96]
+          qwords=[]
+          for i in range(0, min(48,len(raw)-7),8):
+              value=struct.unpack_from("<Q",raw,i)[0]
+              fo,_=map_va(value)
+              qwords.append({"offset":i,"value":hex(value),"mapped_file_offset":None if fo is None else hex(fo),
+                             "pointed_ascii":None if fo is None else image[fo:fo+48].split(bytes([0]))[0].decode("ascii","backslashreplace")})
+          result={
+            "source_sha256":__import__("hashlib").sha256(image).hexdigest(),
+            "image_base":hex(bias),
+            "anchor":mappings[0],
+            "target":{"ghidra_va":hex(target_va),"elf_va":hex(elf_target),"file_offset":hex(target_fileoff),
+                      "segment":{k:(hex(v) if isinstance(v,int) else v) for k,v in seg.items()},
+                      "raw_hex":raw.hex(),"raw_ascii":raw.decode("ascii","backslashreplace"),
+                      "qwords":qwords}
+          }
+          (out/"data-constant-inspection.json").write_text(json.dumps(result,indent=2)+chr(10))
+          print(json.dumps(result,indent=2))
+          PY
+      - name: Upload data constant evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV3DataConstantInspection
+          path: analysis/v3/data-constants
+          retention-days: 14
