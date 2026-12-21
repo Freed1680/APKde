@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -467,6 +468,9 @@ def main():
 
     md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     md.detail = True
+    tls_api_xref_targets = select_tls_api_xref_targets(args.v4)
+    v4_tls_direct_xrefs = scan_direct_bl_xrefs(args.v4, tls_api_xref_targets)
+    v2_tls_direct_xrefs = scan_direct_bl_xrefs(args.v2, tls_api_xref_targets)
     v4 = analyze(args.v4, md)
     v4_ssl_address = None
     if v4["named_ssl_global_symbols"]:
@@ -606,6 +610,11 @@ def main():
         "cross_build_function_comparisons": cross_build_function_comparisons,
         "http_ssl_bridge_function_comparisons": http_ssl_bridge_comparisons,
         "tls_core_function_comparisons": tls_core_function_comparisons,
+        "tls_direct_call_xrefs": {
+            "target_selection_source": "V4 ELF symbol table; same target VAs scanned in both builds",
+            "v2": v2_tls_direct_xrefs,
+            "v4": v4_tls_direct_xrefs,
+        },
         "context_field_accesses": {
             "v2": v2_field_accesses,
             "v4": v4_field_accesses,
