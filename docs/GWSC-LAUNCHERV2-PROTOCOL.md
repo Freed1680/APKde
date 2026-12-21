@@ -400,6 +400,19 @@ The response handler also branches on the raw hash, not the mapped event integer
 
 Two endpoint success examples are explicit. `HeartBeatGameTransactionHttpTask::ProcessSuccess` (e161 `0x027aefe4`; e173 `0x027cd0fc`) reads `timeIntervalSec`, parses decimal unsigned seconds (also accepting a `0x`/`0X` hexadecimal textual form), and stores the value multiplied by 1000 in the task's interval field, i.e. milliseconds. `GetBalanceGameTransactionHttpTask::ProcessSuccess` (e161 `0x027afac0`; e173 `0x027cdbd8`) accepts optional `playerBalance` and `inventoryItems` members; when present it passes them to `NetworkGameTransactions::PlayerBalance::Deserialize` and `NetworkGameTransactions::InventoryItemSet::Deserialize`, respectively. `GetCatalogGameTransactionHttpTask::ProcessResponse` is a separate parser (e161 `0x027adba0`; e173 `0x027cbcb8`): it rejects null/zero-length input, and for response lengths below 3000 bytes it constructs an RsonReader and looks up an `Error` member. A special matching configuration/version state treats that parsed branch as success; otherwise it enters a catalog-specific fallback path with error code `0x5005`, which can allocate/copy the raw response into a global catalog buffer and pass it to an asynchronous catalog queue-submission helper (e161 `FUN_0292868c`; e173 `FUN_029467c8`). This `Error`-member and raw-buffer handling is not the base `Status`/`ResponseCode` envelope and is a GetCatalog-specific exception. Run #73 artifact `17361995198` decompiles both helpers. Their bodies do not inspect catalog bytes or validate a catalog schema: they lock a mutex, check a queue-enabled flag and that the work item's state is 1 or 2, link the item into a doubly-linked queue, increment queue/sequence counters, set the item's state to 1, clear a low flag bit, increment a waiter/reference counter when present, and wake a worker via `syscall(0x62, ..., 0x81, ...)` before unlocking. The GetCatalog caller copies raw response bytes into a global buffer and submits the associated work item; a successful queue submission is treated as success, while a failed submission returns `0x5005`. The actual asynchronous catalog parser/validator that consumes this queued work item is not identified by this helper; catalog schema validation remains unresolved.
 
+**GetCatalog raw-response handoff record (Run #74 artifact 17362865488):** The caller stores the copied response pointer and byte length in a static work-item record, then submits that work item to the async queue. The queue and work-item storage addresses differ by payload:
+
+| Field | e161 | e173 |
+|---|---:|---:|
+| Queue object | 0x03eec238 | 0x03f17930 |
+| Work-item base | 0x03eeb190 | 0x03f16860 |
+| Work-item state (+0x08) | 0x03eeb198 | 0x03f16868 |
+| Raw response pointer (+0x28) | 0x03eeb1b8 | 0x03f16888 |
+| Raw response byte length (+0x30) | 0x03eeb1c0 | 0x03f16890 |
+| Adjacent work-item field (+0x34) | 0x03eeb1c4 | 0x03f16894 |
+
+The queue-submit helper links the work item into a doubly linked queue (item links at +0x10/+0x18), assigns its sequence/counter field at +0x0c, sets state +0x08 to 1, clears the low bit in flags at +0x20, increments queue/reference counters, and wakes a futex waiter. It does not parse the pointed-to response bytes. These field offsets and actions match in both builds. The worker/dequeue owner and catalog schema parser are not yet known; this layout is a handoff record, not proof of the response schema.
+
 ## 7. Response buffering and lifecycle
 
 The shared outer HTTP response reader appends response text at the current datGrowBuffer +0x0c used-size offset, grows the buffer as needed, copies bytes, updates the used size, and writes a NUL terminator when the buffer flag requires it.

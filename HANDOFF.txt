@@ -1233,3 +1233,10 @@
 - Exporter changes are in commits 1e6761c (initial output), 16982a6 (correct TSV escaping), and e38a1e5 (remove duplicated loop tail); current export Run #75 (50749124353) is in progress on e38a1e5. Do not start another Ghidra export while #75 is active.
 - Tests #464 (50748988821), #465 (50749044669), #466 (50749083516), and #467 (50749108658) all completed successfully. Tests #466 and #467 both validated source commit e38a1e5.
 - Next step is to inspect both new queue XREF artifacts for worker/dequeue owners; no claim is made yet that the actual catalog parser has been found.
+
+
+## CONTINUATION UPDATE — GetCatalog raw-response work-item layout recorded (2026-12-21)
+- Added the per-build queue/work-item/raw-buffer addresses and proven work-item field offsets to docs/GWSC-LAUNCHERV2-PROTOCOL.md §6.6. The queue-submit helper sets item state +0x08 to 1, sequence/counter +0x0c, links +0x10/+0x18, clears low flag bit at +0x20, and wakes a futex; it still does not parse response bytes.
+- Exporter/ workflow source remains at e38a1e5 for active Run #75 (50749124353); current status at this update: in_progress, no artifact/log published. The export includes new queue/global XREF outputs. No duplicate export is to be started while #75 remains active.
+- Tests #466 (50749083516) and #467 (50749108658) both passed on e38a1e5. HANDOFF's prior status summary was reconciled and read back.
+- The outstanding next action is to inspect the Run #75 XREF artifact and identify the queue consumer. Parser/schema completeness is not claimed.
