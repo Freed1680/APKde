@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 from scripts.inspect_v4_task_vtables import (
     collect_global_store_contexts,
+    decode_adrp_add_ret_pointer,
     parse_elf,
     scan_global_code_references,
 )
@@ -46,61 +47,146 @@ def disassemble(image, map_va, address, size, label, md):
     if fileoff is None:
         return f"### {label} @ {address:#x}\nNOT FILE-BACKED\n"
     code = image[fileoff:fileoff + size]
-    lines = [f"### {label} @ {address:#x} size={len(code)}"]
+    lines = [f"### {label} @ {address:#x} size={len(code)} sha256={hashlib.sha256(code).hexdigest()}"]
     for insn in md.disasm(code, address):
         lines.append(
             f"0x{insn.address:08x}: {insn.bytes.hex():<16} {insn.mnemonic:<8} {insn.op_str}"
         )
     return "\n".join(lines) + "\n"
 
-def analyze(path: Path, md):
+def direct_calls(image, map_va, symbols, address, size, md):
+    fileoff, _ = map_va(address)
+    if fileoff is None:
+        return []
+    code = image[fileoff:fileoff + size]
+    calls = []
+    seen = set()
+    for insn in md.disasm(code, address):
+        if insn.mnemonic != "bl" or not insn.operands:
+            continue
+        target = insn.operands[0].imm
+        if target in seen:
+            continue
+        seen.add(target)
+        aliases = [
+            s for s in symbols
+            if s["type"] == 2 and s["size"] > 0
+            and s["value"] <= target < s["value"] + s["size"]
+        ]
+        aliases.sort(key=lambda s: (s["value"] != target, s["size"], s["name"]))
+        calls.append({
+            "call_site": hex(insn.address),
+            "target": hex(target),
+            "symbols": [
+                {"name": s["name"], "address": hex(s["value"]), "size": s["size"]}
+                for s in aliases[:8]
+            ],
+        })
+    return calls
+
+def analyze(path: Path, md, expected_ssl_address=None):
     image = path.read_bytes()
     loads, map_va, symbols, relocated, relocation_types, sections = parse_elf(image)
-    summary = {
+
+    get_ssl_symbols = [
+        s for s in symbols if s["type"] == 2 and "GetSslCtx" in s["name"]
+        and s["size"] > 0 and s["size"] <= 64
+    ]
+    getter_targets = []
+    getter_details = []
+    for sym in get_ssl_symbols:
+        decoded = decode_adrp_add_ret_pointer(image, map_va, sym)
+        if decoded.get("target"):
+            target = int(decoded["target"], 16)
+            getter_targets.append(target)
+        else:
+            target = None
+        fileoff, _ = map_va(sym["value"])
+        code_hex = None
+        if fileoff is not None and fileoff + sym["size"] <= len(image):
+            code_hex = image[fileoff:fileoff + sym["size"]].hex()
+        getter_details.append({
+            "name": sym["name"], "address": hex(sym["value"]),
+            "size": sym["size"], "code_hex": code_hex,
+            "pointer_getter": decoded,
+        })
+
+    named_ssl_globals = [s for s in symbols if "s_RosSslCtx" in s["name"]]
+    target_by_address = {}
+    for glob in named_ssl_globals:
+        target_by_address[glob["value"]] = glob["name"]
+    for target in getter_targets:
+        target_by_address.setdefault(target, f"unnamed-global@{target:#x}")
+    if expected_ssl_address is not None:
+        target_by_address.setdefault(expected_ssl_address, f"cross-build-expected-global@{expected_ssl_address:#x}")
+
+    reference_reports = []
+    for address, name in sorted(target_by_address.items()):
+        refs = scan_global_code_references(image, loads, symbols, address)
+        reference_reports.append({
+            "symbol": name, "address": hex(address),
+            "is_named_symbol": any(g["value"] == address for g in named_ssl_globals),
+            "code_references": refs,
+        })
+    ssl_store_contexts = collect_global_store_contexts(
+        image, map_va, symbols, reference_reports
+    )
+    ssl_reference_count = sum(len(item["code_references"]) for item in reference_reports)
+
+    relevant_functions = []
+    disassembly_parts = []
+    seen_functions = set()
+    for sym in symbols:
+        if sym["type"] != 2 or sym["size"] <= 0:
+            continue
+        wanted = (
+            "GetInsecureSslCtx" in sym["name"]
+            or "wolfSSL_Init" in sym["name"]
+            or "GetSslCtx" in sym["name"]
+            or ("rlInit" in sym["name"] and sym["size"] > 500)
+        )
+        if not wanted or (sym["value"], sym["size"]) in seen_functions:
+            continue
+        seen_functions.add((sym["value"], sym["size"]))
+        fileoff, _ = map_va(sym["value"])
+        code = image[fileoff:fileoff + sym["size"]] if fileoff is not None else b""
+        calls = direct_calls(image, map_va, symbols, sym["value"], sym["size"], md)
+        relevant_functions.append({
+            "name": sym["name"],
+            "address": hex(sym["value"]),
+            "size": sym["size"],
+            "code_sha256": hashlib.sha256(code).hexdigest() if code else None,
+            "direct_calls": calls,
+        })
+        disassembly_parts.append(disassemble(
+            image, map_va, sym["value"], sym["size"], sym["name"], md
+        ))
+    for ctx in ssl_store_contexts:
+        store_pc = int(ctx["store_pc"], 16)
+        start = store_pc - 0x40
+        disassembly_parts.append(disassemble(
+            image, map_va, start, 0x60,
+            f'{ctx["function"]} initializer around global store', md
+        ))
+
+    return {
         "path": str(path),
         "size_bytes": len(image),
         "sha256": hashlib.sha256(image).hexdigest(),
         "load_segments": len(loads),
         "relocation_types": {str(k): v for k, v in sorted(relocation_types.items())},
         "symbols": summarize_symbols(symbols),
-        "ssl_globals": [],
-        "ssl_reference_count": 0,
-        "ssl_store_contexts": [],
-        "disassembly": [],
+        "named_ssl_global_symbols": [
+            {"name": s["name"], "address": hex(s["value"]), "size": s["size"]}
+            for s in named_ssl_globals
+        ],
+        "get_ssl_ctx_getters": getter_details,
+        "ssl_reference_targets": reference_reports,
+        "ssl_reference_count": ssl_reference_count,
+        "ssl_store_contexts": ssl_store_contexts,
+        "relevant_functions": relevant_functions,
+        "disassembly": disassembly_parts,
     }
-    ssl_globals = [s for s in symbols if "s_RosSslCtx" in s["name"]]
-    for glob in ssl_globals:
-        refs = scan_global_code_references(image, loads, symbols, glob["value"])
-        summary["ssl_globals"].append({
-            "name": glob["name"], "address": hex(glob["value"]), "size": glob["size"],
-            "references": refs,
-        })
-        summary["ssl_reference_count"] += len(refs)
-    summary["ssl_store_contexts"] = collect_global_store_contexts(
-        image, map_va, symbols,
-        [{"symbol": g["name"], "address": hex(g["value"]), "code_references":
-          scan_global_code_references(image, loads, symbols, g["value"])} for g in ssl_globals]
-    )
-
-    for sym in symbols:
-        if sym["type"] != 2 or sym["size"] <= 0:
-            continue
-        if "GetInsecureSslCtx" in sym["name"]:
-            summary["disassembly"].append(disassemble(
-                image, map_va, sym["value"], sym["size"], sym["name"], md
-            ))
-        if "wolfSSL_Init" in sym["name"]:
-            summary["disassembly"].append(disassemble(
-                image, map_va, sym["value"], sym["size"], sym["name"], md
-            ))
-    for ctx in summary["ssl_store_contexts"]:
-        store_pc = int(ctx["store_pc"], 16)
-        start = store_pc - 0x40
-        summary["disassembly"].append(disassemble(
-            image, map_va, start, 0x60,
-            f'{ctx["function"]} initializer around global store', md
-        ))
-    return summary
 
 def main():
     parser = argparse.ArgumentParser()
@@ -111,9 +197,26 @@ def main():
 
     md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     md.detail = True
-    v2 = analyze(args.v2, md)
     v4 = analyze(args.v4, md)
+    v4_ssl_address = None
+    if v4["named_ssl_global_symbols"]:
+        v4_ssl_address = int(v4["named_ssl_global_symbols"][0]["address"], 16)
+    elif v4["get_ssl_ctx_getters"]:
+        getter = v4["get_ssl_ctx_getters"][0]["pointer_getter"]
+        if getter.get("target"):
+            v4_ssl_address = int(getter["target"], 16)
+    v2 = analyze(args.v2, md, expected_ssl_address=v4_ssl_address)
 
+    v2_getter_targets = {
+        getter["pointer_getter"].get("target")
+        for getter in v2["get_ssl_ctx_getters"]
+        if getter["pointer_getter"].get("target")
+    }
+    v4_getter_targets = {
+        getter["pointer_getter"].get("target")
+        for getter in v4["get_ssl_ctx_getters"]
+        if getter["pointer_getter"].get("target")
+    }
     report = {
         "v2": v2,
         "v4": v4,
@@ -125,14 +228,17 @@ def main():
             for name in MARKERS
         },
         "conclusion_checks": {
-            "v2_has_ssl_global": bool(v2["ssl_globals"]),
-            "v4_has_ssl_global": bool(v4["ssl_globals"]),
-            "v2_global_store_count": sum(
-                1 for c in v2["ssl_store_contexts"]
+            "v2_has_named_ssl_global": bool(v2["named_ssl_global_symbols"]),
+            "v4_has_named_ssl_global": bool(v4["named_ssl_global_symbols"]),
+            "v2_getter_targets_v4_ssl_global": (
+                hex(v4_ssl_address) in v2_getter_targets if v4_ssl_address is not None else False
             ),
-            "v4_global_store_count": sum(
-                1 for c in v4["ssl_store_contexts"]
-            ),
+            "v2_getter_targets": sorted(v2_getter_targets),
+            "v4_getter_targets": sorted(v4_getter_targets),
+            "v2_ssl_reference_count_at_v4_global_address": v2["ssl_reference_count"],
+            "v4_ssl_reference_count": v4["ssl_reference_count"],
+            "v2_global_store_count": len(v2["ssl_store_contexts"]),
+            "v4_global_store_count": len(v4["ssl_store_contexts"]),
             "v4_insecure_context_factory_found": any(
                 "GetInsecureSslCtx" in s["name"] for s in v4["symbols"]
             ),
@@ -153,14 +259,16 @@ def main():
     summary = {
         "v2_sha256": v2["sha256"],
         "v4_sha256": v4["sha256"],
-        "v2_ssl_global_count": len(v2["ssl_globals"]),
-        "v4_ssl_global_count": len(v4["ssl_globals"]),
-        "v2_ssl_reference_count": v2["ssl_reference_count"],
+        "v2_named_ssl_global_count": len(v2["named_ssl_global_symbols"]),
+        "v4_named_ssl_global_count": len(v4["named_ssl_global_symbols"]),
+        "v2_get_ssl_ctx_targets": sorted(v2_getter_targets),
+        "v4_get_ssl_ctx_targets": sorted(v4_getter_targets),
+        "v2_ssl_reference_count_at_v4_global_address": v2["ssl_reference_count"],
         "v4_ssl_reference_count": v4["ssl_reference_count"],
         "v2_global_store_count": len(v2["ssl_store_contexts"]),
         "v4_global_store_count": len(v4["ssl_store_contexts"]),
-        "v2_ssl_symbols": len(v2["symbols"]),
-        "v4_ssl_symbols": len(v4["symbols"]),
+        "v2_relevant_functions": len(v2["relevant_functions"]),
+        "v4_relevant_functions": len(v4["relevant_functions"]),
     }
     (args.out / "ssl-init-run-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))
