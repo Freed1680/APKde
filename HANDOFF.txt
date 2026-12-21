@@ -1244,5 +1244,5 @@
 
 ## CONTINUATION UPDATE — protocol doc readback and latest verification (2026-12-21)
 - Protocol §6.6 now records the GetCatalog queue/work-item addresses and offsets (+0x08 state, +0x0c sequence, +0x10/+0x18 links, +0x20 flags, +0x28 response pointer, +0x30 byte length); both engine values and surrounding paragraph were read back after commit c8a6594.
-- Tests #466 (50749083516) and #467 (50749108658) passed on exporter source commit e38a1e5. A further full test run, #468 (50749458932), was started on latest main after commit c8a6594 and was queued at this note.
+- Tests #466 (50749083516) and #467 (50749108658) passed on exporter source commit e38a1e5. Tests #468 (50749458932) also completed successfully on latest main after commit c8a6594.
 - Run #75 (50749124353) is still in_progress on source commit e38a1e5. Its XREF artifact/log are not yet available (GitHub reports 404 while the job is active). Continue polling that exact run; no duplicate Ghidra export.
