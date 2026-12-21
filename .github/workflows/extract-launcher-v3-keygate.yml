@@ -74,6 +74,18 @@ jobs:
               "001549dc": "key_digest_helper.c",
               "00154d6c": "key_digest_block_helper.c",
               "00156974": "key_compare_helper.c",
+              "00151dc8": "normalize_modkey_helper.c",
+              "00154f94": "json_extract_helper.c",
+              "0015516c": "hmac_or_hash_helper.c",
+              "001552ec": "digest_block_helper.c",
+              "001555c8": "decrypt_or_verify_helper.c",
+              "00155e4c": "encrypt_or_seal_helper.c",
+              "001564cc": "encode_bytes_helper.c",
+              "00156604": "copy_key_helper.c",
+              "00156744": "json_find_key_helper.c",
+              "00156818": "path_join_helper.c",
+              "00151944": "persist_license_helper.c",
+              "00156b68": "reserve_vector_helper.c",
           }
           combined = [
               "/* Focused Ghidra pseudocode extraction from V3 libgtacompat.so. */",
