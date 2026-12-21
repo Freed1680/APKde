@@ -1320,12 +1320,6 @@
 - Fixed .github/workflows/export-launcher-v3-native.yml to provide github.token to the pinned Ghidra release lookup in commit 71e802e; workflow file readback verified. Regression Tests #484 (50772889015) were queued on that commit. Retry dispatched once as Run #2 (50772921444), input source_run 50769352654 / artifact ModifiedProject.
 - Next action: inspect Run #2 output and review pseudocode for V3 KeyGate JNI functions before concluding V3-vs-V2 protocol compatibility.
 
-## CONTINUATION UPDATE — V3 Rockstar GameTransaction targeted native export dispatched (2026-12-21)
-- Confirmed latest validation before export: Tests #492 (50775558295) passed on commit dc2c379; Tests #493 (50775846290) passed on commit d01900f. Current repo head at dispatch: d01900f.
-- Added scripts/ghidra/ExportV3GameTransactionXrefs.java and .github/workflows/export-launcher-v3-game-transactions.yml. The exporter scans readable non-executable memory in V3 libgta5.so for RAGE GameTransaction, authorization, content-length, transfer-encoding, Rson and endpoint markers, exports available references, and decompiles only referencing functions. It also exports the complete strings -t x inventory, overcoming the 25k-string cap in the earlier AnalysisReport.
-- Files were read back after commit; TSV headers and emitted records use real tab/newline delimiters; workflow inputs and Ghidra release authentication were checked. Workflow dispatch Run #1 (50775882317) queued with source Run #31 (50769352654) ModifiedProject artifact. At dispatch there was no other in-progress workflow/Ghidra job and no prior equivalent V3 GameTransaction artifact.
-- Existing V3 supplement docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md is committed through 3bbb263 and read back. It records decoded KeyGate URLs, PBKDF2/AES/HMAC envelope formats, Java Cloud Save routes, and limits of current V3 RAGE evidence. Tests for exporter/workflow commits passed (#492/#493), but Ghidra runtime script validation awaits Run #1.
-- Next action: inspect Run #1 and compare recovered V3 GameTransaction functions against V2; exact wire compatibility remains unresolved until then.
 
 ## CONTINUATION UPDATE — V3 Rockstar GameTransaction targeted native export dispatched (2026-12-21)
 - Confirmed latest validation before export: Tests #492 (50775558295) passed on commit dc2c379; Tests #493 (50775846290) passed on commit d01900f. Current repo head at dispatch: d01900f.
