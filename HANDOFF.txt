@@ -1262,7 +1262,7 @@
 
 ## CONTINUATION UPDATE — bounded GetCatalog initializer instruction export added (2026-12-21)
 - Commit `736f01c` adds `ros-getcatalog-queue-init-instructions.tsv` to the Ghidra export. It captures a bounded instruction window around e161 `0x027ca6c4` and e173 `0x027e8804`, covering the `_INIT_88` references to the queue and work-item fields without relying only on a full initializer decompile. The workflow requires and uploads the file for both payloads; regression assertions were added.
-- Tests #471 (`50754229689`) completed successfully on `736f01c`; diagnostic artifact `17416604196` was uploaded. Run #76 (`50753427739`) is still in progress on older source `4773d56`; it must finish before another Ghidra export is dispatched. The targeted completion-helper export has not yet run.
+- Tests #471 (`50754229689`) passed on `736f01c`; diagnostic artifact `17416604196` was uploaded. Tests #472 (`50754650027`) also passed on `afe58de` after adding assertions for both initializer centers and both upload paths; diagnostic artifact `17418042149` was uploaded. Run #76 (`50753427739`) is still in progress on older source `4773d56`; it must finish before another Ghidra export is dispatched. The targeted completion-helper export has not yet run.
 
 
 ## CONTINUATION UPDATE — GetCatalog session-manager state read and candidate completion callbacks recorded (2026-12-21)
