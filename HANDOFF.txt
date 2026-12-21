@@ -1294,3 +1294,9 @@
 - Run #78 artifact `17418948545`: e173 slot 2 `FUN_027c16c4` also reads +0x28, calls zlib BeginDecode, and looks up `version`, `catalogCrc` and `netCatalog`; the corresponding e161 routine is `FUN_027a3708`. Thus the worker-side processing entry is identified in both builds. The exact full catalog schema, validation and error behavior remain incomplete; no native response fixture was obtained.
 - The worker's vtable slot 0/1 bodies wait on work-item state and perform cleanup; do not confuse them with slot 2. The session update helper is separate from the worker.
 - No further export dispatched. Next inspect the worker's parser/validation helper calls and the runtime builder caller arguments; preserve the distinction between static structure and runtime values.
+
+
+## CONTINUATION UPDATE — launcherV3 release inventory (2026-12-21)
+- User requested additional study of launcherV3.apk. Verified release Input_APK contains launcherV3.apk (27.6 MB); main has no release/ directory. Archive listing shows 28 files, 61.7 MB unpacked, one classes.dex, lib/arm64-v8a/libgta5.so (55 MB), libgtacompat.so and DXVK libraries. No assets/engine/e161.bin or e173.bin appears in this APK inventory. Source: release Input_APK asset launcherV3.apk, archive listing; commandline.android.txt is launch configuration, not protocol evidence.
+- No V3 HTTP protocol equivalence or runtime behavior established; V2 remains the authoritative target, V3 is supplementary. No workflow dispatched or V2 files changed.
+- Next action: inspect V3 native/DEX static evidence for the relevant protocol symbols and compare against V2, without assuming identical binaries or changing the V2 implementation.
