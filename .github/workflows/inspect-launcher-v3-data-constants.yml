@@ -83,6 +83,30 @@ jobs:
                                  "bytes":None if fo is None else image[fo:fo+len(expected)].hex()})
               raise SystemExit("Could not uniquely verify Ghidra image base from GameTransactions.asmx anchor: "+json.dumps(detail))
           bias=int(mappings[0]["image_base"],16)
+          # Resolve AArch64 RELA records so pointers in .data.rel.ro are inspected
+          # as the values Ghidra sees after relocation, rather than their zero file bytes.
+          shoff=struct.unpack_from("<Q",image,40)[0]
+          shentsize=struct.unpack_from("<H",image,58)[0]
+          shnum=struct.unpack_from("<H",image,60)[0]
+          relocated_words={}
+          relocation_types={}
+          for si in range(shnum):
+              so=shoff+si*shentsize
+              sh_name,sh_type,sh_flags,sh_addr,sh_offset,sh_size,sh_link,sh_info,sh_addralign,sh_entsize=struct.unpack_from("<IIQQQQIIQQ",image,so)
+              if sh_type != 4 or sh_entsize < 24:
+                  continue
+              for ro in range(sh_offset,sh_offset+sh_size,sh_entsize):
+                  r_offset,r_info,r_addend=struct.unpack_from("<QQq",image,ro)
+                  r_type=r_info & 0xffffffff
+                  sym_index=r_info >> 32
+                  relocation_types[r_type]=relocation_types.get(r_type,0)+1
+                  if r_type == 1027:
+                      relocated_words[r_offset]=(bias+r_addend) & 0xffffffffffffffff
+                  elif r_type == 257 and sym_index == 0:
+                      relocated_words[r_offset]=(bias+r_addend) & 0xffffffffffffffff
+          def effective_word(elf_location,file_offset):
+              raw_value=struct.unpack_from("<Q",image,file_offset)[0]
+              return relocated_words.get(elf_location,raw_value),raw_value,(elf_location in relocated_words)
           elf_target=target_va-bias
           target_fileoff,seg=map_va(elf_target)
           if target_fileoff is None:
@@ -136,7 +160,8 @@ jobs:
               if name_ref_fileoff is None:
                   vtable_results.append({"task":spec["task"],"error":"RTTI name-reference slot not file-backed"})
                   continue
-              name_ptr_raw=struct.unpack_from("<Q",image,name_ref_fileoff)[0]
+              name_ptr_effective,name_ptr_file_raw,name_ptr_relocated=effective_word(name_ref_elf_va,name_ref_fileoff)
+              name_ptr_raw=name_ptr_effective
               rtti_obj_ghidra=spec["name_ref_ghidra_va"]-8
               rtti_obj_elf=rtti_obj_ghidra-bias
               obj_fileoff,obj_seg=map_va(rtti_obj_elf)
@@ -151,9 +176,9 @@ jobs:
                   end=start+ds["filesz"]
                   first=start + ((8-(start % 8)) % 8)
                   for fo in range(first,end-7,8):
-                      q=struct.unpack_from("<Q",image,fo)[0]
-                      if q in rtti_pointer_forms:
-                          elf_loc=ds["vaddr"]+(fo-ds["offset"])
+                      elf_loc=ds["vaddr"]+(fo-ds["offset"])
+                      q_effective,q_raw,q_relocated=effective_word(elf_loc,fo)
+                      if q_effective in rtti_pointer_forms:
                           address_point_elf=elf_loc+8
                           address_point_fileoff,_=map_va(address_point_elf)
                           vtable={"typeinfo_pointer_file_offset":hex(fo),
@@ -166,7 +191,8 @@ jobs:
                                   slot_fo=address_point_fileoff+so
                                   if slot_fo+8 > len(image):
                                       continue
-                                  ptr=struct.unpack_from("<Q",image,slot_fo)[0]
+                                  slot_elf_va=address_point_elf+so
+                                  ptr,ptr_file_raw,ptr_relocated=effective_word(slot_elf_va,slot_fo)
                                   candidates=[]
                                   for target in (ptr,ptr-bias):
                                       target_fo,target_seg=map_va(target)
@@ -175,7 +201,9 @@ jobs:
                                                              "file_offset":hex(target_fo),
                                                              "executable":bool(target_seg["flags"] & 1),
                                                              "first_bytes":image[target_fo:target_fo+16].hex()})
-                                  methods.append({"vtable_offset":hex(so),"raw_pointer":hex(ptr),"targets":candidates})
+                                  methods.append({"vtable_offset":hex(so),"effective_pointer":hex(ptr),
+                                                  "raw_file_pointer":hex(ptr_file_raw),"relocated":ptr_relocated,
+                                                  "targets":candidates})
                           vtable["method_slots"]=methods
                           refs.append(vtable)
               vtable_results.append({
@@ -184,7 +212,9 @@ jobs:
                   "type_name_string_ascii":ascii_at_va(name_elf_va),
                   "name_pointer_slot_ghidra_va":hex(spec["name_ref_ghidra_va"]),
                   "name_pointer_slot_file_offset":hex(name_ref_fileoff),
-                  "name_pointer_raw":hex(name_ptr_raw),
+                  "name_pointer_effective":hex(name_ptr_raw),
+                  "name_pointer_file_raw":hex(name_ptr_file_raw),
+                  "name_pointer_relocated":name_ptr_relocated,
                   "name_pointer_candidates":name_candidates,
                   "rtti_object_ghidra_va":hex(rtti_obj_ghidra),
                   "rtti_object_elf_va":hex(rtti_obj_elf),
@@ -197,6 +227,7 @@ jobs:
             "source_sha256":__import__("hashlib").sha256(image).hexdigest(),
             "image_base":hex(bias),
             "anchor":mappings[0],
+            "relocations":{"rela_entries_resolved":len(relocated_words),"types":{str(k):v for k,v in relocation_types.items()}},
             "target":{"ghidra_va":hex(target_va),"elf_va":hex(elf_target),"file_offset":hex(target_fileoff),
                       "segment":{k:(hex(v) if isinstance(v,int) else v) for k,v in seg.items()},
                       "raw_hex":raw.hex(),"raw_ascii":raw.decode("ascii","backslashreplace"),
