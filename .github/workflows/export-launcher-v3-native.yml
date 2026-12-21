@@ -75,12 +75,12 @@ jobs:
           import csv, sys
           from collections import Counter
           with open(sys.argv[1], encoding="utf-8", newline="") as handle:
-              rows = list(csv.DictReader(handle, delimiter="\\t"))
+              rows = list(csv.DictReader(handle, delimiter=chr(9)))
           counts = Counter(row["decompile_status"] for row in rows)
           print(f"V3 libgtacompat functions={len(rows)} statuses={dict(counts)}")
           for row in rows:
               if any(token in row["name"].lower() for token in ("nativekey", "nativebuild", "nativeprocess", "nativesync", "nativecheck", "gate")):
-                  print(f"{row['entry']}\\t{row['name']}\\t{row['decompile_status']}")
+                  print(row["entry"], row["name"], row["decompile_status"], sep=chr(9))
           PY
 
       - name: Upload V3 JNI pseudocode and metadata
