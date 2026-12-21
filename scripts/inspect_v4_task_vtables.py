@@ -498,21 +498,21 @@ def main():
                 ",".join(https_returns) or "unresolved",
             ]) + "\n")
     (args.out / "ssl-global-code-references.json").write_text(
-        json.dumps(ssl_reference_reports, indent=2) + "\\n"
+        json.dumps(ssl_reference_reports, indent=2) + "\n"
     )
     (args.out / "init-array-entries.json").write_text(
-        json.dumps(init_entries, indent=2) + "\\n"
+        json.dumps(init_entries, indent=2) + "\n"
     )
     with (args.out / "ssl-global-code-references.tsv").open("w") as out:
-        out.write("global\\tpc\\tfunction\\tfunction_address\\taccesses\\tinstruction_window\\n")
+        out.write("global\tpc\tfunction\tfunction_address\taccesses\tinstruction_window\n")
         for report_item in ssl_reference_reports:
             for ref in report_item["code_references"]:
-                out.write("\\t".join([
+                out.write("\t".join([
                     report_item["address"], ref["pc"], str(ref["function"]),
                     str(ref["function_address"]),
                     json.dumps(ref["accesses"], separators=(",", ":")),
                     ref["instruction_window"],
-                ]) + "\\n")
+                ]) + "\n")
     print(json.dumps({
         "sha256": report["sha256"], "task_vtables_found": report["task_vtables_found"],
         "task_vtables_expected": report["task_vtables_expected"], "missing_vtables": missing,
