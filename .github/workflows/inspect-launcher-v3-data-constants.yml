@@ -106,10 +106,93 @@ jobs:
               for candidate in (value,value-bias):
                   fo,_=map_va(candidate)
                   if fo is not None:
-                      text=image[fo:fo+128].split(bytes([0]))[0].decode("ascii","backslashreplace")
-                      if text and all(0x20 <= ord(ch) <= 0x7e for ch in text):
-                          pointed.append({"elf_va":hex(candidate),"file_offset":hex(fo),"ascii":text})
+                      text_value=image[fo:fo+128].split(bytes([0]))[0].decode("ascii","backslashreplace")
+                      if text_value and all(0x20 <= ord(ch) <= 0x7e for ch in text_value):
+                          pointed.append({"elf_va":hex(candidate),"file_offset":hex(fo),"ascii":text_value})
               method_entries.append({"index":i//8,"table_offset":i,"raw_pointer":hex(value),"candidates":pointed})
+
+          # Itanium RTTI: the class type-info object stores its mangled-name pointer at +8.
+          # Each string-xref source address below is that name-pointer slot. A vtable's
+          # type-info pointer is normally the qword immediately before the address point.
+          rtti_specs = [
+              {"task":"HeartBeat","name_ghidra_va":0x0039e3de,"name_ref_ghidra_va":0x027964b4},
+              {"task":"SessionStart","name_ghidra_va":0x00264b7a,"name_ref_ghidra_va":0x0279677c},
+              {"task":"SessionRestart","name_ghidra_va":0x00190919,"name_ref_ghidra_va":0x027967c8},
+              {"task":"GetBalance","name_ghidra_va":0x0016a157,"name_ref_ghidra_va":0x02796824},
+              {"task":"GetCatalog","name_ghidra_va":0x0030252e,"name_ref_ghidra_va":0x027966b0}
+          ]
+          slot_offsets = [0x80,0x88,0x90,0xa0,0xb0,0xd0,0xd8,0xf0]
+          data_segments = [s for s in loads if (s["flags"] & 4) and not (s["flags"] & 1) and s["filesz"] >= 8]
+          def ascii_at_va(va):
+              fo,_=map_va(va)
+              if fo is None:
+                  return None
+              return image[fo:fo+160].split(bytes([0]))[0].decode("ascii","backslashreplace")
+          vtable_results=[]
+          for spec in rtti_specs:
+              name_elf_va=spec["name_ghidra_va"]-bias
+              name_ref_elf_va=spec["name_ref_ghidra_va"]-bias
+              name_ref_fileoff,name_ref_seg=map_va(name_ref_elf_va)
+              if name_ref_fileoff is None:
+                  vtable_results.append({"task":spec["task"],"error":"RTTI name-reference slot not file-backed"})
+                  continue
+              name_ptr_raw=struct.unpack_from("<Q",image,name_ref_fileoff)[0]
+              rtti_obj_ghidra=spec["name_ref_ghidra_va"]-8
+              rtti_obj_elf=rtti_obj_ghidra-bias
+              obj_fileoff,obj_seg=map_va(rtti_obj_elf)
+              name_candidates=[]
+              for candidate in (name_ptr_raw,name_ptr_raw-bias):
+                  name_candidates.append({"elf_va":hex(candidate),"ascii":ascii_at_va(candidate)})
+              # Search all aligned read-only data words for references to the type-info object.
+              rtti_pointer_forms={rtti_obj_elf,rtti_obj_ghidra}
+              refs=[]
+              for ds in data_segments:
+                  start=ds["offset"]
+                  end=start+ds["filesz"]
+                  first=start + ((8-(start % 8)) % 8)
+                  for fo in range(first,end-7,8):
+                      q=struct.unpack_from("<Q",image,fo)[0]
+                      if q in rtti_pointer_forms:
+                          elf_loc=ds["vaddr"]+(fo-ds["offset"])
+                          address_point_elf=elf_loc+8
+                          address_point_fileoff,_=map_va(address_point_elf)
+                          vtable={"typeinfo_pointer_file_offset":hex(fo),
+                                  "typeinfo_pointer_elf_va":hex(elf_loc),
+                                  "address_point_elf_va":hex(address_point_elf),
+                                  "address_point_ghidra_va":hex(address_point_elf+bias)}
+                          methods=[]
+                          if address_point_fileoff is not None:
+                              for so in slot_offsets:
+                                  slot_fo=address_point_fileoff+so
+                                  if slot_fo+8 > len(image):
+                                      continue
+                                  ptr=struct.unpack_from("<Q",image,slot_fo)[0]
+                                  candidates=[]
+                                  for target in (ptr,ptr-bias):
+                                      target_fo,target_seg=map_va(target)
+                                      if target_fo is not None:
+                                          candidates.append({"elf_va":hex(target),"ghidra_va":hex(target+bias),
+                                                             "file_offset":hex(target_fo),
+                                                             "executable":bool(target_seg["flags"] & 1),
+                                                             "first_bytes":image[target_fo:target_fo+16].hex()})
+                                  methods.append({"vtable_offset":hex(so),"raw_pointer":hex(ptr),"targets":candidates})
+                          vtable["method_slots"]=methods
+                          refs.append(vtable)
+              vtable_results.append({
+                  "task":spec["task"],
+                  "type_name_string_ghidra_va":hex(spec["name_ghidra_va"]),
+                  "type_name_string_ascii":ascii_at_va(name_elf_va),
+                  "name_pointer_slot_ghidra_va":hex(spec["name_ref_ghidra_va"]),
+                  "name_pointer_slot_file_offset":hex(name_ref_fileoff),
+                  "name_pointer_raw":hex(name_ptr_raw),
+                  "name_pointer_candidates":name_candidates,
+                  "rtti_object_ghidra_va":hex(rtti_obj_ghidra),
+                  "rtti_object_elf_va":hex(rtti_obj_elf),
+                  "rtti_object_file_offset":None if obj_fileoff is None else hex(obj_fileoff),
+                  "rtti_object_raw_hex":None if obj_fileoff is None else image[obj_fileoff:obj_fileoff+24].hex(),
+                  "vtable_reference_count":len(refs),
+                  "vtable_references":refs
+              })
           result={
             "source_sha256":__import__("hashlib").sha256(image).hexdigest(),
             "image_base":hex(bias),
@@ -121,7 +204,8 @@ jobs:
             "http_method_table":{"ghidra_va":hex(method_table_va),"elf_va":hex(method_elf_va),
                                  "file_offset":hex(method_fileoff),
                                  "segment":{k:(hex(v) if isinstance(v,int) else v) for k,v in method_seg.items()},
-                                 "raw_hex":method_raw.hex(),"entries":method_entries}
+                                 "raw_hex":method_raw.hex(),"entries":method_entries},
+            "task_rtti_vtables":vtable_results
           }
           (out/"data-constant-inspection.json").write_text(json.dumps(result,indent=2)+chr(10))
           print(json.dumps(result,indent=2))
