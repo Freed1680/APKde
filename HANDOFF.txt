@@ -1346,3 +1346,12 @@
 - .gs_seal write/read format recovered: salt16 || iv16 || HMAC32 || ciphertext; PBKDF2-HMAC-SHA256 10,000 iterations derives 64 bytes; HMAC-SHA256 covers salt16 || iv16 || ciphertext and is compared before AES-CBC/PKCS#7 decrypt. Writer order confirmed by fwrite calls in native_process_response.c lines 632-635; loader checks in key_gate_helper.c lines 161-177 and 182-260.
 - Readback verified corrected supplement sections. Earlier HANDOFF line 1334 is stale about GPC1 persistence; this update supersedes it. No V2 protocol files/code changed.
 - V3 GameTransaction targeted export Run #1 (50775882317) remains in_progress with no artifact/log available through connector as of this update. Do not dispatch duplicate; next action is inspect same run after completion and compare native function evidence against V2.
+
+
+## CONTINUATION UPDATE — V3 KeyGate remaining encoding boundary clarified (2026-12-21)
+- Decoder Run #3 (50777291889) completed success; artifact 17426693597 readback confirms response success status secretsuccess (ASCII 13 bytes, hex 73656372657473756363657373). Endpoint indices 0 and 3 were revalidated. Tests #494 (50777212117) succeeded for the decoder change.
+- V3 visitor ID implementation FUN_0014eb3c loads /.gs_uid or creates/persists an uppercase UUID v4 (16 random bytes with RFC4122 version/variant bits). This is independent of collected Android ID / MediaDrm metadata; exact outbound plaintext concatenation still needs more evidence.
+- .gs_seal is a license-state cache, not the GPC1 config cache. Exact file order is salt16 || iv16 || HMAC32 || AES-CBC ciphertext; loader recomputes HMAC over salt16 || iv16 || ciphertext and verifies before decrypt. GPC1 config is decrypted and passed to compat_PolicySetTpConfigRaw / runtime globals; no .gs_seal write occurs in nativeSyncSurface.
+- Updated docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md through commits d39bac7, fa90f05 and de8e375. Readback confirms status literal, UUID v4 policy, license-cache envelope, GPC1/config distinction, and explicit caution: response fields d/iv/s are Base64-decoded, but FUN_001564cc pseudocode is not reliable enough to prove identical outbound encoding.
+- Tests #494 passed for the status decoder. The doc-only follow-up test run has not yet been observed. No V2 files/implementation changed.
+- V3 GameTransaction native export Run #1 (50775882317) remains in_progress without artifact/log; do not duplicate. Next action: inspect this same run when it settles, then review marker xrefs/pseudocode.
