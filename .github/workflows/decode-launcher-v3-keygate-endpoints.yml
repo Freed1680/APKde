@@ -1,0 +1,89 @@
+name: Decode Launcher V3 KeyGate Static Endpoints
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single run containing V3 ModifiedProject'
+        required: true
+        default: '50769352654'
+      artifact_name:
+        description: 'Artifact containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download V3 ModifiedProject
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked decoded
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/lib/arm64-v8a/libgtacompat.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V3 libgtacompat.so not found"; exit 1; }
+          echo "V3_COMPAT_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee decoded/source.sha256
+          readelf -lW "$so" > decoded/program-headers.txt
+      - name: Decode only endpoint string constants
+        run: |
+          set -euo pipefail
+          python3 - "$V3_COMPAT_SO" decoded <<'PY'
+          import hashlib, json, struct, sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          out = Path(sys.argv[2])
+          data = path.read_bytes()
+          if data[:4] != b"\\x7fELF" or data[4] != 2 or data[5] != 1:
+              raise SystemExit("Expected little-endian ELF64")
+          e_phoff = struct.unpack_from("<Q", data, 32)[0]
+          e_phentsize = struct.unpack_from("<H", data, 54)[0]
+          e_phnum = struct.unpack_from("<H", data, 56)[0]
+          segments = []
+          for i in range(e_phnum):
+              off = e_phoff + i * e_phentsize
+              p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
+              if p_type == 1:
+                  segments.append((p_vaddr, p_vaddr+p_filesz, p_offset, p_filesz, p_flags))
+          def read_va(va, n):
+              for start, end, off, size, flags in segments:
+                  if start <= va and va+n <= end:
+                      return data[off + va-start:off + va-start+n], off + va-start, (start,end,flags)
+              raise ValueError(f"VA {va:#x}+{n:#x} is not in a file-backed PT_LOAD")
+          def decode(va, n, bias):
+              raw, fileoff, seg = read_va(va,n)
+              clear = bytes(b ^ ((i*13 + bias) & 0xff) for i,b in enumerate(raw))
+              return {"virtual_address":hex(va),"file_offset":hex(fileoff),"segment_vaddr":hex(seg[0]),"segment_flags":seg[2],
+                      "raw_hex":raw.hex(),"decoded_hex":clear.hex(),"decoded_ascii":clear.decode("ascii","backslashreplace")}
+          values = {
+              "index0_config_url": decode(0x00121f95,0x56,-0x39),
+              "index3_license_url": decode(0x00121fec,0x26,-0x14),
+          }
+          (out/"decoded-endpoints.json").write_text(json.dumps(values,indent=2)+"\\n")
+          for name,item in values.items():
+              print(f"{name}: {item['decoded_ascii']}")
+              print(f"  VA={item['virtual_address']} file={item['file_offset']} raw={item['raw_hex']}")
+          if any(not item["decoded_ascii"].startswith(("http://","https://")) for item in values.values()):
+              raise SystemExit("Decoded endpoint did not validate as an HTTP(S) URL; review mapping/formula before concluding.")
+          PY
+      - name: Upload endpoint decode evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV3KeyGateEndpoints
+          path: decoded
+          retention-days: 14
