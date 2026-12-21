@@ -1397,3 +1397,11 @@
 - Dispatched `Export Launcher V3 HTTP Base Configuration` Run #1 (50781478538), source Analyze Single Run #31 (50769352654), input ModifiedProject. This is a new focused Ghidra import of the same 57.7 MB engine, not a duplicate of the finished GameTransaction xref export.
 - Previous V3 GameTransaction findings and the Content-Type qualification are documented in docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md commit 8a2e016. No V2 implementation changed.
 - Next action: inspect Run #1 artifact and determine whether FUN_02e8d414 reveals actual verb/path construction and virtual selectors; update the V3/V2 comparison only where the new body/xrefs provide proof.
+
+
+## CONTINUATION UPDATE — V3 transaction serializer key `slot` confirmed from ELF bytes (2026-12-21)
+- Read-only ELF inspection Run #1 (`50782854017`) succeeded; artifact `17428743734` read back. It verified source `libgta5.so` SHA-256 `71a2f6a0645e012fef040257aa88397624c5a303aff5012c82cbb9a4af9ce770` and resolved Ghidra image base `0x100000` using the `GameTransactions.asmx` string anchor at Ghidra VA `0x22a459` -> ELF VA/file offset `0x12a459`.
+- `DAT_0036b169` maps to ELF VA/file offset `0x26b169`; its raw data begins `73 6c 6f 74 00` = ASCII `slot\0`. Therefore the V3 numeric Rson property in FUN_0279f280 (SessionStart), FUN_027949e8 (SessionRestart), FUN_02782a34 and FUN_027824a8 is definitively `slot`, matching V2. This replaces the prior `DAT_0036b169` unknown. Artifact includes raw hex/ASCII and program headers.
+- Updated docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md in commit `8d77bf28412384c35c5bd27d2a82e57e7bb8b4e4`, readback verified §4.3, comparison table and status. The V3 Rson field set now explicitly includes `slot`.
+- Tests #500 (`50782765590`) passed for the read-only ELF inspection workflow.
+- V3 HTTP base-config Ghidra Run #1 (`50781478538`) remains `in_progress` with no artifact/log as of this update. Do not dispatch another Ghidra import; inspect that exact run when it completes. Next action: read the direct FUN_02e8d414/export artifact and resolve HTTP method/path selection, then amend the comparison if proven.
