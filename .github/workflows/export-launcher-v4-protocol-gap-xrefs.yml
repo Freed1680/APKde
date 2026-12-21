@@ -1,0 +1,84 @@
+name: Export Launcher V4 Protocol Gap Xrefs
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single run containing launcher.V4 ModifiedProject'
+        required: true
+        default: '50786630732'
+      artifact_name:
+        description: 'Artifact containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 250
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download V4 full native engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked analysis/v4/libgtav logs/ghidra tools
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/work/launcher.V4/lib/arm64-v8a/libgtav.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V4 libgtav.so not found"; exit 1; }
+          echo "V4_GAME_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee analysis/v4/libgtav/source.sha256
+          readelf -h -d -l -W "$so" > analysis/v4/libgtav/elf-metadata.txt
+          strings -a -n 5 -t x "$so" > analysis/v4/libgtav/full-strings-with-offsets.txt
+          grep -Ei 'GameTransaction|netGameTransaction|ApplyServiceTokenHeader|RSACCESS|GSTOKEN|GamePlayServices|GameTransactions\.asmx|TransactionNonce|RsonWriter|RsonReader|Transfer-Encoding|Content-Length|application/text|UpdateData|GetCatalog|SessionStart|SessionRestart|GetBalance|auth\.asmx/CreateTicketSc3|Conductor\.asmx/Route|CreateScAuthToken|rlTitleId|timeIntervalSec|catalogCrc|catalogVersion|ResponseCode' analysis/v4/libgtav/full-strings-with-offsets.txt > analysis/v4/libgtav/protocol-string-hits.txt || true
+          echo "V4_GAME_STRINGS_TOTAL=$(wc -l < analysis/v4/libgtav/full-strings-with-offsets.txt)" >> "$GITHUB_ENV"
+          echo "V4_GAME_STRING_HITS=$(wc -l < analysis/v4/libgtav/protocol-string-hits.txt)" >> "$GITHUB_ENV"
+          sed -n '1,180p' analysis/v4/libgtav/protocol-string-hits.txt
+      - name: Install pinned Ghidra 12.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset='ghidra_12.2_PUBLIC_20261016.zip'
+          tag='Ghidra_12.2_build'
+          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
+          gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+          echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+          unzip -q "tools/$asset" -d tools/ghidra
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless missing"; exit 1; }
+          echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
+      - name: Analyze and decompile V4 protocol-gap consumers
+        run: |
+          set -euo pipefail
+          project="$GITHUB_WORKSPACE/ghidra-projects"
+          mkdir -p "$project" analysis/v4/libgtav
+          log="$GITHUB_WORKSPACE/logs/ghidra/v4-libgtav-protocol-gap.log"
+          timeout 220m "$GHIDRA_HOME/support/analyzeHeadless" "$project" launcherV4_libgtav_protocol_gap \
+            -analysisTimeoutPerFile 10800 -import "$V4_GAME_SO" \
+            -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+            -postScript ExportV4ProtocolGapXrefs.java "$GITHUB_WORKSPACE/analysis/v4/libgtav" > "$log" 2>&1
+          test -s analysis/v4/libgtav/matched-strings.tsv
+          test -s analysis/v4/libgtav/string-xrefs.tsv
+          test -s analysis/v4/libgtav/referencing-functions.c
+          test -s analysis/v4/libgtav/summary.txt
+          tail -n 80 "$log"
+      - name: Upload targeted V4 protocol evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV4ProtocolGapXrefs
+          path: |
+            analysis/v4/libgtav
+            logs/ghidra/v4-libgtav-protocol-gap.log
+          retention-days: 14

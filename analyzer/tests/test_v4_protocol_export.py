@@ -1,0 +1,45 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class V4ProtocolGapExportTests(unittest.TestCase):
+    def test_targeted_export_script_contains_v2_gap_markers(self):
+        source = (ROOT / "scripts/ghidra/ExportV4ProtocolGapXrefs.java").read_text(encoding="utf-8")
+        for marker in (
+            "GameTransactionBaseHttpTask",
+            "GameTransactions.asmx",
+            "GamePlayServices",
+            "RSACCESS token=",
+            "GSTOKEN token=",
+            "TransactionNonce",
+            "catalogVersion",
+            "catalogCrc",
+            "ResponseCode",
+            "timeIntervalSec",
+            "RsonWriter",
+            "GetCatalog",
+            "Conductor.asmx/Route",
+            "auth.asmx/CreateTicketSc3",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
+        self.assertIn("getReferencesTo(address)", source)
+        self.assertIn("decompileFunction(function, 60, monitor)", source)
+        self.assertIn("string-xrefs.tsv", source)
+        self.assertIn("referencing-functions.c", source)
+
+    def test_workflow_targets_v4_full_libgtav_without_v2_payload_assumptions(self):
+        workflow = (ROOT / ".github/workflows/export-launcher-v4-protocol-gap-xrefs.yml").read_text(encoding="utf-8")
+        self.assertIn("launcher.V4/lib/arm64-v8a/libgtav.so", workflow)
+        self.assertIn("ExportV4ProtocolGapXrefs.java", workflow)
+        self.assertIn("LauncherV4ProtocolGapXrefs", workflow)
+        self.assertIn("50786630732", workflow)
+        self.assertNotIn("e161.bin", workflow)
+        self.assertNotIn("e173.bin", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
