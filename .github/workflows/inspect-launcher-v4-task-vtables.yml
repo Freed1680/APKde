@@ -137,6 +137,7 @@ jobs:
           python3 scripts/compare_v2_v4_ssl_context.py \
             --v2 "$V2_ENGINE" --v4 "$V4_GAME_SO" --out analysis/v4/task-vtables
           test -s analysis/v4/task-vtables/v2-v4-ssl-init-comparison.json
+          test -s analysis/v4/task-vtables/v2-ssl-init-disassembly.txt
           test -s analysis/v4/task-vtables/v4-ssl-init-disassembly.txt
       - name: Upload V4 task-vtable and V2/V4 SSL evidence
         uses: actions/upload-artifact@v4
