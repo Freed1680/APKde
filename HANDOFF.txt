@@ -1405,3 +1405,11 @@
 - Updated docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md in commit `8d77bf28412384c35c5bd27d2a82e57e7bb8b4e4`, readback verified §4.3, comparison table and status. The V3 Rson field set now explicitly includes `slot`.
 - Tests #500 (`50782765590`) passed for the read-only ELF inspection workflow.
 - V3 HTTP base-config Ghidra Run #1 (`50781478538`) remains `in_progress` with no artifact/log as of this update. Do not dispatch another Ghidra import; inspect that exact run when it completes. Next action: read the direct FUN_02e8d414/export artifact and resolve HTTP method/path selection, then amend the comparison if proven.
+
+
+## CONTINUATION UPDATE — V3 HTTP method enum table recovered from ELF (2026-12-21)
+- Extended read-only ELF inspection workflow in commit 7917c10; Tests #501 (50783274994) passed. Decoder Run #2 (50783385497) completed success; artifact 17429866923 read back. It verified Ghidra image base 0x100000 from the GameTransactions.asmx anchor and decoded pointer table PTR_s_INVALID_038028c0 at Ghidra VA 0x038028c0 (ELF VA 0x037028c0, file offset 0x036f68c0).
+- Method enum table values are now direct from pointer bytes and pointed-to strings: 0 INVALID; 1 GET; 2 POST; 3 PUT; 4 DELETE; 5 HEAD. Generic HTTP header composer FUN_02dc42c0 reads `m_HttpRequest+0x4fc` as this index and enters the body-framing branch for enum 2/3 (POST/PUT).
+- Task helper FUN_02794394 (`NULLGameTransactionHttpTask`) and second helper FUN_02789ed0 both set config method enum 2 before calling FUN_02e8d414; therefore these helpers are POST. Their use does not prove the method used by the standard HeartBeat/SessionStart/SessionRestart/GetBalance tasks.
+- Updated docs/GWSC-LAUNCHERV3-PROTOCOL-SUPPLEMENT.md in commit 56430f4196faf728791a03f24ca1c4c84d85f0e2; readback verified enum table, POST helper qualification, comparison matrix and remaining method-selector unknowns.
+- Targeted Ghidra HTTP base-config Run #1 (50781478538) remains in_progress; no artifact/log yet. Do not dispatch duplicate. Its target FUN_02e8d414 is called by common GameTransaction Configure and known helpers; next action is inspect this same run's artifact for per-task virtual method/path selection when completed.
