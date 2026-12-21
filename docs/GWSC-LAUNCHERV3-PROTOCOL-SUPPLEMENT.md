@@ -126,22 +126,43 @@ This Cloud Save service is a custom Android-launcher API. It is not the Rockstar
 
 ## 4. V3 Rockstar RAGE GameTransactions stack
 
-Evidence: strings in AnalysisReport.zip/native/strings/lib__arm64-v8a__libgta5.so.part01.txt through part07.txt, especially the captured hits in parts 1–7.
+Evidence: full-string and Ghidra xref/decompilation export from \`libgta5.so\`, Analyze Single Run #31 (\`50769352654\`) ModifiedProject, targeted native export Run #1 (\`50775882317\`), artifact \`17428251224\`. Ghidra scanned 30 memory blocks, recovered all 144,837 ELF strings (the earlier AnalysisReport retained only 25,000), found 211 strings matching the protocol marker set, and decompiled 66 unique referencing functions with zero failures.
 
-The V3 libgta5.so contains native engine markers:
-- GameTransactionHttpTask::Configure(localGamerIndex, challengeResponseInfo, wr, outTelemetryNonce)
-- HeartbeatGameTransactionHttpTask, HeartBeatGameTransactionHttpTask::CheckFailure
-- GetBalanceGameTransactionHttpTask
-- SessionRestartGameTransactionHttpTask, SessionStartGameTransactionHttpTask::ProcessSuccess
-- GetCatalogVersionHttpTask::ProcessResponseCatalogInfo()
-- buy/sell, unlock, limited-service and contraband transaction tasks
-- netGameTransactionHostName, netGameTransactionsNoToken
-- ApplyServiceTokenHeader(localGamerIndex)
-- m_HttpRequest.AddRequestHeaderValue("Authorization", authToken.c_str(), authToken.length())
-- generic HTTP request diagnostics for Content-Length, CRLF header assembly, transfer-encoding handling, redirect limits and terminal chunk send state
-- Rson-related markers including GameTransactionBaseHttpTask RsonWriter::End, plus transaction nonce/catalog/player-balance strings.
+### 4.1 Service and route identity
 
-This is strong evidence that the V3 native engine retains a Rockstar RAGE GameTransaction HTTP subsystem. It is separate from the Java Cloud Save and KeyGate APIs. The native string evidence does not by itself establish the exact request path, token scheme, Rson field syntax, HTTP framing or response parser behavior.
+The full native string inventory confirms these literals exist in V3 \`libgta5.so\`:
+
+- \`GamePlayServices\`
+- \`GameTransactions.asmx\`
+- \`UpdateData\`, \`GetCatalog\`, \`GetCatalogVersion\`, \`SessionStart\`, \`SessionRestart\`, \`GetBalance\`
+- \`netGameTransactionHostName\`, \`netGameTransactionTitleName\`, \`netGameTransactionTitleVersion\`, \`netGameTransactionsNoToken\`
+
+The native option-registration code (\`FUN_02789a34\` and nearby initializer) registers \`netGameTransactionsServerApp\` (description: server app to use), \`netGameTransactionHostName\` (host name for connecting to the game server), \`netGameTransactionTitleName\`, and \`netGameTransactionTitleVersion\`. This confirms the same service/app/path vocabulary as V2. The \`GameTransactions.asmx\` and \`GamePlayServices\` constants have DATA references in the transaction setup region, but the current exporter did not resolve those references to containing functions. Therefore complete runtime URL assembly and actual host/title override values remain unknown. The string \`gametransactions/null\` also exists, but its final role in route construction is not established.
+
+### 4.2 Request setup, authentication and body
+
+The common GameTransaction base setup (\`FUN_02788494\`, \`0x02788494\`) recovers a concrete request sequence:
+
+1. Validates the local gamer index and checks/finalizes the supplied Rson writer through the \`RsonWriter::End\` path.
+2. Initializes the HTTP request subobject and builds request configuration using task virtuals for server-app/service identity.
+3. Calls virtual slot \`+0xf0\`; the associated failure/log string identifies this call as \`ApplyServiceTokenHeader(localGamerIndex)\`.
+4. Obtains the Rson writer pointer and length and appends those bytes to the HTTP request body via \`FUN_02dbf1a0\`.
+
+The full native image also contains both auth-prefix literals, \`RSACCESS token=\` and \`GSTOKEN token=\` (five GSTOKEN and one RSACCESS exact marker hit in the selected protocol inventory). This confirms that both V2 token scheme families are present in V3. However, V3's current xrefs to those two literals originate at code addresses for which Ghidra did not identify a containing function, so the export does not yet prove the virtual implementation or the normal per-task scheme-selection table. Do not apply V2's HeartBeat/GetCatalog/SessionRestart/GetBalance mapping to V3 without that evidence. Lowercase \`authorization\` and \`X-Agile-Authorization\` references owned by the staging/large-upload subsystem are separate from ROS and are excluded from this comparison.
+
+V3 request setup helpers stage \`Content-Type: application/text\\r\\n\` (\`FUN_02794394\` / \`FUN_02789ed0\`). The generic outgoing HTTP header builder (\`FUN_02dc42c0\`) constructs the request line and Host header, then chooses between \`Transfer-Encoding: chunked\` and a computed \`Content-Length\` by inspecting request flags and the body queue. In the non-chunked branch it sums linked body-segment lengths; in the chunked branch it adds the literal \`Transfer-Encoding: chunked\`. It then handles configured User-Agent/custom headers and terminates the header block with CRLF. This confirms the same broad framing alternatives as V2, but not the exact V3 segment prefix, terminal chunk bytes or final socket write sequence. \`FUN_02f7b4b8\` is the response-side HTTP header parser (reads Content-Length and detects \`Transfer-Encoding: chunked\`); it is not the outgoing chunk writer.
+
+### 4.3 Rson transaction fields and response behavior
+
+The recovered V3 writer-side helpers show substantial field-level overlap with V2:
+
+- \`FUN_0279f280\` (used by SessionStart) conditionally writes \`catalogVersion\`; writes \`TransactionNonce\` when the session manager is READY (state 8) and a nonce pointer is present; also writes a numeric field through \`DAT_0036b169\`, followed by \`transfer\`, \`reason\` and \`clearbank\` values.
+- \`FUN_027949e8\` (used by SessionRestart) conditionally writes \`catalogVersion\` and \`TransactionNonce\`, then a numeric field through \`DAT_0036b169\`; it conditionally writes \`inventory=true\` or \`playerbalance=true\` according to transaction flags.
+- \`FUN_02782a34\` writes an \`items\` container containing records with \`itemId\`, \`value\` and \`price\`, using 12-byte item records; it also conditionally writes \`catalogVersion\`, \`TransactionNonce\` and the numeric field referenced via \`DAT_0036b169\`.
+- The actual key string at \`DAT_0036b169\` is not resolved in the V3 artifact. Although V2 uses \`slot\` in corresponding serializers, this V3 key is left unresolved rather than silently equated.
+- The GetCatalog path (\`FUN_027ae83c\`) writes numeric \`catalogVersion\` to an Rson writer, ends the writer and passes through the common transaction Configure path.
+
+SessionStart manager code (\`FUN_027ad358\`) serializes a transaction, creates a \`SessionStartGameTransactionHttpTask\`, configures it and schedules it. SessionRestart code (\`FUN_02787b6c\`) uses the \`FUN_027949e8\` serializer and configures its task. The session-state success callback (\`FUN_02784910\`) reads/logs a \`gsToken\` field and nonce and updates the session interval; HeartBeat success handling also reads \`timeIntervalSec\` and converts seconds to milliseconds. This supports a RAGE session/token lifecycle comparable to V2, but the complete V3 response schema and all error/retry mappings are not recovered.
 
 ## 5. Comparison with the V2 protocol reconstruction
 
