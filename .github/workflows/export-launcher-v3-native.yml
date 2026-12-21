@@ -1,0 +1,97 @@
+name: Export Launcher V3 JNI Native Pseudocode
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single APK run containing the V3 ModifiedProject artifact'
+        required: true
+        default: '50769352654'
+      artifact_name:
+        description: 'Artifact name containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Download and locate V3 compatibility library
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked analysis/v3/libgtacompat logs/ghidra tools ghidra-projects
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/lib/arm64-v8a/libgtacompat.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V3 libgtacompat.so not found"; exit 1; }
+          echo "V3_COMPAT_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee analysis/v3/libgtacompat/source.sha256
+          readelf -h -d -Ws "$so" > analysis/v3/libgtacompat/elf-metadata.txt
+          nm -D --defined-only "$so" > analysis/v3/libgtacompat/dynamic-exports.txt
+
+      - name: Download pinned Ghidra 12.2
+        run: |
+          set -euo pipefail
+          asset='ghidra_12.2_PUBLIC_20261016.zip'
+          tag='Ghidra_12.2_build'
+          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
+          ghidra_home=$(find tools -mindepth 2 -maxdepth 2 -type f -name analyzeHeadless -print -quit 2>/dev/null | sed 's#/support/analyzeHeadless##' || true)
+          if [ -z "$ghidra_home" ] || [ ! -x "$ghidra_home/support/analyzeHeadless" ]; then
+            gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+            echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+            mkdir -p tools/ghidra
+            unzip -q "tools/$asset" -d tools/ghidra
+            ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          fi
+          [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless missing"; exit 1; }
+          echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
+
+      - name: Decompile V3 launcher JNI bridge
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/analysis/v3/libgtacompat"
+          project="$GITHUB_WORKSPACE/ghidra-projects"
+          log="$GITHUB_WORKSPACE/logs/ghidra/v3-libgtacompat.log"
+          timeout 125m "$GHIDRA_HOME/support/analyzeHeadless" "$project" launcherV3_libgtacompat             -analysisTimeoutPerFile 7200 -import "$V3_COMPAT_SO"             -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra"             -postScript ExportNativeReport.java "$out" > "$log" 2>&1
+          test -s "$out/function-index.tsv"
+          test -s "$out/functions-and-pseudocode.c"
+          tail -n 30 "$log"
+          python3 - "$out/function-index.tsv" <<'PY'
+          import csv, sys
+          from collections import Counter
+          with open(sys.argv[1], encoding="utf-8", newline="") as handle:
+              rows = list(csv.DictReader(handle, delimiter="\\t"))
+          counts = Counter(row["decompile_status"] for row in rows)
+          print(f"V3 libgtacompat functions={len(rows)} statuses={dict(counts)}")
+          for row in rows:
+              if any(token in row["name"].lower() for token in ("nativekey", "nativebuild", "nativeprocess", "nativesync", "nativecheck", "gate")):
+                  print(f"{row['entry']}\\t{row['name']}\\t{row['decompile_status']}")
+          PY
+
+      - name: Upload V3 JNI pseudocode and metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV3NativePseudocode
+          path: |
+            analysis/v3/libgtacompat
+            logs/ghidra/v3-libgtacompat.log
+          retention-days: 14
