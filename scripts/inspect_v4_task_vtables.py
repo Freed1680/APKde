@@ -180,7 +180,7 @@ def decode_adrp_add_ret_pointer(image, map_va, symbol):
         source_reg = (access >> 5) & 0x1F
         if dest_reg != 0 or source_reg != base_reg:
             continue
-        if (access & 0xFF8003FF) == 0x91000000:  # ADD X0, Xn, #imm12{, LSL #12}
+        if (access & 0xFFC0001F) == 0x91000000:  # ADD X0, Xn, #imm12{, LSL #12}
             imm12 = (access >> 10) & 0xFFF
             shift = (access >> 22) & 1
             target = page + (imm12 << (12 if shift else 0))
