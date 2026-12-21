@@ -325,6 +325,72 @@ def list_init_array_entries(image, sections, map_va, relocated, symbols):
             })
     return entries
 
+def branch_link_target(insn, pc):
+    if (insn & 0xFC000000) != 0x94000000:
+        return None
+    imm26 = insn & 0x03FFFFFF
+    if imm26 & 0x02000000:
+        imm26 -= 0x04000000
+    return (pc + (imm26 << 2)) & 0xFFFFFFFFFFFFFFFF
+
+def list_function_aliases(symbols, address):
+    exact = [
+        s for s in symbols
+        if s["type"] == 2 and s["value"] == address and s["size"] > 0
+    ]
+    if exact:
+        return exact
+    containing = [
+        s for s in symbols
+        if s["type"] == 2 and s["size"] > 0
+        and s["value"] <= address < s["value"] + s["size"]
+    ]
+    if containing:
+        smallest = min(s["size"] for s in containing)
+        return [s for s in containing if s["size"] == smallest]
+    return []
+
+def collect_global_store_contexts(image, map_va, symbols, reference_reports):
+    contexts = []
+    for report_item in reference_reports:
+        for ref in report_item["code_references"]:
+            for access in ref["accesses"]:
+                if access["access"] != "store":
+                    continue
+                adrp_pc = int(ref["pc"], 16)
+                store_pc = adrp_pc + int(access["instruction_offset"], 16)
+                context = {
+                    "global_symbol": report_item["symbol"],
+                    "global_address": report_item["address"],
+                    "function": ref["function"],
+                    "function_address": ref["function_address"],
+                    "store_pc": hex(store_pc),
+                    "store_instruction": access["instruction"],
+                    "called_functions_before_store": [],
+                }
+                for delta in range(-0x40, 0, 4):
+                    call_pc = store_pc + delta
+                    call_fileoff, _ = map_va(call_pc)
+                    if call_fileoff is None or call_fileoff + 4 > len(image):
+                        continue
+                    insn = struct.unpack_from("<I", image, call_fileoff)[0]
+                    target = branch_link_target(insn, call_pc)
+                    if target is None:
+                        continue
+                    aliases = list_function_aliases(symbols, target)
+                    context["called_functions_before_store"].append({
+                        "call_pc": hex(call_pc),
+                        "instruction": hex(insn),
+                        "target": hex(target),
+                        "symbols": [
+                            {"name": s["name"], "address": hex(s["value"]), "size": s["size"]}
+                            for s in aliases
+                        ],
+                        "target_bytes": function_code_hex(image, map_va, aliases[0]) if aliases else None,
+                    })
+                contexts.append(context)
+    return contexts
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("elf", type=Path)
