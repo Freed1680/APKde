@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 from scripts.inspect_v4_task_vtables import (
