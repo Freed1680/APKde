@@ -35,7 +35,7 @@ jobs:
           ARTIFACT_NAME: ${{ inputs.artifact_name }}
         run: |
           set -euo pipefail
-          mkdir -p incoming unpacked analysis/v3/libgtacompat logs/ghidra tools ghidra-projects
+          mkdir -p incoming unpacked analysis/v3/libgtacompat logs/ghidra tools/ghidra ghidra-projects
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
           archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
           [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
@@ -54,14 +54,10 @@ jobs:
           tag='Ghidra_12.2_build'
           digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
           case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
-          ghidra_home=$(find tools -mindepth 2 -maxdepth 2 -type f -name analyzeHeadless -print -quit 2>/dev/null | sed 's#/support/analyzeHeadless##' || true)
-          if [ -z "$ghidra_home" ] || [ ! -x "$ghidra_home/support/analyzeHeadless" ]; then
-            gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
-            echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
-            mkdir -p tools/ghidra
-            unzip -q "tools/$asset" -d tools/ghidra
-            ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
-          fi
+          gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+          echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+          unzip -q "tools/$asset" -d tools/ghidra
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
           [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless missing"; exit 1; }
           echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
 
@@ -71,7 +67,7 @@ jobs:
           out="$GITHUB_WORKSPACE/analysis/v3/libgtacompat"
           project="$GITHUB_WORKSPACE/ghidra-projects"
           log="$GITHUB_WORKSPACE/logs/ghidra/v3-libgtacompat.log"
-          timeout 125m "$GHIDRA_HOME/support/analyzeHeadless" "$project" launcherV3_libgtacompat             -analysisTimeoutPerFile 7200 -import "$V3_COMPAT_SO"             -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra"             -postScript ExportNativeReport.java "$out" > "$log" 2>&1
+          timeout 125m "$GHIDRA_HOME/support/analyzeHeadless" "$project" launcherV3_libgtacompat -analysisTimeoutPerFile 7200 -import "$V3_COMPAT_SO" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" -postScript ExportNativeReport.java "$out" > "$log" 2>&1
           test -s "$out/function-index.tsv"
           test -s "$out/functions-and-pseudocode.c"
           tail -n 30 "$log"
