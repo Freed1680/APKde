@@ -40,6 +40,23 @@ class V4ProtocolGapExportTests(unittest.TestCase):
         self.assertNotIn("e161.bin", workflow)
         self.assertNotIn("e173.bin", workflow)
 
+    def test_ssl_context_comparison_traces_http_bridge_into_v2(self):
+        source = (ROOT / "scripts/compare_v2_v4_ssl_context.py").read_text(encoding="utf-8")
+        for marker in (
+            "GameTransactionBaseHttpTask9Configure",
+            "fiCloudHandle3Get",
+            "fiCloudHandle4Post",
+            "rlHttpTask9Configure",
+            "netHttpRequest4Init",
+            "netHttpRequest7Connect",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
+        self.assertIn("HTTP_BRIDGE_MARKERS", source)
+        self.assertIn("extra_function_specs=extra_specs", source)
+        self.assertIn("http_ssl_bridge_function_comparisons", source)
+        self.assertIn("http-ssl-bridge-comparisons.json", source)
+
 
 if __name__ == "__main__":
     unittest.main()
