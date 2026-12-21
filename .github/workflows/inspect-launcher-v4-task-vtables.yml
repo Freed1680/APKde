@@ -8,9 +8,13 @@ on:
         required: true
         default: "50786630732"
       artifact_name:
-        description: "Existing artifact containing ModifiedProject.zip"
+        description: "Existing artifact containing V4 ModifiedProject.zip"
         required: true
         default: "ModifiedProject"
+      v2_source_run:
+        description: "Existing Analyze Single run containing V2 e173 engine payload"
+        required: true
+        default: "49741649306"
 
 permissions:
   contents: read
@@ -24,24 +28,39 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download existing V4 ModifiedProject artifact
         env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN: ${{ inputs.source_run }}
-          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          GH_TOKEN: \${{ github.token }}
+          SOURCE_RUN: \${{ inputs.source_run }}
+          ARTIFACT_NAME: \${{ inputs.artifact_name }}
         run: |
           set -euo pipefail
           mkdir -p incoming unpacked analysis/v4/task-vtables
           gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
           archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
-          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          [ -n "$archive" ] || { echo "::error::V4 ModifiedProject.zip not found"; exit 1; }
           unzip -q "$archive" -d unpacked
           so=$(find unpacked -type f -path '*/work/launcher.V4/lib/arm64-v8a/libgtav.so' -print -quit)
           [ -n "$so" ] || { echo "::error::V4 libgtav.so not found"; exit 1; }
           echo "V4_GAME_SO=$so" >> "$GITHUB_ENV"
           sha256sum "$so" | tee analysis/v4/task-vtables/source.sha256
+      - name: Download existing V2 ModifiedProject artifact and locate e173.bin
+        env:
+          GH_TOKEN: \${{ github.token }}
+          V2_SOURCE_RUN: \${{ inputs.v2_source_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming-v2 unpacked-v2
+          gh run download "$V2_SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n ModifiedProject -D incoming-v2
+          archive=$(find incoming-v2 -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::V2 ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked-v2
+          engine=$(find unpacked-v2 -type f -path '*/assets/engine/e173.bin' -print -quit)
+          [ -n "$engine" ] || { echo "::error::V2 e173.bin not found"; exit 1; }
+          echo "V2_ENGINE=$engine" >> "$GITHUB_ENV"
+          sha256sum "$engine" | tee analysis/v4/task-vtables/v2-e173.sha256
       - name: Resolve task vtables and virtual policy slots from ELF relocations
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/inspect_v4_task_vtables.py
+          python3 -m py_compile scripts/inspect_v4_task_vtables.py scripts/compare_v2_v4_ssl_context.py
           python3 scripts/inspect_v4_task_vtables.py "$V4_GAME_SO" --out analysis/v4/task-vtables | tee analysis/v4/task-vtables/run-summary.json
           test -s analysis/v4/task-vtables/task-vtable-report.json
           test -s analysis/v4/task-vtables/task-vtable-report.tsv
@@ -109,7 +128,17 @@ jobs:
           print("Validated V4 task-vtable report:", report["task_vtables_found"], "concrete vtables;",
                 len(methods), "policy/verb symbols; all task token/method slots resolved")
           PY
-      - name: Upload V4 task-vtable evidence
+      - name: Install pinned AArch64 disassembler
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir capstone==5.0.6
+      - name: Compare V2 and V4 SSL-context initialization
+        run: |
+          set -euo pipefail
+          python3 scripts/compare_v2_v4_ssl_context.py \
+            --v2 "$V2_ENGINE" --v4 "$V4_GAME_SO" --out analysis/v4/task-vtables
+          test -s analysis/v4/task-vtables/v2-v4-ssl-init-comparison.json
+          test -s analysis/v4/task-vtables/v4-ssl-init-disassembly.txt
+      - name: Upload V4 task-vtable and V2/V4 SSL evidence
         uses: actions/upload-artifact@v4
         with:
           name: LauncherV4TaskVtables
