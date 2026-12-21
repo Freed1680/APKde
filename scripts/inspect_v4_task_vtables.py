@@ -73,7 +73,7 @@ def parse_elf(image):
         name_table = image[name_sec["offset"]:name_sec["offset"] + name_sec["size"]]
         for sec in sections:
             start = sec["name_offset"]
-            end = name_table.find(b"\\0", start) if start < len(name_table) else -1
+            end = name_table.find(b"\0", start) if start < len(name_table) else -1
             sec["name"] = name_table[start:end].decode("utf-8", "replace") if end >= 0 else ""
     symbols_by_table = {}
     all_symbols = []
