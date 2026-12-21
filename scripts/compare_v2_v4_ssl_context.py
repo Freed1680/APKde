@@ -667,6 +667,9 @@ def main():
     (args.out / "tls-core-function-comparisons.json").write_text(
         json.dumps(tls_core_function_comparisons, indent=2) + "\n"
     )
+    (args.out / "tls-direct-call-xrefs.json").write_text(
+        json.dumps(report["tls_direct_call_xrefs"], indent=2) + "\n"
+    )
 
     summary = {
         "v2_sha256": v2["sha256"],
@@ -685,6 +688,21 @@ def main():
         "http_ssl_bridge_function_count": len(http_ssl_bridge_comparisons),
         "tls_core_function_comparisons": tls_core_function_comparisons,
         "tls_core_function_count": len(tls_core_function_comparisons),
+        "tls_api_xref_target_count": len(tls_api_xref_targets),
+        "tls_direct_bl_reference_count_v2": sum(
+            target["direct_bl_site_count"] for target in v2_tls_direct_xrefs["targets"]
+        ),
+        "tls_direct_bl_reference_count_v4": sum(
+            target["direct_bl_site_count"] for target in v4_tls_direct_xrefs["targets"]
+        ),
+        "wolfssl_check_domain_name_direct_bl_sites_v2": next(
+            (target["direct_bl_sites"] for target in v2_tls_direct_xrefs["targets"]
+             if "wolfSSL_check_domain_name" in target["names"]), []
+        ),
+        "wolfssl_check_domain_name_direct_bl_sites_v4": next(
+            (target["direct_bl_sites"] for target in v4_tls_direct_xrefs["targets"]
+             if "wolfSSL_check_domain_name" in target["names"]), []
+        ),
         "all_compared_functions_byte_identical": (
             len(cross_build_function_comparisons) > 0
             and all(fn["byte_identical"] for fn in cross_build_function_comparisons)
