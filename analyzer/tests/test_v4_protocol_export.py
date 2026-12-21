@@ -74,9 +74,11 @@ class V4ProtocolGapExportTests(unittest.TestCase):
 
     def test_ssl_comparison_exports_v2_v4_tls_core_function_hashes(self):
         source = (ROOT / "scripts/compare_v2_v4_ssl_context.py").read_text(encoding="utf-8")
-        self.assertIn("(*HTTP_BRIDGE_MARKERS, *TLS_CORE_MARKERS)", source)
+        self.assertIn("(*HTTP_BRIDGE_MARKERS, *TLS_CORE_MARKERS, *TLS_CALLER_MARKERS)", source)
         self.assertIn("tls_core_function_comparisons", source)
         self.assertIn("tls-core-function-comparisons.json", source)
+        self.assertIn("tls_caller_function_comparisons", source)
+        self.assertIn("tls-caller-function-comparisons.json", source)
 
     def test_ssl_comparison_scans_direct_wolfssl_call_sites(self):
         source = (ROOT / "scripts/compare_v2_v4_ssl_context.py").read_text(encoding="utf-8")
@@ -94,6 +96,9 @@ class V4ProtocolGapExportTests(unittest.TestCase):
                 self.assertIn(marker, source)
         self.assertIn("v2_tls_direct_xrefs", source)
         self.assertIn("v4_tls_direct_xrefs", source)
+        self.assertIn("TLS_CALLER_MARKERS", source)
+        self.assertIn("GetCreateEndpoint", source)
+        self.assertIn("DoHandShakeMsgType", source)
 
 
 if __name__ == "__main__":
