@@ -153,6 +153,36 @@ def constant_return(image, map_va, symbol):
         return {"value": saw_value, "reason": "constant W0 followed by RET"}
     return {"value": None, "reason": "constant-return pattern not proven"}
 
+def decode_adrp_add_ret_pointer(image, map_va, symbol):
+    """Decode the common ADRP X0; ADD X0, X0, #imm; RET pointer getter."""
+    if not symbol or symbol["size"] < 12 or symbol["size"] > 32:
+        return {"target": None, "reason": "function size is outside the supported pattern"}
+    fileoff, _ = map_va(symbol["value"])
+    if fileoff is None or fileoff + symbol["size"] > len(image):
+        return {"target": None, "reason": "function bytes are not file-backed"}
+    code = image[fileoff:fileoff + symbol["size"]]
+    words = [struct.unpack_from("<I", code, off)[0] for off in range(0, len(code) - 3, 4)]
+    for index in range(len(words) - 2):
+        adrp, add, ret = words[index:index + 3]
+        if (adrp & 0x9F00001F) != 0x90000000:  # ADRP X0, signed page delta
+            continue
+        if (add & 0xFF8003FF) != 0x91000000:  # ADD X0, X0, #imm12{, LSL #12}
+            continue
+        if ret != 0xD65F03C0:
+            continue
+        immlo = (adrp >> 29) & 0x3
+        immhi = (adrp >> 5) & 0x7FFFF
+        imm21 = (immhi << 2) | immlo
+        if imm21 & (1 << 20):
+            imm21 -= 1 << 21
+        pc = symbol["value"] + index * 4
+        page = (pc & ~0xFFF) + (imm21 << 12)
+        imm12 = (add >> 10) & 0xFFF
+        shift = (add >> 22) & 1
+        target = page + (imm12 << (12 if shift else 0))
+        return {"target": hex(target & 0xFFFFFFFFFFFFFFFF), "reason": "ADRP X0 + ADD X0,X0 + RET"}
+    return {"target": None, "reason": "pointer-getter pattern not proven"}
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("elf", type=Path)
@@ -238,6 +268,10 @@ def main():
                     if "GetSslCtx" not in sym["name"] else
                     {"value": None, "reason": "pointer-return body not decoded by the bool/int recognizer"}
                 ),
+                "pointer_getter": (
+                    decode_adrp_add_ret_pointer(image, map_va, sym)
+                    if "GetSslCtx" in sym["name"] else None
+                ),
             })
     direct_methods.sort(key=lambda s: (s["name"], int(s["address"], 16)))
     report = {
@@ -250,6 +284,10 @@ def main():
         "direct_policy_and_verb_methods": direct_methods,
         "security_virtual_methods": [
             m for m in direct_methods if "GetSslCtx" in m["name"] or "UseHttps" in m["name"]
+        ],
+        "ssl_context_data_symbols": [
+            {"name": s["name"], "address": hex(s["value"]), "size": s["size"]}
+            for s in symbols if "s_RosSslCtx" in s["name"]
         ],
     }
     args.out.mkdir(parents=True, exist_ok=True)
@@ -268,10 +306,44 @@ def main():
                 str(token.get("symbol") or token.get("pointer")),
                 str(token_return), str(verb.get("symbol") or verb.get("pointer")), str(verb_return),
             ]) + "\n")
+    with (args.out / "security-vtable-slots.tsv").open("w") as out:
+        out.write("task\\tGetSslCtx_offsets\\tGetSslCtx_target\\tGetSslCtx_pointer_result\\tUseHttps_candidate_offsets\\tUseHttps_constant_return\\n")
+        for row in results:
+            ssl_slots = [
+                slot for slot in row.get("security_virtual_slots", [])
+                if any("GetSslCtx" in name for name in slot["symbols"])
+            ]
+            https_slots = [
+                slot for slot in row.get("security_virtual_slots", [])
+                if any("UseHttps" in name for name in slot["symbols"])
+            ]
+            ssl_targets = sorted({slot["pointer"] for slot in ssl_slots})
+            ssl_methods = [
+                m for m in direct_methods
+                if "GetSslCtx" in m["name"] and m["address"] in ssl_targets
+            ]
+            pointer_results = sorted({
+                m["pointer_getter"]["target"] for m in ssl_methods
+                if m["pointer_getter"] and m["pointer_getter"]["target"]
+            })
+            https_returns = sorted({
+                str(m["constant_return"]["value"])
+                for m in direct_methods
+                if "UseHttps" in m["name"] and m["constant_return"]["value"] is not None
+            })
+            out.write("\\t".join([
+                row["task"],
+                ",".join(sorted({slot["offset"] for slot in ssl_slots})),
+                ",".join(ssl_targets),
+                ",".join(pointer_results) or "unresolved",
+                ",".join(sorted({slot["offset"] for slot in https_slots})),
+                ",".join(https_returns) or "unresolved",
+            ]) + "\\n")
     print(json.dumps({
         "sha256": report["sha256"], "task_vtables_found": report["task_vtables_found"],
         "task_vtables_expected": report["task_vtables_expected"], "missing_vtables": missing,
         "policy_methods_found": len(direct_methods),
+        "ssl_context_data_symbols": len(report["ssl_context_data_symbols"]),
         "output": str(args.out / "task-vtable-report.json"),
     }, indent=2))
     if missing:
