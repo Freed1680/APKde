@@ -199,13 +199,45 @@ def main():
                     "symbol_value": None if target_symbol is None else hex(target_symbol["value"]),
                     "symbol_size": None if target_symbol is None else target_symbol["size"],
                 }
+            # Scan the complete primary vtable for SSL-context and HTTPS-policy
+            # virtuals. Their offsets differ from the already-known policy slots.
+            security_slots = []
+            for slot_offset in range(0, max(0, vt["size"] - 0x10), 8):
+                location = ap + slot_offset
+                slot_fo, _ = map_va(location)
+                if slot_fo is None or slot_fo + 8 > len(image):
+                    continue
+                raw = struct.unpack_from("<Q", image, slot_fo)[0]
+                target = relocated.get(location, raw)
+                aliases = [
+                    s for s in symbols
+                    if s["type"] == 2 and s["value"] == target
+                    and ("GetSslCtx" in s["name"] or "UseHttps" in s["name"])
+                ]
+                if aliases:
+                    security_slots.append({
+                        "offset": hex(slot_offset),
+                        "pointer": hex(target),
+                        "symbols": sorted({s["name"] for s in aliases}),
+                        "constant_returns": {
+                            s["name"]: constant_return(image, map_va, s)["value"]
+                            for s in aliases if "UseHttps" in s["name"]
+                        },
+                    })
+            row["security_virtual_slots"] = security_slots
         results.append(row)
     direct_methods = []
     for sym in symbols:
-        if sym["type"] == 2 and sym["name"] and ("UsesGSToken" in sym["name"] or "GetHttpVerb" in sym["name"]):
+        if sym["type"] == 2 and sym["name"] and any(
+            marker in sym["name"] for marker in ("UsesGSToken", "GetHttpVerb", "GetSslCtx", "UseHttps")
+        ):
             direct_methods.append({
                 "name": sym["name"], "address": hex(sym["value"]), "size": sym["size"],
-                "constant_return": constant_return(image, map_va, sym),
+                "constant_return": (
+                    constant_return(image, map_va, sym)
+                    if "GetSslCtx" not in sym["name"] else
+                    {"value": None, "reason": "pointer-return body not decoded by the bool/int recognizer"}
+                ),
             })
     direct_methods.sort(key=lambda s: (s["name"], int(s["address"], 16)))
     report = {
@@ -216,6 +248,9 @@ def main():
         "task_vtables_expected": len(TASKS), "task_vtables_found": len(results),
         "missing_vtables": missing, "task_vtables": results,
         "direct_policy_and_verb_methods": direct_methods,
+        "security_virtual_methods": [
+            m for m in direct_methods if "GetSslCtx" in m["name"] or "UseHttps" in m["name"]
+        ],
     }
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "task-vtable-report.json").write_text(json.dumps(report, indent=2) + "\n")

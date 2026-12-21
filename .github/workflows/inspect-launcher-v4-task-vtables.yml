@@ -62,6 +62,15 @@ jobs:
           }
           for row in report["task_vtables"]:
               task = row["task"]
+              security_names = {
+                  name
+                  for slot in row.get("security_virtual_slots", [])
+                  for name in slot["symbols"]
+              }
+              if not any("GetSslCtx" in name for name in security_names):
+                  raise SystemExit(f"Missing GetSslCtx virtual in {task}")
+              if not any("UseHttps" in name for name in security_names):
+                  raise SystemExit(f"Missing UseHttps virtual in {task}")
               if task not in expected:
                   continue
               values = []
