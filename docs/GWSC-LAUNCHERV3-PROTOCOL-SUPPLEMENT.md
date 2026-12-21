@@ -22,7 +22,7 @@ Evidence: JADX sources/com/macport/gtav/KeyGateOverlay.java; native declarations
 - Transport: Java HttpURLConnection from new URL(...).openConnection().
 - httpGet(url, timeout): method GET, caches disabled, connect/read timeout both set to the supplied timeout; response body is read as UTF-8.
 - httpPostJson(url, json, timeout): method POST, caches disabled, output enabled, connect/read timeout both set to the supplied timeout; sends json.getBytes(UTF_8); header Content-Type: application/json; response is decoded as UTF-8.
-- No explicit Authorization header or custom token header is set by this Java POST wrapper. Any request fields/authentication material must therefore come from nativeBuildPayload, other default URLConnection behavior, or a different path; the payload bytes have not yet been decoded at this stage.
+- No explicit Authorization header or custom token header is set by this Java POST wrapper. The body returned by nativeBuildPayload is carried as the POST entity with Content-Type: application/json, but the JNI body builder constructs an encrypted/encoded payload rather than a plain JSON object.
 - Config bootstrap: GET nativeKeyEndpoint(0) with a 12,000 ms timeout, then call nativeSyncSurface(response).
 - License/resume verification: POST to nativeKeyEndpoint(3) with nativeBuildPayload(0, "", ""); observed timeout values are 25,000 ms on initial bootstrap and 15,000 ms on resume.
 - User-entered key: POST to endpoint index 3 with nativeBuildPayload(1, key, ""), 25,000 ms.
@@ -45,7 +45,7 @@ Java invokes nativeKeyInit(filesDir, applicationContext) when constructing the g
 - index 19: Cloud Save base URL (see §3);
 - index 5: Telegram bot token, index 6/7: notification destinations, as inferred from the notification call sites. These are configuration values, not published URL literals.
 
-The exact URL values, payload JSON key schema, config signature/validation format, response JSON schema and persistence layout remain unresolved until JNI bodies are reviewed. The strings inventory of libgtacompat.so does not expose the endpoint URLs as plain strings.
+The static URLs have now been decoded from libgtacompat.so: endpoint index 0 is `https://raw.githubusercontent.com/maphin85/ACP/refs/heads/main/GTAVO_ANDROID_CFG_3.txt`; endpoint index 3 is `https://lukgame.store/public/GTAVO.php`. They are stored as XOR-obfuscated byte arrays, not plaintext strings. Endpoint index 19 remains a mutable/config-populated global string used for Cloud Save.
 
 ## 3. V3 Cloud Save HTTP API
 
