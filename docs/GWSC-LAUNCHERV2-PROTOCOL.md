@@ -411,7 +411,7 @@ Two endpoint success examples are explicit. `HeartBeatGameTransactionHttpTask::P
 | Raw response byte length (+0x30) | 0x03eeb1c0 | 0x03f16890 |
 | Adjacent work-item field (+0x34) | 0x03eeb1c4 | 0x03f16894 |
 
-The queue-submit helper links the work item into a doubly linked queue (item links at +0x10/+0x18), assigns its sequence/counter field at +0x0c, sets state +0x08 to 1, clears the low bit in flags at +0x20, increments queue/reference counters, and wakes a futex waiter. It does not parse the pointed-to response bytes. These field offsets and actions match in both builds. The worker/dequeue owner and catalog schema parser are not yet known; this layout is a handoff record, not proof of the response schema.
+The queue-submit helper links the work item into a doubly linked queue (item links at +0x10/+0x18), assigns its sequence/counter field at +0x0c, sets state +0x08 to 1, clears the low bit in flags at +0x20, increments queue/reference counters, and wakes a futex waiter. It does not parse the pointed-to response bytes. These field offsets and actions match in both builds. Run #75 XREFs also identify `GameTransactionSessionMgr::Update` (e161 `0x027b1598`; e173 `0x027cf6b0`) as reading state +0x08. When the queue-enabled guard is clear and the work-item state is neither 1 nor 2, this update calls e161 `FUN_027a0bf8` / e173 `FUN_027bebb4` before applying a session transition. These are candidate completion handlers only; their bodies have not yet been recovered, so they are not identified as catalog parsers. The actual queue dequeue owner and catalog schema parser remain unresolved; this layout is a handoff record, not proof of the response schema.
 
 ## 7. Response buffering and lifecycle
 
