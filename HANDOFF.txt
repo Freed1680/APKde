@@ -1429,3 +1429,9 @@
 - The current Analyze Single Ghidra stage (analyze-single.yml lines 398-459) requires both e161.bin and e173.bin and will fail if run with `with_ghidra=true` on V4. Do not use that setting until its validation logic is deliberately generalized. No active workflow run exists at this checkpoint.
 - No previous V4 Analyze Single artifact was found. Earlier Analyze run #4 (`49994437504`) was only a comparison of `launcher.apk` vs `launcherV2.apk`, not V4.
 - Next action: run Analyze Single once on `launcher.V4.apk` from release `Input_APK` with JADX enabled, Ghidra disabled, `native_lib=all`, `publish_repo=false`; use its ModifiedProject/AnalysisReport for a focused V4 `libgtav.so` Ghidra export and compare V4 findings against V2 e161/e173 to fill only documented V2 unknowns.
+
+
+## CONTINUATION UPDATE — V4 APK static project analysis dispatched (2026-12-21)
+- Dispatched Analyze Single APK Run #32 (`50786630732`) on `launcher.V4.apk` from release `Input_APK`, current `main`; inputs: `native_lib=all`, `with_jadx=true`, `with_ghidra=false`, `publish_repo=false`. The run is queued/in_progress at dispatch. This preserves the input and avoids the current Analyze Single Ghidra validator that requires V2-only e161/e173 payloads.
+- Expected outputs: source APK SHA-256 and file metadata, Apktool-decoded buildable workspace, JADX Java reading aid, native ELF inventory for every library, AnalysisReport and ModifiedProject artifacts. No new Ghidra job has been started.
+- Next action after Run #32 completes: inspect `AnalysisReport` first (summary/native ELF inventory/source hash), then read V4 `libgtav.so` protocol markers and decide the smallest targeted Ghidra xref export. Compare only evidence against V2's e161/e173 findings and update `docs/GWSC-LAUNCHERV2-PROTOCOL.md` where V4 closes a real gap.
