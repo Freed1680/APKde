@@ -1300,3 +1300,9 @@
 - User requested additional study of launcherV3.apk. Verified release Input_APK contains launcherV3.apk (27.6 MB); main has no release/ directory. Archive listing shows 28 files, 61.7 MB unpacked, one classes.dex, lib/arm64-v8a/libgta5.so (55 MB), libgtacompat.so and DXVK libraries. No assets/engine/e161.bin or e173.bin appears in this APK inventory. Source: release Input_APK asset launcherV3.apk, archive listing; commandline.android.txt is launch configuration, not protocol evidence.
 - No V3 HTTP protocol equivalence or runtime behavior established; V2 remains the authoritative target, V3 is supplementary. No workflow dispatched or V2 files changed.
 - Next action: inspect V3 native/DEX static evidence for the relevant protocol symbols and compare against V2, without assuming identical binaries or changing the V2 implementation.
+
+
+## CONTINUATION UPDATE — launcherV3 static analysis dispatched (2026-12-21)
+- Archive search over launcherV3.apk only scanned six text/small files and explicitly skipped 22 binary/large files; zero hits for ROS/HTTP strings are inconclusive, not evidence of absence.
+- Reviewed `.github/workflows/analyze-single.yml`, `analyzer/apkanalyzer/single.py`, `_native()` and `scripts/native_elf_analysis.py`. Chosen targeted workflow inputs: `launcherV3.apk` from release `Input_APK`, deep JNI/native inspection target `libgta5.so`, JADX enabled, Ghidra disabled, publish_repo disabled. Ghidra path is not applicable to this V3 asset layout because its current workflow specifically requires both `assets/engine/e161.bin` and `e173.bin` and companion Build ID matches.
+- Dispatched Analyze Single run #31 (`50769352654`) on main. No result/artifact yet at dispatch time. Next action: inspect its analysis and native ELF string artifacts after completion, filter for HTTP/ROS transaction evidence, and compare matching identifiers against V2.
