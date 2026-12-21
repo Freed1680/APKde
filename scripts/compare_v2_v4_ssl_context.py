@@ -524,7 +524,7 @@ def main():
     for fn in v4["relevant_functions"]:
         if not any(
             marker in fn["name"]
-            for marker in (*HTTP_BRIDGE_MARKERS, *TLS_CORE_MARKERS)
+            for marker in (*HTTP_BRIDGE_MARKERS, *TLS_CORE_MARKERS, *TLS_CALLER_MARKERS)
         ):
             continue
         key = (int(fn["address"], 16), fn["size"])
