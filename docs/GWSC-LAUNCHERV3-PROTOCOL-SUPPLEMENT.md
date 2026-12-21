@@ -78,9 +78,9 @@ Evidence: Ghidra 12.2 decompilation of V3 `libgtacompat.so`, Run #2 (`5077292144
   | `donate_message` | `DAT_00220108` |
   | `menu_locked_message` | `DAT_00220120` |
   | `vip_blocked_message` | `DAT_00220138` |
-  | `cloud_offline_message` | `DAT_00220150` |
+  | `cloud_offline_message` | `DAT_00220168` |
 
-- Parsed config also populates other runtime endpoint/config globals (including Cloud Save endpoint index 19) and is passed to `compat_PolicySetTpConfigRaw`. The decompiled `nativeSyncSurface` path contains no write to `.gs_seal`; that file is created by the separate successful-license path above. No live config response was obtained, so the actual values and the complete config schema remain unknown.
+- The Cloud URL is a separate parsed setting stored in `DAT_00220150`; Java `getCloudUrl()` calls `nativeKeyEndpoint(19)`, and the native switch case 0x13 (decimal 19) returns that global. The parser obtains its JSON key from the native literal at Ghidra VA `0x00121b60`; its exact text is being extracted separately. `cloud_offline_message` is stored at `DAT_00220168` and returned by `nativeKeyEndpoint(20)`, matching Java `getCloudOfflineMessage()`. Parsed config is also passed to `compat_PolicySetTpConfigRaw`. The decompiled `nativeSyncSurface` path contains no write to `.gs_seal`; that file is created by the separate successful-license path above. No live config response was obtained, so actual values and the complete config schema remain unknown.
 
 ## 3. V3 Cloud Save HTTP API
 
