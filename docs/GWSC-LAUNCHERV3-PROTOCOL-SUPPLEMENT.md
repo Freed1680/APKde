@@ -122,62 +122,66 @@ Login/register JSON fields: username, password, device (literal Android), device
 - Download writes a temporary file then renames it into place; the server-provided updated_at is applied to file mtime.
 - The envelope magic/version is confirmed, but field layout, encryption/compression, integrity protection and the remainder of the binary schema are unresolved.
 
-This Cloud Save service is a custom Android-launcher API. It is not the Rockstar RAGE GameTransactions protocol described in V2.
-
 ## 4. V3 Rockstar RAGE GameTransactions stack
 
-Evidence: full-string and Ghidra xref/decompilation export from \`libgta5.so\`, Analyze Single Run #31 (\`50769352654\`) ModifiedProject, targeted native export Run #1 (\`50775882317\`), artifact \`17428251224\`. Ghidra scanned 30 memory blocks, recovered all 144,837 ELF strings (the earlier AnalysisReport retained only 25,000), found 211 strings matching the protocol marker set, and decompiled 66 unique referencing functions with zero failures.
+Evidence: full-string and Ghidra xref/decompilation export from `libgta5.so`, Analyze Single Run #31 (`50769352654`) ModifiedProject, targeted native export Run #1 (`50775882317`), artifact `17428251224`. Ghidra scanned 30 memory blocks, recovered all 144,837 ELF strings (the earlier AnalysisReport retained only 25,000), found 211 strings matching the protocol marker set, and decompiled 66 unique referencing functions with zero failures.
 
 ### 4.1 Service and route identity
 
-The full native string inventory confirms these literals exist in V3 \`libgta5.so\`:
+The full native string inventory confirms these literals exist in V3 `libgta5.so`:
 
-- \`GamePlayServices\`
-- \`GameTransactions.asmx\`
-- \`UpdateData\`, \`GetCatalog\`, \`GetCatalogVersion\`, \`SessionStart\`, \`SessionRestart\`, \`GetBalance\`
-- \`netGameTransactionHostName\`, \`netGameTransactionTitleName\`, \`netGameTransactionTitleVersion\`, \`netGameTransactionsNoToken\`
+- `GamePlayServices`
+- `GameTransactions.asmx`
+- `UpdateData`, `GetCatalog`, `GetCatalogVersion`, `SessionStart`, `SessionRestart`, `GetBalance`
+- `netGameTransactionHostName`, `netGameTransactionTitleName`, `netGameTransactionTitleVersion`, `netGameTransactionsNoToken`
 
-The native option-registration code (\`FUN_02789a34\` and nearby initializer) registers \`netGameTransactionsServerApp\` (description: server app to use), \`netGameTransactionHostName\` (host name for connecting to the game server), \`netGameTransactionTitleName\`, and \`netGameTransactionTitleVersion\`. This confirms the same service/app/path vocabulary as V2. The \`GameTransactions.asmx\` and \`GamePlayServices\` constants have DATA references in the transaction setup region, but the current exporter did not resolve those references to containing functions. Therefore complete runtime URL assembly and actual host/title override values remain unknown. The string \`gametransactions/null\` also exists, but its final role in route construction is not established.
+The native option-registration code (`FUN_02789a34` and nearby initializer) registers `netGameTransactionsServerApp` (description: server app to use), `netGameTransactionHostName` (host name for connecting to the game server), `netGameTransactionTitleName`, and `netGameTransactionTitleVersion`. This confirms the same service/app/path vocabulary as V2. The `GameTransactions.asmx` and `GamePlayServices` constants have DATA references in the transaction setup region, but the current exporter did not resolve those references to containing functions. Therefore complete runtime URL assembly and actual host/title override values remain unknown. The string `gametransactions/null` also exists, but its final role in route construction is not established.
 
 ### 4.2 Request setup, authentication and body
 
-The common GameTransaction base setup (\`FUN_02788494\`, \`0x02788494\`) recovers a concrete request sequence:
+The common GameTransaction base setup (`FUN_02788494`, `0x02788494`) recovers a concrete request sequence:
 
-1. Validates the local gamer index and checks/finalizes the supplied Rson writer through the \`RsonWriter::End\` path.
+1. Validates the local gamer index and checks/finalizes the supplied Rson writer through the `RsonWriter::End` path.
 2. Initializes the HTTP request subobject and builds request configuration using task virtuals for server-app/service identity.
-3. Calls virtual slot \`+0xf0\`; the associated failure/log string identifies this call as \`ApplyServiceTokenHeader(localGamerIndex)\`.
-4. Obtains the Rson writer pointer and length and appends those bytes to the HTTP request body via \`FUN_02dbf1a0\`.
+3. Calls virtual slot `+0xf0`; the associated failure/log string identifies this call as `ApplyServiceTokenHeader(localGamerIndex)`.
+4. Obtains the Rson writer pointer and length and appends those bytes to the HTTP request body via `FUN_02dbf1a0`.
 
-The full native image also contains both auth-prefix literals, \`RSACCESS token=\` and \`GSTOKEN token=\` (five GSTOKEN and one RSACCESS exact marker hit in the selected protocol inventory). This confirms that both V2 token scheme families are present in V3. However, V3's current xrefs to those two literals originate at code addresses for which Ghidra did not identify a containing function, so the export does not yet prove the virtual implementation or the normal per-task scheme-selection table. Do not apply V2's HeartBeat/GetCatalog/SessionRestart/GetBalance mapping to V3 without that evidence. Lowercase \`authorization\` and \`X-Agile-Authorization\` references owned by the staging/large-upload subsystem are separate from ROS and are excluded from this comparison.
+The full native image also contains both auth-prefix literals, `RSACCESS token=` and `GSTOKEN token=` (five GSTOKEN and one RSACCESS exact marker hit in the selected protocol inventory). This confirms that both V2 token scheme families are present in V3. However, V3's current xrefs to those two literals originate at code addresses for which Ghidra did not identify a containing function, so the export does not yet prove the virtual implementation or the normal per-task scheme-selection table. Do not apply V2's HeartBeat/GetCatalog/SessionRestart/GetBalance mapping to V3 without that evidence. Lowercase `authorization` and `X-Agile-Authorization` references owned by the staging/large-upload subsystem are separate from ROS and are excluded from this comparison.
 
-V3 request setup helpers stage \`Content-Type: application/text\\r\\n\` (\`FUN_02794394\` / \`FUN_02789ed0\`). The generic outgoing HTTP header builder (\`FUN_02dc42c0\`) constructs the request line and Host header, then chooses between \`Transfer-Encoding: chunked\` and a computed \`Content-Length\` by inspecting request flags and the body queue. In the non-chunked branch it sums linked body-segment lengths; in the chunked branch it adds the literal \`Transfer-Encoding: chunked\`. It then handles configured User-Agent/custom headers and terminates the header block with CRLF. This confirms the same broad framing alternatives as V2, but not the exact V3 segment prefix, terminal chunk bytes or final socket write sequence. \`FUN_02f7b4b8\` is the response-side HTTP header parser (reads Content-Length and detects \`Transfer-Encoding: chunked\`); it is not the outgoing chunk writer.
+V3 request setup helpers stage `Content-Type: application/text\\r\\n` (`FUN_02794394` / `FUN_02789ed0`). The generic outgoing HTTP header builder (`FUN_02dc42c0`) constructs the request line and Host header, then chooses between `Transfer-Encoding: chunked` and a computed `Content-Length` by inspecting request flags and the body queue. In the non-chunked branch it sums linked body-segment lengths; in the chunked branch it adds the literal `Transfer-Encoding: chunked`. It then handles configured User-Agent/custom headers and terminates the header block with CRLF. This confirms the same broad framing alternatives as V2, but not the exact V3 segment prefix, terminal chunk bytes or final socket write sequence. `FUN_02f7b4b8` is the response-side HTTP header parser (reads Content-Length and detects `Transfer-Encoding: chunked`); it is not the outgoing chunk writer.
 
 ### 4.3 Rson transaction fields and response behavior
 
 The recovered V3 writer-side helpers show substantial field-level overlap with V2:
 
-- \`FUN_0279f280\` (used by SessionStart) conditionally writes \`catalogVersion\`; writes \`TransactionNonce\` when the session manager is READY (state 8) and a nonce pointer is present; also writes a numeric field through \`DAT_0036b169\`, followed by \`transfer\`, \`reason\` and \`clearbank\` values.
-- \`FUN_027949e8\` (used by SessionRestart) conditionally writes \`catalogVersion\` and \`TransactionNonce\`, then a numeric field through \`DAT_0036b169\`; it conditionally writes \`inventory=true\` or \`playerbalance=true\` according to transaction flags.
-- \`FUN_02782a34\` writes an \`items\` container containing records with \`itemId\`, \`value\` and \`price\`, using 12-byte item records; it also conditionally writes \`catalogVersion\`, \`TransactionNonce\` and the numeric field referenced via \`DAT_0036b169\`.
-- The actual key string at \`DAT_0036b169\` is not resolved in the V3 artifact. Although V2 uses \`slot\` in corresponding serializers, this V3 key is left unresolved rather than silently equated.
-- The GetCatalog path (\`FUN_027ae83c\`) writes numeric \`catalogVersion\` to an Rson writer, ends the writer and passes through the common transaction Configure path.
+- `FUN_0279f280` (used by SessionStart) conditionally writes `catalogVersion`; writes `TransactionNonce` when the session manager is READY (state 8) and a nonce pointer is present; also writes a numeric field through `DAT_0036b169`, followed by `transfer`, `reason` and `clearbank` values.
+- `FUN_027949e8` (used by SessionRestart) conditionally writes `catalogVersion` and `TransactionNonce`, then a numeric field through `DAT_0036b169`; it conditionally writes `inventory=true` or `playerbalance=true` according to transaction flags.
+- `FUN_02782a34` writes an `items` container containing records with `itemId`, `value` and `price`, using 12-byte item records; it also conditionally writes `catalogVersion`, `TransactionNonce` and the numeric field referenced via `DAT_0036b169`.
+- The actual key string at `DAT_0036b169` is not resolved in the V3 artifact. Although V2 uses `slot` in corresponding serializers, this V3 key is left unresolved rather than silently equated.
+- The GetCatalog path (`FUN_027ae83c`) writes numeric `catalogVersion` to an Rson writer, ends the writer and passes through the common transaction Configure path.
 
-SessionStart manager code (\`FUN_027ad358\`) serializes a transaction, creates a \`SessionStartGameTransactionHttpTask\`, configures it and schedules it. SessionRestart code (\`FUN_02787b6c\`) uses the \`FUN_027949e8\` serializer and configures its task. The session-state success callback (\`FUN_02784910\`) reads/logs a \`gsToken\` field and nonce and updates the session interval; HeartBeat success handling also reads \`timeIntervalSec\` and converts seconds to milliseconds. This supports a RAGE session/token lifecycle comparable to V2, but the complete V3 response schema and all error/retry mappings are not recovered.
+SessionStart manager code (`FUN_027ad358`) serializes a transaction, creates a `SessionStartGameTransactionHttpTask`, configures it and schedules it. SessionRestart code (`FUN_02787b6c`) uses the `FUN_027949e8` serializer and configures its task. The session-state success callback (`FUN_02784910`) reads/logs a `gsToken` field and nonce and updates the session interval; HeartBeat success handling also reads `timeIntervalSec` and converts seconds to milliseconds. This supports a RAGE session/token lifecycle comparable to V2, but the complete V3 response schema and all error/retry mappings are not recovered.
 
 ## 5. Comparison with the V2 protocol reconstruction
 
-| Surface | V2 verified protocol evidence | V3 evidence | Compatibility conclusion |
+| Surface | V2 verified evidence | V3 verified evidence | Compatibility assessment |
 |---|---|---|---|
-| Android KeyGate/license API | Not part of the V2 ROS/GameTransactions scope investigated so far | Separate Java GET/JSON POST layer with JNI-provided URLs and payload/response helpers | Separate V3 launcher feature; do not conflate with ROS |
-| Cloud Save | Not part of the V2 ROS/GameTransactions path | Java Cloud Save REST-style API with Bearer token, JSON and GPSV v2 binary files | Separate V3 launcher API |
-| Rockstar GameTransactions | Explicit task endpoints under GamePlayServices/GameTransactions.asmx, task-specific HTTP verbs, RSACCESS/GSTOKEN authorization, Rson writer, body segmentation and chunk framing verified from V2 e161/e173 | Equivalent family of native RAGE transaction task names and HTTP/auth/Rson/chunk markers in V3 libgta5.so | Same subsystem family is present; exact path, auth mapping and byte-level wire equivalence are not yet proven |
+| KeyGate/license | Not part of the V2 ROS/GameTransactions scope | Separate Java GET/POST path with native endpoint/payload/response handling | Separate launcher feature; not ROS |
+| Cloud Save | Not part of the V2 ROS/GameTransactions path | Java API uses `cloud_url`, Bearer token, JSON/octet-stream and GPSV v2 saves | Separate launcher feature; not ROS |
+| Service identity | `GamePlayServices/GameTransactions.asmx` | Both `GamePlayServices` and `GameTransactions.asmx` literals recovered in the complete V3 ELF string inventory | Same service identity vocabulary; complete runtime URL still unknown |
+| Task endpoints | HeartBeat `UpdateData`, GetCatalog, SessionRestart, GetBalance and SessionStart | Same endpoint/task vocabulary appears in V3 full string inventory and task functions | Strong structural match |
+| Authorization | V2 uses RSACCESS and GSTOKEN; per-task mapping recovered | Both literal prefixes exist in V3 and common Configure calls `ApplyServiceTokenHeader` | Same auth scheme family; V3 per-task scheme mapping unknown |
+| Content-Type | `application/text` on recovered V2 POST tasks; GetCatalog uses a separate path | V3 transaction setup stages `Content-Type: application/text` | Same content-type exists; precise per-task selection unknown |
+| HTTP method | V2 HeartBeat/SessionRestart/GetBalance POST; GetCatalog GET | V3 task method-selector virtuals not recovered in this export | Unknown for V3; do not inherit V2 mapping |
+| Rson fields | `GameVersion`, `catalogVersion`, `TransactionNonce`, `slot`, `items`, `itemId`, `value`, `price`, `inventory`, `playerbalance` | V3 confirms `catalogVersion`, `TransactionNonce`, `items`, `itemId`, `value`, `price`, `inventory`, `playerbalance`; another numeric key remains at `DAT_0036b169` | Strong schema overlap; V3 key name and GameVersion emission still need confirmation |
+| HTTP framing | V2 chooses chunked or Content-Length and uses a queued body-segment writer | V3 header composer independently chooses chunked or summed Content-Length from body queue/flags | Same framing strategy; exact V3 chunk bytes and write sequence unknown |
 
-No matching GamePlayServices, GameTransactions.asmx, UpdateData, RSACCESS or GSTOKEN literals were found in the currently captured V3 string files. Because the V3 engine inventory was truncated at 25,000 of 144,837 strings, these zero-hit searches are inconclusive and must not be treated as proof that the strings or behaviors are absent.
+The V3 export now establishes more than a class-name resemblance: it confirms the service literals, both authorization prefixes, overlapping Rson property names, a common Configure path that calls the service-token hook and appends Rson bytes, and a generic HTTP header composer with chunked/Content-Length alternatives. It does **not** establish byte-for-byte compatibility with V2. V3's task-specific method/auth virtual mappings, complete URL construction, exact outgoing chunk format and terminal chunk behavior are not recovered; no controlled request/response capture exists.
 
-## 6. Next evidence required
+## 6. Remaining unknowns / next evidence
 
-1. Remaining KeyGate unknowns are the exact final request-string component separators/order and timestamp placement, precise plaintext field concatenation/normalization, and decrypted live config field values. Visitor ID is confirmed as a persisted random UUID v4; success status is confirmed as `secretsuccess`. No request/response fixture was obtained.
-2. A targeted Ghidra export for V3 libgta5.so has been dispatched as Run #1 (50775882317). It scans the complete ELF string inventory and decompiles functions referencing transaction/auth/HTTP/Rson markers. At the time of this update it is still in progress with no artifact available. Once its evidence is available, compare request path/auth/body/framing call paths against V2. The V3 engine is a stripped 57.7 MB binary.
-3. Obtain a native request/response fixture or controlled runtime capture before claiming full byte-for-byte compatibility.
+1. KeyGate: exact outbound request component separators/order and encoding, precise normalized plaintext concatenation/timestamp placement, and live decrypted config values remain unknown. Visitor UUID and accepted status (`secretsuccess`) are statically established.
+2. Rockstar GameTransactions: resolve the V3 `ApplyServiceTokenHeader` virtual implementation and per-task scheme selection; resolve the V3 method-selector virtuals; identify the actual JSON key for `DAT_0036b169`; recover the complete service-path composition and outgoing chunk prefix/terminal-chunk behavior.
+3. Obtain a native request/response fixture or controlled runtime capture before claiming byte-for-byte compatibility. No device/runtime packet capture was produced in this work.
 
-**Status:** V3 KeyGate URLs, visitor UUID policy, accepted `secretsuccess` status, GPC1 config envelope and `.gs_seal` license-cache envelope are statically recovered; Cloud Save paths and body/header behavior are recovered from Java. Exact final KeyGate request-string layout and live config values remain partly unresolved. The V3 Rockstar GameTransactions subsystem is confirmed present, but its targeted native function comparison is still running; exact V2/V3 wire equivalence remains unproven. No V2 implementation was changed.
+**Status:** V3 KeyGate URLs, visitor UUID, accepted status, GPC1 config envelope, config field names and `.gs_seal` license-cache envelope are statically recovered. Cloud Save routes and Java request headers/body are recovered. The V3 Rockstar RAGE GameTransactions stack is now confirmed at service, token-prefix, serializer, body-append and HTTP framing layers and has substantial field-level overlap with V2. Exact V2/V3 wire equivalence remains unproven. No V2 implementation was changed.
