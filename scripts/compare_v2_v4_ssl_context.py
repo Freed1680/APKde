@@ -627,12 +627,17 @@ def main():
         fn for fn in cross_build_function_comparisons
         if any(marker in fn["name"] for marker in TLS_CORE_MARKERS)
     ]
+    tls_caller_function_comparisons = [
+        fn for fn in cross_build_function_comparisons
+        if any(marker in fn["name"] for marker in TLS_CALLER_MARKERS)
+    ]
     report = {
         "v2": v2,
         "v4": v4,
         "cross_build_function_comparisons": cross_build_function_comparisons,
         "http_ssl_bridge_function_comparisons": http_ssl_bridge_comparisons,
         "tls_core_function_comparisons": tls_core_function_comparisons,
+        "tls_caller_function_comparisons": tls_caller_function_comparisons,
         "tls_direct_call_xrefs": {
             "target_selection_source": "V4 ELF symbol table; same target VAs scanned in both builds",
             "v2": v2_tls_direct_xrefs,
@@ -690,6 +695,9 @@ def main():
     (args.out / "tls-core-function-comparisons.json").write_text(
         json.dumps(tls_core_function_comparisons, indent=2) + "\n"
     )
+    (args.out / "tls-caller-function-comparisons.json").write_text(
+        json.dumps(tls_caller_function_comparisons, indent=2) + "\n"
+    )
     (args.out / "tls-direct-call-xrefs.json").write_text(
         json.dumps(report["tls_direct_call_xrefs"], indent=2) + "\n"
     )
@@ -711,6 +719,8 @@ def main():
         "http_ssl_bridge_function_count": len(http_ssl_bridge_comparisons),
         "tls_core_function_comparisons": tls_core_function_comparisons,
         "tls_core_function_count": len(tls_core_function_comparisons),
+        "tls_caller_function_comparisons": tls_caller_function_comparisons,
+        "tls_caller_function_count": len(tls_caller_function_comparisons),
         "tls_api_xref_target_count": len(tls_api_xref_targets),
         "tls_direct_bl_reference_count_v2": sum(
             target["direct_bl_site_count"] for target in v2_tls_direct_xrefs["targets"]
