@@ -121,7 +121,7 @@ jobs:
           print("native_success_status:",values["native_success_status"]["status_ascii"],values["native_success_status"]["status_hex"])
           for name,item in values["config_field_names"].items():
               print(f"{name}: {item['decoded_ascii']} (Ghidra VA={item['ghidra_va']}, raw={item['raw_hex']})")
-          if any(any(ch < 0x20 or ch > 0x7e for ch in item["decoded_ascii"].encode("ascii","replace")) for item in values["config_field_names"].values()):
+          if any(any(ch < 0x20 or ch > 0x7e for ch in bytes.fromhex(item["decoded_hex"])) for item in values["config_field_names"].values()):
               raise SystemExit("One or more decoded config field names are not printable ASCII; review addresses/formulas.")
           if len(status_literal) != 13 or any(ch < 0x20 or ch > 0x7e for ch in status_literal):
               raise SystemExit("Response success status constant did not validate as a 13-byte printable ASCII literal.")
