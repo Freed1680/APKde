@@ -111,13 +111,14 @@ def main():
     v2 = analyze(args.v2, md)
     v4 = analyze(args.v4, md)
 
-    v2_names = {s["name"] for s in v2["symbols"]}
-    v4_names = {s["name"] for s in v4["symbols"]}
     report = {
         "v2": v2,
         "v4": v4,
         "symbol_presence_comparison": {
-            name: {"v2": name in v2_names, "v4": name in v4_names}
+            name: {
+                "v2": any(name in symbol["name"] for symbol in v2["symbols"]),
+                "v4": any(name in symbol["name"] for symbol in v4["symbols"]),
+            }
             for name in MARKERS
         },
         "conclusion_checks": {

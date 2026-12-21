@@ -28,9 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download existing V4 ModifiedProject artifact
         env:
-          GH_TOKEN: \${{ github.token }}
-          SOURCE_RUN: \${{ inputs.source_run }}
-          ARTIFACT_NAME: \${{ inputs.artifact_name }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
         run: |
           set -euo pipefail
           mkdir -p incoming unpacked analysis/v4/task-vtables
@@ -44,8 +44,8 @@ jobs:
           sha256sum "$so" | tee analysis/v4/task-vtables/source.sha256
       - name: Download existing V2 ModifiedProject artifact and locate e173.bin
         env:
-          GH_TOKEN: \${{ github.token }}
-          V2_SOURCE_RUN: \${{ inputs.v2_source_run }}
+          GH_TOKEN: ${{ github.token }}
+          V2_SOURCE_RUN: ${{ inputs.v2_source_run }}
         run: |
           set -euo pipefail
           mkdir -p incoming-v2 unpacked-v2
