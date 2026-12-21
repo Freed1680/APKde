@@ -1,0 +1,64 @@
+name: Inspect Launcher V4 GameTransaction Task Vtables
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: "Analyze Single run containing launcher.V4 ModifiedProject"
+        required: true
+        default: "50786630732"
+      artifact_name:
+        description: "Existing artifact containing ModifiedProject.zip"
+        required: true
+        default: "ModifiedProject"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download existing V4 ModifiedProject artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked analysis/v4/task-vtables
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/work/launcher.V4/lib/arm64-v8a/libgtav.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V4 libgtav.so not found"; exit 1; }
+          echo "V4_GAME_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee analysis/v4/task-vtables/source.sha256
+      - name: Resolve task vtables and virtual policy slots from ELF relocations
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/inspect_v4_task_vtables.py
+          python3 scripts/inspect_v4_task_vtables.py "$V4_GAME_SO" --out analysis/v4/task-vtables | tee analysis/v4/task-vtables/run-summary.json
+          test -s analysis/v4/task-vtables/task-vtable-report.json
+          test -s analysis/v4/task-vtables/task-vtable-report.tsv
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("analysis/v4/task-vtables/task-vtable-report.json").read_text())
+          if report["task_vtables_found"] != report["task_vtables_expected"]:
+              raise SystemExit("Not all expected GameTransaction task vtables were resolved")
+          if not report["direct_policy_and_verb_methods"]:
+              raise SystemExit("No direct UsesGSToken/GetHttpVerb method symbols were recovered")
+          print("Validated V4 task-vtable report:", report["task_vtables_found"], "vtable symbols;",
+                len(report["direct_policy_and_verb_methods"]), "policy/verb method symbols")
+          PY
+      - name: Upload V4 task-vtable evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV4TaskVtables
+          path: analysis/v4/task-vtables
+          retention-days: 14

@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Fast, read-only ELF inspection of V4 GameTransaction task vtables.
+
+This avoids a second full Ghidra import. It resolves Itanium RTTI/vtable symbols
+and AArch64 RELA pointers directly from the existing launcher.V4 libgtav.so.
+"""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+import struct
+from pathlib import Path
+
+TASKS = {
+    "HeartBeat": "32HeartBeatGameTransactionHttpTask",
+    "BaseSession": "34BaseSessionGameTransactionHttpTask",
+    "GetCatalog": "33GetCatalogGameTransactionHttpTask",
+    "GetBalance": "33GetBalanceGameTransactionHttpTask",
+    "SessionRestart": "37SessionRestartGameTransactionHttpTask",
+    "SessionStart": "35SessionStartGameTransactionHttpTask",
+    "GetCatalogVersion": "25GetCatalogVersionHttpTask",
+}
+SLOTS = {
+    "GetServiceEndpoint": 0x88,
+    "GetServerAppName": 0x90,
+    "ContentType": 0x98,
+    "GetServiceName": 0xA0,
+    "GetHttpVerb": 0xA8,
+    "ApplyServiceTokenHeader": 0xE8,
+    "UsesGSToken": 0x110,
+}
+
+def fail(message):
+    raise SystemExit(f"ERROR: {message}")
+
+def parse_elf(image):
+    if len(image) < 64 or image[:4] != b"\x7fELF":
+        fail("input is not ELF")
+    if image[4] != 2 or image[5] != 1:
+        fail("expected little-endian ELF64")
+    machine = struct.unpack_from("<H", image, 18)[0]
+    if machine != 183:
+        fail(f"expected AArch64 (machine 183), got {machine}")
+    phoff = struct.unpack_from("<Q", image, 32)[0]
+    shoff = struct.unpack_from("<Q", image, 40)[0]
+    phentsize, phnum = struct.unpack_from("<HH", image, 54)
+    shentsize, shnum = struct.unpack_from("<HH", image, 58)
+    if phentsize < 56 or shentsize < 64:
+        fail("unexpected ELF header entry sizes")
+    loads = []
+    for i in range(phnum):
+        off = phoff + i * phentsize
+        p_type, p_flags, p_offset, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from("<IIQQQQQQ", image, off)
+        if p_type == 1:
+            loads.append({"vaddr": p_vaddr, "offset": p_offset, "filesz": p_filesz, "memsz": p_memsz, "flags": p_flags})
+    def map_va(va):
+        for seg in loads:
+            if seg["vaddr"] <= va < seg["vaddr"] + seg["filesz"]:
+                return seg["offset"] + va - seg["vaddr"], seg
+        return None, None
+    sections = []
+    for i in range(shnum):
+        off = shoff + i * shentsize
+        values = struct.unpack_from("<IIQQQQIIQQ", image, off)
+        sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size, sh_link, sh_info, sh_align, sh_entsize = values
+        sections.append({"type": sh_type, "offset": sh_offset, "size": sh_size, "link": sh_link, "entsize": sh_entsize})
+    symbols_by_table = {}
+    all_symbols = []
+    for table_index, sec in enumerate(sections):
+        if sec["type"] not in (2, 11) or sec["entsize"] < 24 or sec["link"] >= len(sections):
+            continue
+        strsec = sections[sec["link"]]
+        strings = image[strsec["offset"]:strsec["offset"] + strsec["size"]]
+        symbols = []
+        for off in range(sec["offset"], sec["offset"] + sec["size"], sec["entsize"]):
+            if off + 24 > len(image):
+                break
+            st_name, st_info, st_other, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", image, off)
+            end = strings.find(b"\0", st_name) if st_name < len(strings) else -1
+            name = strings[st_name:end].decode("utf-8", "replace") if end >= 0 else ""
+            sym = {"name": name, "value": st_value, "size": st_size, "type": st_info & 0x0F, "bind": st_info >> 4, "shndx": st_shndx}
+            symbols.append(sym)
+            if name and st_shndx != 0:
+                all_symbols.append(sym)
+        symbols_by_table[table_index] = symbols
+    relocated = {}
+    relocation_types = {}
+    for sec in sections:
+        if sec["type"] != 4 or sec["entsize"] < 24:
+            continue
+        symbols = symbols_by_table.get(sec["link"], [])
+        for off in range(sec["offset"], sec["offset"] + sec["size"], sec["entsize"]):
+            if off + 24 > len(image):
+                break
+            r_offset, r_info, r_addend = struct.unpack_from("<QQq", image, off)
+            r_type = r_info & 0xFFFFFFFF
+            sym_index = r_info >> 32
+            relocation_types[r_type] = relocation_types.get(r_type, 0) + 1
+            resolved = None
+            if r_type == 1027:
+                resolved = r_addend & 0xFFFFFFFFFFFFFFFF
+            elif r_type == 257:
+                if sym_index < len(symbols):
+                    resolved = (symbols[sym_index]["value"] + r_addend) & 0xFFFFFFFFFFFFFFFF
+            elif r_type in (1025, 1026):
+                if sym_index < len(symbols):
+                    resolved = (symbols[sym_index]["value"] + r_addend) & 0xFFFFFFFFFFFFFFFF
+            if resolved is not None:
+                relocated[r_offset] = resolved
+    return loads, map_va, all_symbols, relocated, relocation_types
+
+def find_function_symbol(symbols, target):
+    exact = [s for s in symbols if s["type"] == 2 and s["value"] == target]
+    if exact:
+        exact.sort(key=lambda s: (s["size"] == 0, s["bind"] == 0))
+        return exact[0]
+    containing = [s for s in symbols if s["type"] == 2 and s["size"] > 0 and s["value"] <= target < s["value"] + s["size"]]
+    if containing:
+        containing.sort(key=lambda s: s["size"])
+        return containing[0]
+    return None
+
+def constant_return(image, map_va, symbol):
+    if not symbol or symbol["size"] <= 0 or symbol["size"] > 64:
+        return {"value": None, "reason": "no small function symbol"}
+    fileoff, _ = map_va(symbol["value"])
+    if fileoff is None or fileoff + symbol["size"] > len(image):
+        return {"value": None, "reason": "function bytes are not file-backed"}
+    code = image[fileoff:fileoff + symbol["size"]]
+    saw_value = None
+    saw_ret = False
+    for off in range(0, len(code) - 3, 4):
+        insn = struct.unpack_from("<I", code, off)[0]
+        if insn in (0xD503201F, 0xD503245F):
+            continue
+        if (insn & 0xFFE0001F) == 0x52800000:
+            saw_value = (insn >> 5) & 0xFFFF
+            continue
+        if (insn & 0xFFE0001F) == 0x12800000:
+            saw_value = (~((insn >> 5) & 0xFFFF)) & 0xFFFFFFFF
+            continue
+        if insn == 0xD65F03C0:
+            saw_ret = True
+            break
+        return {"value": None, "reason": f"non-constant instruction 0x{insn:08x} at +0x{off:x}"}
+    if saw_ret and saw_value is not None:
+        return {"value": saw_value, "reason": "constant W0 followed by RET"}
+    return {"value": None, "reason": "constant-return pattern not proven"}
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("elf", type=Path)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    image = args.elf.read_bytes()
+    loads, map_va, symbols, relocated, relocation_types = parse_elf(image)
+    by_name = {}
+    for sym in symbols:
+        by_name.setdefault(sym["name"], sym)
+    results = []
+    missing = []
+    for task, encoded in TASKS.items():
+        vtable_name = "_ZTV" + encoded
+        vt = by_name.get(vtable_name)
+        if not vt:
+            missing.append(vtable_name)
+            continue
+        ap = vt["value"] + 0x10
+        ap_fo, _ = map_va(ap)
+        row = {
+            "task": task, "class": encoded, "vtable_symbol": vtable_name,
+            "vtable_elf_va": hex(vt["value"]), "vtable_size": vt["size"],
+            "primary_address_point_elf_va": hex(ap),
+            "primary_address_point_file_offset": None if ap_fo is None else hex(ap_fo),
+            "slots": {},
+        }
+        if ap_fo is None:
+            row["error"] = "primary address point is not file-backed"
+        else:
+            for slot_name, slot_offset in SLOTS.items():
+                location = ap + slot_offset
+                slot_fo, _ = map_va(location)
+                if slot_fo is None or slot_fo + 8 > len(image):
+                    row["slots"][slot_name] = {"offset": hex(slot_offset), "pointer": None, "symbol": None}
+                    continue
+                raw = struct.unpack_from("<Q", image, slot_fo)[0]
+                target = relocated.get(location, raw)
+                target_symbol = find_function_symbol(symbols, target)
+                row["slots"][slot_name] = {
+                    "offset": hex(slot_offset), "pointer": hex(target),
+                    "raw": hex(raw), "relocated": location in relocated,
+                    "symbol": None if target_symbol is None else target_symbol["name"],
+                    "symbol_value": None if target_symbol is None else hex(target_symbol["value"]),
+                    "symbol_size": None if target_symbol is None else target_symbol["size"],
+                }
+        results.append(row)
+    direct_methods = []
+    for sym in symbols:
+        if sym["type"] == 2 and sym["name"] and ("UsesGSToken" in sym["name"] or "GetHttpVerb" in sym["name"]):
+            direct_methods.append({
+                "name": sym["name"], "address": hex(sym["value"]), "size": sym["size"],
+                "constant_return": constant_return(image, map_va, sym),
+            })
+    direct_methods.sort(key=lambda s: (s["name"], int(s["address"], 16)))
+    report = {
+        "source": str(args.elf), "sha256": hashlib.sha256(image).hexdigest(),
+        "elf_machine": "AArch64", "load_segments": len(loads),
+        "relocation_types": {str(k): v for k, v in sorted(relocation_types.items())},
+        "resolved_relocation_slots": len(relocated),
+        "task_vtables_expected": len(TASKS), "task_vtables_found": len(results),
+        "missing_vtables": missing, "task_vtables": results,
+        "direct_policy_and_verb_methods": direct_methods,
+    }
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "task-vtable-report.json").write_text(json.dumps(report, indent=2) + "\n")
+    with (args.out / "task-vtable-report.tsv").open("w") as out:
+        out.write("task\tvtable\tprimary_ap\tUsesGSToken_target\tUsesGSToken_return\tGetHttpVerb_target\tGetHttpVerb_return\n")
+        for row in results:
+            token = row["slots"].get("UsesGSToken", {})
+            verb = row["slots"].get("GetHttpVerb", {})
+            token_method = next((m for m in direct_methods if m["address"] == token.get("pointer")), None)
+            verb_method = next((m for m in direct_methods if m["address"] == verb.get("pointer")), None)
+            token_return = None if token_method is None else token_method["constant_return"]["value"]
+            verb_return = None if verb_method is None else verb_method["constant_return"]["value"]
+            out.write("\t".join([
+                row["task"], row["vtable_elf_va"], row["primary_address_point_elf_va"],
+                str(token.get("symbol") or token.get("pointer")),
+                str(token_return), str(verb.get("symbol") or verb.get("pointer")), str(verb_return),
+            ]) + "\n")
+    print(json.dumps({
+        "sha256": report["sha256"], "task_vtables_found": report["task_vtables_found"],
+        "task_vtables_expected": report["task_vtables_expected"], "missing_vtables": missing,
+        "policy_methods_found": len(direct_methods),
+        "output": str(args.out / "task-vtable-report.json"),
+    }, indent=2))
+    if missing:
+        fail("one or more required task vtable symbols were not found; preserve partial report")
+
+if __name__ == "__main__":
+    main()
