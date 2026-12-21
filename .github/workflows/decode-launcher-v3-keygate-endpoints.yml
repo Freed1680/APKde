@@ -90,12 +90,26 @@ jobs:
               "index0_config_url": decode(0x00121f95,0x56,-0x39),
               "index3_license_url": decode(0x00121fec,0x26,-0x14),
           }
+          status_head, status_head_off, status_seg, status_va = read_ghidra_va(0x00121af0,8)
+          status_tail, status_tail_off, status_tail_seg, status_tail_va = read_ghidra_va(0x00121c20,4)
+          status_literal = status_head[1:8] + status_tail + b"ss"
+          values["native_success_status"] = {
+              "ghidra_addresses": ["0x00121af0+1", "0x00121c20", "literal suffix 0x7373"],
+              "elf_addresses": [hex(status_va+1),hex(status_tail_va)],
+              "file_offsets": [hex(status_head_off+1),hex(status_tail_off)],
+              "status_hex": status_literal.hex(),
+              "status_ascii": status_literal.decode("ascii","backslashreplace"),
+              "length": len(status_literal)
+          }
           (out/"decoded-endpoints.json").write_text(json.dumps(values,indent=2)+chr(10))
           print("Resolved Ghidra image base:", values["image_base"])
           for name in ("index0_config_url","index3_license_url"):
               item = values[name]
               print(f"{name}: {item['decoded_ascii']}")
               print(f"  Ghidra VA={item['ghidra_va']} ELF VA={item['elf_va']} file={item['file_offset']} raw={item['raw_hex']}")
+          print("native_success_status:",values["native_success_status"]["status_ascii"],values["native_success_status"]["status_hex"])
+          if len(status_literal) != 13 or any(ch < 0x20 or ch > 0x7e for ch in status_literal):
+              raise SystemExit("Response success status constant did not validate as a 13-byte printable ASCII literal.")
           if any(not values[name]["decoded_ascii"].startswith(("http://","https://")) for name in ("index0_config_url","index3_license_url")):
               raise SystemExit("Decoded endpoint did not validate as an HTTP(S) URL; review mapping/formula before concluding.")
           PY
