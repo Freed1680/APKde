@@ -66,6 +66,7 @@ jobs:
               return None,None
           anchor_va = 0x0022a459
           target_va = 0x0036b169
+          method_table_va = 0x038028c0
           expected = b"GameTransactions.asmx"
           mappings = []
           for bias in (0,0x100000,0x10000,0x1000000,0x400000):
@@ -93,6 +94,22 @@ jobs:
               fo,_=map_va(value)
               qwords.append({"offset":i,"value":hex(value),"mapped_file_offset":None if fo is None else hex(fo),
                              "pointed_ascii":None if fo is None else image[fo:fo+48].split(bytes([0]))[0].decode("ascii","backslashreplace")})
+          method_elf_va=method_table_va-bias
+          method_fileoff,method_seg=map_va(method_elf_va)
+          if method_fileoff is None:
+              raise SystemExit(f"HTTP method table not in file-backed PT_LOAD: Ghidra={method_table_va:#x}, ELF={method_elf_va:#x}")
+          method_raw=image[method_fileoff:method_fileoff+0x100]
+          method_entries=[]
+          for i in range(0,len(method_raw)-7,8):
+              value=struct.unpack_from("<Q",method_raw,i)[0]
+              pointed=[]
+              for candidate in (value,value-bias):
+                  fo,_=map_va(candidate)
+                  if fo is not None:
+                      text=image[fo:fo+128].split(bytes([0]))[0].decode("ascii","backslashreplace")
+                      if text and all(0x20 <= ord(ch) <= 0x7e for ch in text):
+                          pointed.append({"elf_va":hex(candidate),"file_offset":hex(fo),"ascii":text})
+              method_entries.append({"index":i//8,"table_offset":i,"raw_pointer":hex(value),"candidates":pointed})
           result={
             "source_sha256":__import__("hashlib").sha256(image).hexdigest(),
             "image_base":hex(bias),
@@ -100,7 +117,11 @@ jobs:
             "target":{"ghidra_va":hex(target_va),"elf_va":hex(elf_target),"file_offset":hex(target_fileoff),
                       "segment":{k:(hex(v) if isinstance(v,int) else v) for k,v in seg.items()},
                       "raw_hex":raw.hex(),"raw_ascii":raw.decode("ascii","backslashreplace"),
-                      "qwords":qwords}
+                      "qwords":qwords},
+            "http_method_table":{"ghidra_va":hex(method_table_va),"elf_va":hex(method_elf_va),
+                                 "file_offset":hex(method_fileoff),
+                                 "segment":{k:(hex(v) if isinstance(v,int) else v) for k,v in method_seg.items()},
+                                 "raw_hex":method_raw.hex(),"entries":method_entries}
           }
           (out/"data-constant-inspection.json").write_text(json.dumps(result,indent=2)+chr(10))
           print(json.dumps(result,indent=2))
