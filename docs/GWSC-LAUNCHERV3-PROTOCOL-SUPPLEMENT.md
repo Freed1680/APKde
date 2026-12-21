@@ -8,7 +8,7 @@
 - SHA-256: 913f56e3fe0b5f45d5e890fef6fb0d1fa0b2f844369e9795b23e097ab467304d.
 - Package: com.rockstarport.gtav; one DEX file (DEX 039), 212 classes.
 - Analyze Single run #31: 50769352654, completed successfully.
-- Artifacts: AnalysisReport 17423759203; JADX-Java-Source 17423727777; ModifiedProject 17423789166; CleanSourceProject 17424326218. Ghidra 12.2 JNI export Run #2 (50772921444), artifact 17425117625 (2,240 decompiled functions, zero decompile failures); focused function extraction Run #3 (50774224340), artifact 17426431948 (34 requested targets extracted); endpoint decode Run #2 (50774808473), artifact 17425929602 (Ghidra image base resolved to 0x100000; both decoded URLs validated as HTTPS).
+- Artifacts: AnalysisReport 17423759203; JADX-Java-Source 17423727777; ModifiedProject 17423789166; CleanSourceProject 17424326218. Ghidra 12.2 JNI export Run #2 (50772921444), artifact 17425117625 (2,240 decompiled functions, zero decompile failures); focused function extraction Run #3 (50774224340), artifact 17426431948 (34 requested targets extracted); endpoint/config decoder Run #6 (50779564076), artifact 17426954518 (URL, status and config-key assertions passed); targeted V3 GameTransaction export Run #1 (50775882317), artifact 17428251224 (144,837 strings recovered, 211 protocol hits, 66 xref-owner functions decompiled, zero failures).
 - Native libraries: libgtacompat.so 867,408 bytes, SHA-256 cf97f498234e4f267d40d0a62ec19a799e4a1fc4a6aba9f8df05dc5012b656d5, 61 JNI exports; libgta5.so 57,665,344 bytes, SHA-256 71a2f6a0645e012fef040257aa88397624c5a303aff5012c82cbb9a4af9ce770, stripped, one dynamic export and 627 dynamic imports.
 - The native string inventory counted 144,837 strings in libgta5.so, but the current exporter retained only the first 25,000. The complete 3,184 strings from libgtacompat.so were retained. Negative search results from the truncated libgta5.so inventory are not proof that a string is absent from the binary.
 - Static analysis only. No device execution, packet capture or live request/response fixture was obtained.
@@ -39,11 +39,13 @@ JNI functions exported from libgtacompat.so include:
 - KeyGateOverlay.nativeProcessResponse
 - KeyGateOverlay.nativeCheckKillswitch, nativeCheckBypass, nativeCheckBlacklist, nativeCheckSavedLicense, nativeGateAllowed, nativeNeedsResumeVerify.
 
-Java invokes nativeKeyInit(filesDir, applicationContext) when constructing the gate UI. URL indices directly confirmed by call sites:
+Java invokes nativeKeyInit(filesDir, applicationContext) when constructing the gate UI. Endpoint/config indices confirmed by Java call sites and the native switch:
 - index 0: configuration/bootstrap GET URL;
 - index 3: license-verification POST URL;
-- index 19: Cloud Save base URL (see §3);
-- index 5: Telegram bot token, index 6/7: notification destinations, as inferred from the notification call sites. These are configuration values, not published URL literals.
+- index 4: Telegram URL, configured by GPC1 JSON key `telegram_url`;
+- index 19: Cloud Save base URL, configured by GPC1 JSON key `cloud_url` (see §3);
+- index 20: Cloud Offline display message, configured by `cloud_offline_message`;
+- index 5: Telegram bot token, index 6/7: notification destinations, as inferred from notification call sites.
 
 The static URLs have now been decoded from libgtacompat.so: endpoint index 0 is `https://raw.githubusercontent.com/maphin85/ACP/refs/heads/main/GTAVO_ANDROID_CFG_3.txt`; endpoint index 3 is `https://lukgame.store/public/GTAVO.php`. They are stored as XOR-obfuscated byte arrays, not plaintext strings. Endpoint index 19 remains a mutable/config-populated global string used for Cloud Save.
 
@@ -80,7 +82,7 @@ Evidence: Ghidra 12.2 decompilation of V3 `libgtacompat.so`, Run #2 (`5077292144
   | `vip_blocked_message` | `DAT_00220138` |
   | `cloud_offline_message` | `DAT_00220168` |
 
-- The Cloud URL is a separate parsed setting stored in `DAT_00220150`; Java `getCloudUrl()` calls `nativeKeyEndpoint(19)`, and the native switch case 0x13 (decimal 19) returns that global. The parser obtains its JSON key from the native literal at Ghidra VA `0x00121b60`; its exact text is being extracted separately. `cloud_offline_message` is stored at `DAT_00220168` and returned by `nativeKeyEndpoint(20)`, matching Java `getCloudOfflineMessage()`. Parsed config is also passed to `compat_PolicySetTpConfigRaw`. The decompiled `nativeSyncSurface` path contains no write to `.gs_seal`; that file is created by the separate successful-license path above. No live config response was obtained, so actual values and the complete config schema remain unknown.
+- The Cloud URL is a separate parsed setting stored in `DAT_00220150`; Java `getCloudUrl()` calls `nativeKeyEndpoint(19)`, and native switch case 0x13 returns that global. Its JSON key reconstructs from the native inline string object at Ghidra VA `0x00121b60` as `cloud_url` (hex `636c6f75645f75726c`). `cloud_offline_message` is stored at `DAT_00220168` and returned by `nativeKeyEndpoint(20)`, matching Java `getCloudOfflineMessage()`. The Telegram URL is stored at `DAT_002200d8`, returned by endpoint index 4, and its inline JSON key reconstructs to `telegram_url` (hex `74656c656772616d5f75726c`). Parsed config is also passed to `compat_PolicySetTpConfigRaw`. The decompiled `nativeSyncSurface` path contains no write to `.gs_seal`; that file is created by the separate successful-license path above. No live config response was obtained, so actual values and the complete config schema remain unknown.
 
 ## 3. V3 Cloud Save HTTP API
 
