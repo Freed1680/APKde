@@ -57,6 +57,21 @@ class V4ProtocolGapExportTests(unittest.TestCase):
         self.assertIn("http_ssl_bridge_function_comparisons", source)
         self.assertIn("http-ssl-bridge-comparisons.json", source)
 
+    def test_ssl_context_comparison_includes_tls_flag_and_certificate_consumers(self):
+        source = (ROOT / "scripts/compare_v2_v4_ssl_context.py").read_text(encoding="utf-8")
+        for marker in (
+            "ProcessBuffer",
+            "InitSSL_Ctx",
+            "InitSSL",
+            "DoVerifyCallback",
+            "ProcessPeerCerts",
+            "wolfSSL_check_domain_name",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
+        self.assertIn("TLS_CORE_MARKERS", source)
+        self.assertIn("context_field_function_comparisons", source)
+
 
 if __name__ == "__main__":
     unittest.main()

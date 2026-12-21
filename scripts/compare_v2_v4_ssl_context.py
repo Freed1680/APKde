@@ -32,6 +32,12 @@ MARKERS = (
     "rlHttpTask9Configure",
     "netHttpRequest4Init",
     "netHttpRequest7Connect",
+    "ProcessBuffer",
+    "InitSSL_Ctx",
+    "InitSSL",
+    "DoVerifyCallback",
+    "ProcessPeerCerts",
+    "wolfSSL_check_domain_name",
 )
 
 # Narrow HTTP/SSL bridge functions whose V4 symbol bodies can be compared at
@@ -43,6 +49,16 @@ HTTP_BRIDGE_MARKERS = (
     "rlHttpTask9Configure",
     "netHttpRequest4Init",
     "netHttpRequest7Connect",
+)
+
+# Core TLS functions that consume the SSL-context mode fields or verify peers.
+TLS_CORE_MARKERS = (
+    "ProcessBuffer",
+    "InitSSL_Ctx",
+    "InitSSL",
+    "DoVerifyCallback",
+    "ProcessPeerCerts",
+    "wolfSSL_check_domain_name",
 )
 
 def summarize_symbols(symbols):
@@ -165,6 +181,7 @@ def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
             or "GetSslCtx" in sym["name"]
             or ("rlInit" in sym["name"] and sym["size"] > 500)
             or any(marker in sym["name"] for marker in HTTP_BRIDGE_MARKERS)
+            or any(marker in sym["name"] for marker in TLS_CORE_MARKERS)
         )
         if not wanted or (sym["value"], sym["size"]) in seen_functions:
             continue
@@ -248,6 +265,7 @@ def select_ssl_related_function_specs(path: Path):
     markers = (
         "wolfSSL", "GetSecureSslCtx", "GetInsecureSslCtx", "GetSslCtx", "rlInit",
         *HTTP_BRIDGE_MARKERS,
+        *TLS_CORE_MARKERS,
     )
     grouped = {}
     for sym in symbols:
