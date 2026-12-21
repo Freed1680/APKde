@@ -44,6 +44,7 @@ def parse_elf(image):
     shoff = struct.unpack_from("<Q", image, 40)[0]
     phentsize, phnum = struct.unpack_from("<HH", image, 54)
     shentsize, shnum = struct.unpack_from("<HH", image, 58)
+    shstrndx = struct.unpack_from("<H", image, 62)[0]
     if phentsize < 56 or shentsize < 64:
         fail("unexpected ELF header entry sizes")
     loads = []
@@ -62,7 +63,18 @@ def parse_elf(image):
         off = shoff + i * shentsize
         values = struct.unpack_from("<IIQQQQIIQQ", image, off)
         sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size, sh_link, sh_info, sh_align, sh_entsize = values
-        sections.append({"type": sh_type, "offset": sh_offset, "size": sh_size, "link": sh_link, "entsize": sh_entsize})
+        sections.append({
+            "name_offset": sh_name, "name": "", "type": sh_type, "flags": sh_flags,
+            "addr": sh_addr, "offset": sh_offset, "size": sh_size,
+            "link": sh_link, "info": sh_info, "align": sh_align, "entsize": sh_entsize,
+        })
+    if shstrndx < len(sections):
+        name_sec = sections[shstrndx]
+        name_table = image[name_sec["offset"]:name_sec["offset"] + name_sec["size"]]
+        for sec in sections:
+            start = sec["name_offset"]
+            end = name_table.find(b"\\0", start) if start < len(name_table) else -1
+            sec["name"] = name_table[start:end].decode("utf-8", "replace") if end >= 0 else ""
     symbols_by_table = {}
     all_symbols = []
     for table_index, sec in enumerate(sections):
@@ -106,7 +118,7 @@ def parse_elf(image):
                     resolved = (symbols[sym_index]["value"] + r_addend) & 0xFFFFFFFFFFFFFFFF
             if resolved is not None:
                 relocated[r_offset] = resolved
-    return loads, map_va, all_symbols, relocated, relocation_types
+    return loads, map_va, all_symbols, relocated, relocation_types, sections
 
 def find_function_symbol(symbols, target, preferred_name=None):
     exact = [s for s in symbols if s["type"] == 2 and s["value"] == target]
@@ -208,13 +220,128 @@ def function_code_hex(image, map_va, symbol):
         return None
     return image[fileoff:fileoff + symbol["size"]].hex()
 
+def decode_adrp_page(insn, pc):
+    if (insn & 0x9F000000) != 0x90000000:
+        return None
+    immlo = (insn >> 29) & 0x3
+    immhi = (insn >> 5) & 0x7FFFF
+    imm21 = (immhi << 2) | immlo
+    if imm21 & (1 << 20):
+        imm21 -= 1 << 21
+    return (pc & ~0xFFF) + (imm21 << 12), insn & 0x1F
+
+def scan_global_code_references(image, loads, symbols, target):
+    """Find file-backed AArch64 ADRP sequences that access one exact global."""
+    page_target = target & ~0xFFF
+    references = []
+    for seg in loads:
+        if not (seg["flags"] & 1) or seg["filesz"] < 4:
+            continue
+        start = seg["offset"]
+        end = min(len(image), start + seg["filesz"])
+        for fileoff in range(start, end - 3, 4):
+            insn = struct.unpack_from("<I", image, fileoff)[0]
+            pc = seg["vaddr"] + fileoff - start
+            decoded = decode_adrp_page(insn, pc)
+            if not decoded or decoded[0] != page_target:
+                continue
+            page, base_reg = decoded
+            candidates = []
+            for step in range(1, 9):
+                access_off = fileoff + step * 4
+                if access_off + 4 > end:
+                    break
+                access = struct.unpack_from("<I", image, access_off)[0]
+                # Unsigned-immediate scalar/vector LDR/STR family.
+                if (access & 0x3B000000) == 0x39000000 and ((access >> 5) & 0x1F) == base_reg:
+                    size = (access >> 30) & 0x3
+                    scale = 1 << size
+                    imm12 = (access >> 10) & 0xFFF
+                    effective = page + imm12 * scale
+                    if effective == target:
+                        opc = (access >> 22) & 0x3
+                        action = "store" if opc == 0 else "load"
+                        candidates.append({
+                            "instruction_offset": hex(access_off - fileoff),
+                            "instruction": hex(access),
+                            "access": action,
+                            "width_bytes": scale,
+                            "data_register": access & 0x1F,
+                        })
+                # ADD (immediate) can materialize the exact global address.
+                if (access & 0x7F000000) == 0x11000000 and ((access >> 5) & 0x1F) == base_reg:
+                    if access & 0x40000000:  # SUB immediate
+                        continue
+                    imm12 = (access >> 10) & 0xFFF
+                    shift = (access >> 22) & 1
+                    effective = page + (imm12 << (12 if shift else 0))
+                    if effective == target:
+                        candidates.append({
+                            "instruction_offset": hex(access_off - fileoff),
+                            "instruction": hex(access),
+                            "access": "address",
+                            "data_register": access & 0x1F,
+                        })
+            if not candidates:
+                continue
+            fn = find_function_symbol(symbols, pc)
+            window_start = max(start, fileoff - 8)
+            window_end = min(end, fileoff + 40)
+            refs = {
+                "pc": hex(pc),
+                "function": None if fn is None else fn["name"],
+                "function_address": None if fn is None else hex(fn["value"]),
+                "function_size": None if fn is None else fn["size"],
+                "adrp_instruction": hex(insn),
+                "base_register": base_reg,
+                "accesses": candidates,
+                "instruction_window": image[window_start:window_end].hex(),
+            }
+            if refs not in references:
+                references.append(refs)
+    references.sort(key=lambda r: int(r["pc"], 16))
+    return references
+
+def list_init_array_entries(image, sections, map_va, relocated, symbols):
+    entries = []
+    for sec in sections:
+        if sec["name"] not in (".init_array", ".preinit_array", ".fini_array"):
+            continue
+        if sec["entsize"] not in (0, 8):
+            continue
+        for pos in range(0, sec["size"], 8):
+            location = sec["addr"] + pos
+            fileoff = sec["offset"] + pos
+            if fileoff + 8 > len(image):
+                continue
+            raw = struct.unpack_from("<Q", image, fileoff)[0]
+            value = relocated.get(location, raw)
+            fn = find_function_symbol(symbols, value)
+            entries.append({
+                "array": sec["name"], "location": hex(location),
+                "raw": hex(raw), "resolved": hex(value),
+                "function": None if fn is None else fn["name"],
+                "function_address": None if fn is None else hex(fn["value"]),
+            })
+    return entries
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("elf", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     image = args.elf.read_bytes()
-    loads, map_va, symbols, relocated, relocation_types = parse_elf(image)
+    loads, map_va, symbols, relocated, relocation_types, sections = parse_elf(image)
+    ssl_symbols = [s for s in symbols if "s_RosSslCtx" in s["name"]]
+    ssl_reference_reports = []
+    for ssl_symbol in ssl_symbols:
+        ssl_reference_reports.append({
+            "symbol": ssl_symbol["name"],
+            "address": hex(ssl_symbol["value"]),
+            "size": ssl_symbol["size"],
+            "code_references": scan_global_code_references(image, loads, symbols, ssl_symbol["value"]),
+        })
+    init_entries = list_init_array_entries(image, sections, map_va, relocated, symbols)
     by_name = {}
     for sym in symbols:
         by_name.setdefault(sym["name"], sym)
@@ -316,8 +443,10 @@ def main():
         ],
         "ssl_context_data_symbols": [
             {"name": s["name"], "address": hex(s["value"]), "size": s["size"]}
-            for s in symbols if "s_RosSslCtx" in s["name"]
+            for s in ssl_symbols
         ],
+        "ssl_context_reference_reports": ssl_reference_reports,
+        "init_array_entries": init_entries,
     }
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "task-vtable-report.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -368,11 +497,29 @@ def main():
                 ",".join(sorted({slot["offset"] for slot in https_slots})),
                 ",".join(https_returns) or "unresolved",
             ]) + "\n")
+    (args.out / "ssl-global-code-references.json").write_text(
+        json.dumps(ssl_reference_reports, indent=2) + "\\n"
+    )
+    (args.out / "init-array-entries.json").write_text(
+        json.dumps(init_entries, indent=2) + "\\n"
+    )
+    with (args.out / "ssl-global-code-references.tsv").open("w") as out:
+        out.write("global\\tpc\\tfunction\\tfunction_address\\taccesses\\tinstruction_window\\n")
+        for report_item in ssl_reference_reports:
+            for ref in report_item["code_references"]:
+                out.write("\\t".join([
+                    report_item["address"], ref["pc"], str(ref["function"]),
+                    str(ref["function_address"]),
+                    json.dumps(ref["accesses"], separators=(",", ":")),
+                    ref["instruction_window"],
+                ]) + "\\n")
     print(json.dumps({
         "sha256": report["sha256"], "task_vtables_found": report["task_vtables_found"],
         "task_vtables_expected": report["task_vtables_expected"], "missing_vtables": missing,
         "policy_methods_found": len(direct_methods),
         "ssl_context_data_symbols": len(report["ssl_context_data_symbols"]),
+        "ssl_global_code_references": sum(len(x["code_references"]) for x in ssl_reference_reports),
+        "init_array_entries": len(init_entries),
         "output": str(args.out / "task-vtable-report.json"),
     }, indent=2))
     if missing:
