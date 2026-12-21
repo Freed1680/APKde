@@ -47,6 +47,26 @@ Java invokes nativeKeyInit(filesDir, applicationContext) when constructing the g
 
 The static URLs have now been decoded from libgtacompat.so: endpoint index 0 is `https://raw.githubusercontent.com/maphin85/ACP/refs/heads/main/GTAVO_ANDROID_CFG_3.txt`; endpoint index 3 is `https://lukgame.store/public/GTAVO.php`. They are stored as XOR-obfuscated byte arrays, not plaintext strings. Endpoint index 19 remains a mutable/config-populated global string used for Cloud Save.
 
+### 2.3 Native payload, response and config envelopes
+
+Evidence: Ghidra 12.2 decompilation of V3 `libgtacompat.so`, Run #2 (`50772921444`), artifact `17425117625`; focused function extraction Run #3 (`50774224340`), artifact `17426431948`; endpoint decode Run #2 (`50774808473`), artifact `17425929602`.
+
+**Request payload builder (`nativeBuildPayload`, `0x00152b88`)**
+- Mode 1 normalizes the entered key through `FUN_00151dc8`, saves it in a native global, and starts the plaintext with `modkey=` followed by the normalized key and device/visitor material. Mode 0 uses the previously saved native key and the same visitor/device material. Other modes start with `visitorid=` and append the visitor ID plus caller-supplied text (used by the unregistered-device flow for a timestamp).
+- It generates a 16-byte random salt, a 16-byte random IV and an additional 12-byte random value. A fixed 10-byte native passphrase and the random salt feed PBKDF2-HMAC-SHA256 (10,000 iterations), deriving 32 bytes for AES-256-CBC. The encryption helper adds PKCS#7 padding, including a full 16-byte block when plaintext is already block-aligned.
+- The return string is assembled from encoded ciphertext/IV/random/salt components; the matching response-side decoder is Base64. The exact separators/order and timestamp placement in the final request string are not fully resolved from current pseudocode, so do not assume it is a JSON object merely because the Java wrapper sets `application/json`.
+- `nativeKeyInit` collects application metadata and device identity inputs including Android ID and a MediaDrm `deviceUniqueId`; the final visitor-ID derivation and exact field concatenation are not yet completely reconstructed.
+
+**Response parser (`nativeProcessResponse`, `0x00153424`)**
+- The outer server response is JSON with string members `d`, `iv` and `s`. The JNI code Base64-decodes these values, requires the decoded IV to be exactly 16 bytes, derives a 32-byte AES key with the same 10,000-iteration PBKDF2-HMAC-SHA256 construction using `s` as salt, then AES-256-CBC-decrypts `d` with `iv` and validates PKCS#7 padding.
+- The decrypted content is parsed for `status`; mode 0 additionally reads `message`, `expires` and `game`. The accepted status is compared as a fixed 13-byte value (literal value not yet resolved). On success the native code persists license state and returns a tab-delimited success result to Java. Missing/invalid input and decryption failure return tab-delimited error code `3` messages.
+
+**Config bootstrap (`nativeSyncSurface`, `0x0014fa54`)**
+- The GET response is Base64-decoded to a binary envelope. The envelope must begin `GPC1`, have at least `0x54` bytes, contain a 16-byte-aligned ciphertext length after its `0x44`-byte header, and is rejected otherwise.
+- Header layout confirmed by access offsets: `0x00..0x03` magic `GPC1`; `0x04..0x13` 16-byte salt; `0x14..0x23` 16-byte IV; `0x24..0x43` 32-byte HMAC; `0x44..end` AES ciphertext.
+- The code derives 64 bytes via PBKDF2-HMAC-SHA256 (10,000 iterations) from a fixed 15-byte native passphrase and the header salt. It calculates HMAC-SHA256 over header bytes `0x00..0x23` concatenated with the ciphertext, compares against the 32-byte MAC at `0x24`, then AES-CBC-decrypts the ciphertext using the header IV and PKCS#7 padding. The KDF output supplies the encryption/MAC key material; exact half-to-purpose mapping is not claimed here.
+- Parsed config populates runtime endpoint/config globals (including Cloud Save endpoint index 19) and is persisted in an app-private `.gs_seal` file. No live config response was obtained, so decrypted field values and the complete config schema remain unknown.
+
 ## 3. V3 Cloud Save HTTP API
 
 Evidence: JADX sources/com/macport/gtav/CloudSyncManager.java.
