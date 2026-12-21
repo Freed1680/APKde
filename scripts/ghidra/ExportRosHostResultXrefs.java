@@ -1144,8 +1144,8 @@ public class ExportRosHostResultXrefs extends GhidraScript {
         try (BufferedWriter tableWriter = new BufferedWriter(new FileWriter(catalogWorkItemVtableOutput, StandardCharsets.UTF_8));
              BufferedWriter funcs = new BufferedWriter(new FileWriter(catalogWorkItemVtableFunctionOutput, StandardCharsets.UTF_8))) {
             functionWriter = funcs;
-            tableWriter.write("program\\tvtable_address_point\\tbyte_offset\\tslot_index\\tcell_address\\traw_value\\tpointer_symbol\\tpointer_function\\n");
-            funcs.write("/* GetCatalog static work-item vtable targets; Ghidra pseudocode, not original source. */\\n");
+            tableWriter.write("program\tvtable_address_point\tbyte_offset\tslot_index\tcell_address\traw_value\tpointer_symbol\tpointer_function\n");
+            funcs.write("/* GetCatalog static work-item vtable targets; Ghidra pseudocode, not original source. */\n");
             Address addressPoint = toAddr(catalogWorkItemVtableAddress);
             for (int slot = -2; slot < 17; slot++) {
                 long byteOffset = slot * 8L;
@@ -1170,7 +1170,7 @@ public class ExportRosHostResultXrefs extends GhidraScript {
                 } else {
                     pointerSymbolName = "<null>";
                 }
-                tableWriter.write(programName + "\\t" + catalogWorkItemVtableAddress + "\\t" + byteOffset + "\\t" + slot + "\\t" + cell + "\\t" + rawValue + "\\t" + pointerSymbolName.replace("\\t", " ") + "\\t" + pointerFunctionName.replace("\\t", " ") + "\\n");
+                tableWriter.write(programName + "\t" + catalogWorkItemVtableAddress + "\t" + byteOffset + "\t" + slot + "\t" + cell + "\t" + rawValue + "\t" + pointerSymbolName.replace("\t", " ") + "\t" + pointerFunctionName.replace("\t", " ") + "\n");
                 if (targetFunction != null && executableTarget) decompile(targetFunction, "GETCATALOG_WORK_ITEM_VTABLE_SLOT_" + slot, funcs, emitted);
             }
         }
