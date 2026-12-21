@@ -51,10 +51,31 @@ jobs:
           report = json.loads(Path("analysis/v4/task-vtables/task-vtable-report.json").read_text())
           if report["task_vtables_found"] != report["task_vtables_expected"]:
               raise SystemExit("Not all expected GameTransaction task vtables were resolved")
-          if not report["direct_policy_and_verb_methods"]:
-              raise SystemExit("No direct UsesGSToken/GetHttpVerb method symbols were recovered")
-          print("Validated V4 task-vtable report:", report["task_vtables_found"], "vtable symbols;",
-                len(report["direct_policy_and_verb_methods"]), "policy/verb method symbols")
+          methods = report["direct_policy_and_verb_methods"]
+          expected = {
+              "HeartBeat": (1, 2),
+              "GetCatalog": (0, 1),
+              "GetBalance": (1, 2),
+              "SessionRestart": (0, 2),
+              "SessionStart": (0, 2),
+              "GetCatalogVersion": (0, 2),
+          }
+          for row in report["task_vtables"]:
+              task = row["task"]
+              if task not in expected:
+                  continue
+              values = []
+              for slot, method_part in (("UsesGSToken", "UsesGSToken"), ("GetHttpVerb", "GetHttpVerb")):
+                  pointer = row["slots"][slot]["pointer"]
+                  matches = [m for m in methods if m["address"] == pointer and method_part in m["name"]]
+                  returns = {m["constant_return"]["value"] for m in matches}
+                  if None in returns or len(returns) != 1:
+                      raise SystemExit(f"Unresolved {task}.{slot}: {sorted(str(v) for v in returns)}")
+                  values.append(next(iter(returns)))
+              if tuple(values) != expected[task]:
+                  raise SystemExit(f"Unexpected {task} policy/verb: {values}; expected {expected[task]}")
+          print("Validated V4 task-vtable report:", report["task_vtables_found"], "concrete vtables;",
+                len(methods), "policy/verb symbols; all task token/method slots resolved")
           PY
       - name: Upload V4 task-vtable evidence
         uses: actions/upload-artifact@v4
