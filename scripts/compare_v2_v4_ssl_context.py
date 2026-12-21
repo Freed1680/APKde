@@ -301,6 +301,10 @@ def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
             or ("rlInit" in sym["name"] and sym["size"] > 500)
             or any(marker in sym["name"] for marker in HTTP_BRIDGE_MARKERS)
             or any(marker in sym["name"] for marker in TLS_CORE_MARKERS)
+            or (
+                sym["size"] <= 20000
+                and any(marker in sym["name"] for marker in TLS_CALLER_MARKERS)
+            )
         )
         if not wanted or (sym["value"], sym["size"]) in seen_functions:
             continue
@@ -385,6 +389,7 @@ def select_ssl_related_function_specs(path: Path):
         "wolfSSL", "GetSecureSslCtx", "GetInsecureSslCtx", "GetSslCtx", "rlInit",
         *HTTP_BRIDGE_MARKERS,
         *TLS_CORE_MARKERS,
+        *TLS_CALLER_MARKERS,
     )
     grouped = {}
     for sym in symbols:
