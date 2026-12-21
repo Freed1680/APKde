@@ -88,22 +88,49 @@ jobs:
           shoff=struct.unpack_from("<Q",image,40)[0]
           shentsize=struct.unpack_from("<H",image,58)[0]
           shnum=struct.unpack_from("<H",image,60)[0]
-          relocated_words={}
-          relocation_types={}
+          sections=[]
           for si in range(shnum):
               so=shoff+si*shentsize
               sh_name,sh_type,sh_flags,sh_addr,sh_offset,sh_size,sh_link,sh_info,sh_addralign,sh_entsize=struct.unpack_from("<IIQQQQIIQQ",image,so)
-              if sh_type != 4 or sh_entsize < 24:
+              sections.append({"name_index":sh_name,"type":sh_type,"addr":sh_addr,"offset":sh_offset,
+                               "size":sh_size,"link":sh_link,"entsize":sh_entsize})
+          symbol_tables={}
+          for si,sec in enumerate(sections):
+              if sec["type"] not in (2,11) or sec["entsize"] < 24 or sec["link"] >= len(sections):
                   continue
-              for ro in range(sh_offset,sh_offset+sh_size,sh_entsize):
+              strsec=sections[sec["link"]]
+              strings=image[strsec["offset"]:strsec["offset"]+strsec["size"]]
+              symbols=[]
+              for so in range(sec["offset"],sec["offset"]+sec["size"],sec["entsize"]):
+                  st_name,st_info,st_other,st_shndx,st_value,st_size=struct.unpack_from("<IBBHQQ",image,so)
+                  end_name=strings.find(bytes([0]),st_name) if st_name < len(strings) else -1
+                  sym_name=(strings[st_name:end_name] if end_name >= 0 else b"").decode("utf-8","replace")
+                  symbols.append({"value":st_value,"name":sym_name,"shndx":st_shndx})
+              symbol_tables[si]=symbols
+          relocated_words={}
+          relocation_types={}
+          relocation_counts_applied={}
+          for sec in sections:
+              if sec["type"] != 4 or sec["entsize"] < 24:
+                  continue
+              symbols=symbol_tables.get(sec["link"],[])
+              for ro in range(sec["offset"],sec["offset"]+sec["size"],sec["entsize"]):
                   r_offset,r_info,r_addend=struct.unpack_from("<QQq",image,ro)
                   r_type=r_info & 0xffffffff
                   sym_index=r_info >> 32
                   relocation_types[r_type]=relocation_types.get(r_type,0)+1
-                  if r_type == 1027:
-                      relocated_words[r_offset]=(bias+r_addend) & 0xffffffffffffffff
-                  elif r_type == 257 and sym_index == 0:
-                      relocated_words[r_offset]=(bias+r_addend) & 0xffffffffffffffff
+                  resolved=None
+                  if r_type == 1027:  # R_AARCH64_RELATIVE: B + A; store ELF-VA form A.
+                      resolved=r_addend & 0xffffffffffffffff
+                  elif r_type == 257:  # R_AARCH64_ABS64: S + A
+                      if sym_index < len(symbols):
+                          resolved=(symbols[sym_index]["value"]+r_addend) & 0xffffffffffffffff
+                  elif r_type in (1025,1026):  # GLOB_DAT / JUMP_SLOT: S (plus addend)
+                      if sym_index < len(symbols):
+                          resolved=(symbols[sym_index]["value"]+r_addend) & 0xffffffffffffffff
+                  if resolved is not None:
+                      relocated_words[r_offset]=resolved
+                      relocation_counts_applied[r_type]=relocation_counts_applied.get(r_type,0)+1
           def effective_word(elf_location,file_offset):
               raw_value=struct.unpack_from("<Q",image,file_offset)[0]
               return relocated_words.get(elf_location,raw_value),raw_value,(elf_location in relocated_words)
@@ -140,11 +167,11 @@ jobs:
           # string itself; the DATA xref source addresses are instruction/reference sites,
           # not the type_info pointer slot. A vtable's type_info pointer precedes its address point.
           rtti_specs = [
-              {"task":"HeartBeat","name_ghidra_va":0x0039e3de},
-              {"task":"SessionStart","name_ghidra_va":0x00264b7a},
-              {"task":"SessionRestart","name_ghidra_va":0x00190919},
-              {"task":"GetBalance","name_ghidra_va":0x0016a157},
-              {"task":"GetCatalog","name_ghidra_va":0x0030252e}
+              {"task":"HeartBeat","name_ghidra_va":0x0043540a,"mangled_name":"32HeartBeatGameTransactionHttpTask"},
+              {"task":"SessionStart","name_ghidra_va":0x004354d7,"mangled_name":"35SessionStartGameTransactionHttpTask"},
+              {"task":"SessionRestart","name_ghidra_va":0x004354fd,"mangled_name":"37SessionRestartGameTransactionHttpTask"},
+              {"task":"GetBalance","name_ghidra_va":0x00435525,"mangled_name":"33GetBalanceGameTransactionHttpTask"},
+              {"task":"GetCatalog","name_ghidra_va":0x004354b3,"mangled_name":"33GetCatalogGameTransactionHttpTask"}
           ]
           slot_offsets = [0x80,0x88,0x90,0xa0,0xb0,0xd0,0xd8,0xf0]
           data_segments = [s for s in loads if (s["flags"] & 4) and not (s["flags"] & 1) and s["filesz"] >= 8]
@@ -233,7 +260,8 @@ jobs:
             "source_sha256":__import__("hashlib").sha256(image).hexdigest(),
             "image_base":hex(bias),
             "anchor":mappings[0],
-            "relocations":{"rela_entries_resolved":len(relocated_words),"types":{str(k):v for k,v in relocation_types.items()}},
+            "relocations":{"rela_entries_resolved":len(relocated_words),"types":{str(k):v for k,v in relocation_types.items()},
+                           "applied_by_type":{str(k):v for k,v in relocation_counts_applied.items()}},
             "target":{"ghidra_va":hex(target_va),"elf_va":hex(elf_target),"file_offset":hex(target_fileoff),
                       "segment":{k:(hex(v) if isinstance(v,int) else v) for k,v in seg.items()},
                       "raw_hex":raw.hex(),"raw_ascii":raw.decode("ascii","backslashreplace"),
