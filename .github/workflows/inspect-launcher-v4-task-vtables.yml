@@ -79,6 +79,21 @@ jobs:
               ]
               if len(base_https) != 1 or base_https[0]["constant_return"]["value"] != 1:
                   raise SystemExit("GameTransactionBaseHttpTask::UseHttps is not proven true")
+              ssl_globals = [
+                  symbol for symbol in report["ssl_context_data_symbols"]
+                  if "s_RosSslCtx" in symbol["name"]
+              ]
+              base_ssl_getters = [
+                  method for method in report["security_virtual_methods"]
+                  if method["name"] == "_ZNK27GameTransactionBaseHttpTask9GetSslCtxEv"
+              ]
+              if len(ssl_globals) != 1 or len(base_ssl_getters) != 1:
+                  raise SystemExit("Could not uniquely resolve the V4 shared ROS SSL context")
+              getter_source = base_ssl_getters[0]["pointer_getter"]["target"]
+              if getter_source != ssl_globals[0]["address"]:
+                  raise SystemExit(
+                      f"GetSslCtx source {getter_source} does not match s_RosSslCtx {ssl_globals[0]['address']}"
+                  )
               if task not in expected:
                   continue
               values = []

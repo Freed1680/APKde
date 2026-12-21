@@ -154,7 +154,7 @@ def constant_return(image, map_va, symbol):
     return {"value": None, "reason": "constant-return pattern not proven"}
 
 def decode_adrp_add_ret_pointer(image, map_va, symbol):
-    """Decode the common ADRP X0; ADD X0, X0, #imm; RET pointer getter."""
+    """Decode common ADRP-based ADD/LDR pointer getters returning X0."""
     if not symbol or symbol["size"] < 12 or symbol["size"] > 32:
         return {"target": None, "reason": "function size is outside the supported pattern"}
     fileoff, _ = map_va(symbol["value"])
@@ -163,10 +163,8 @@ def decode_adrp_add_ret_pointer(image, map_va, symbol):
     code = image[fileoff:fileoff + symbol["size"]]
     words = [struct.unpack_from("<I", code, off)[0] for off in range(0, len(code) - 3, 4)]
     for index in range(len(words) - 2):
-        adrp, add, ret = words[index:index + 3]
-        if (adrp & 0x9F00001F) != 0x90000000:  # ADRP X0, signed page delta
-            continue
-        if (add & 0xFF8003FF) != 0x91000000:  # ADD X0, X0, #imm12{, LSL #12}
+        adrp, access, ret = words[index:index + 3]
+        if (adrp & 0x9F000000) != 0x90000000:  # ADRP Xn, signed page delta
             continue
         if ret != 0xD65F03C0:
             continue
@@ -177,10 +175,29 @@ def decode_adrp_add_ret_pointer(image, map_va, symbol):
             imm21 -= 1 << 21
         pc = symbol["value"] + index * 4
         page = (pc & ~0xFFF) + (imm21 << 12)
-        imm12 = (add >> 10) & 0xFFF
-        shift = (add >> 22) & 1
-        target = page + (imm12 << (12 if shift else 0))
-        return {"target": hex(target & 0xFFFFFFFFFFFFFFFF), "reason": "ADRP X0 + ADD X0,X0 + RET"}
+        base_reg = adrp & 0x1F
+        dest_reg = access & 0x1F
+        source_reg = (access >> 5) & 0x1F
+        if dest_reg != 0 or source_reg != base_reg:
+            continue
+        if (access & 0xFF8003FF) == 0x91000000:  # ADD X0, Xn, #imm12{, LSL #12}
+            imm12 = (access >> 10) & 0xFFF
+            shift = (access >> 22) & 1
+            target = page + (imm12 << (12 if shift else 0))
+            return {"target": hex(target & 0xFFFFFFFFFFFFFFFF), "kind": "address", "reason": "ADRP Xn + ADD X0,Xn + RET"}
+        if (access & 0xFFC00000) == 0xF9400000:  # LDR X0, [Xn, #imm12 * 8]
+            imm12 = (access >> 10) & 0xFFF
+            target = page + imm12 * 8
+            load_offset, _ = map_va(target)
+            loaded_value = None
+            if load_offset is not None and load_offset + 8 <= len(image):
+                loaded_value = hex(struct.unpack_from("<Q", image, load_offset)[0])
+            return {
+                "target": hex(target & 0xFFFFFFFFFFFFFFFF),
+                "kind": "loaded_global_pointer",
+                "loaded_value": loaded_value,
+                "reason": "ADRP Xn + LDR X0,[Xn] + RET",
+            }
     return {"target": None, "reason": "pointer-getter pattern not proven"}
 
 def function_code_hex(image, map_va, symbol):
@@ -319,7 +336,7 @@ def main():
                 str(token_return), str(verb.get("symbol") or verb.get("pointer")), str(verb_return),
             ]) + "\n")
     with (args.out / "security-vtable-slots.tsv").open("w") as out:
-        out.write("task\tGetSslCtx_offsets\tGetSslCtx_target\tGetSslCtx_pointer_result\tUseHttps_candidate_offsets\tUseHttps_constant_return\n")
+        out.write("task\tGetSslCtx_offsets\tGetSslCtx_target\tGetSslCtx_return_source\tUseHttps_candidate_offsets\tUseHttps_constant_return\n")
         for row in results:
             ssl_slots = [
                 slot for slot in row.get("security_virtual_slots", [])
