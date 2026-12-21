@@ -43,13 +43,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 - "$V3_COMPAT_SO" decoded <<'PY'
-          import hashlib, json, struct, sys
+          import json, struct, sys
           from pathlib import Path
 
           path = Path(sys.argv[1])
           out = Path(sys.argv[2])
           data = path.read_bytes()
-          if data[:4] != b"\\x7fELF" or data[4] != 2 or data[5] != 1:
+          if data[:4] != bytes([127]) + b"ELF" or data[4] != 2 or data[5] != 1:
               raise SystemExit("Expected little-endian ELF64")
           e_phoff = struct.unpack_from("<Q", data, 32)[0]
           e_phentsize = struct.unpack_from("<H", data, 54)[0]
@@ -59,9 +59,9 @@ jobs:
               off = e_phoff + i * e_phentsize
               p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
               if p_type == 1:
-                  segments.append((p_vaddr, p_vaddr+p_filesz, p_offset, p_filesz, p_flags))
+                  segments.append((p_vaddr, p_vaddr+p_filesz, p_offset, p_flags))
           def read_va(va, n):
-              for start, end, off, size, flags in segments:
+              for start, end, off, flags in segments:
                   if start <= va and va+n <= end:
                       return data[off + va-start:off + va-start+n], off + va-start, (start,end,flags)
               raise ValueError(f"VA {va:#x}+{n:#x} is not in a file-backed PT_LOAD")
@@ -74,7 +74,7 @@ jobs:
               "index0_config_url": decode(0x00121f95,0x56,-0x39),
               "index3_license_url": decode(0x00121fec,0x26,-0x14),
           }
-          (out/"decoded-endpoints.json").write_text(json.dumps(values,indent=2)+"\\n")
+          (out/"decoded-endpoints.json").write_text(json.dumps(values,indent=2)+chr(10))
           for name,item in values.items():
               print(f"{name}: {item['decoded_ascii']}")
               print(f"  VA={item['virtual_address']} file={item['file_offset']} raw={item['raw_hex']}")
