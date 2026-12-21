@@ -1,0 +1,76 @@
+name: Export Launcher V3 HTTP Base Configuration
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Analyze Single run containing launcherV3 ModifiedProject'
+        required: true
+        default: '50769352654'
+      artifact_name:
+        description: 'Artifact containing ModifiedProject.zip'
+        required: true
+        default: 'ModifiedProject'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download V3 game engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked analysis/v3/http-base-config logs/ghidra tools
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name 'ModifiedProject.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::ModifiedProject.zip not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          so=$(find unpacked -type f -path '*/lib/arm64-v8a/libgta5.so' -print -quit)
+          [ -n "$so" ] || { echo "::error::V3 libgta5.so not found"; exit 1; }
+          echo "V3_GAME_SO=$so" >> "$GITHUB_ENV"
+          sha256sum "$so" | tee analysis/v3/http-base-config/source.sha256
+      - name: Install pinned Ghidra 12.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset='ghidra_12.2_PUBLIC_20261016.zip'
+          tag='Ghidra_12.2_build'
+          digest=$(gh api "repos/NationalSecurityAgency/ghidra/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty')
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "::error::Official Ghidra SHA-256 digest unavailable"; exit 1;; esac
+          gh release download "$tag" --repo NationalSecurityAgency/ghidra --pattern "$asset" --dir tools
+          echo "${digest#sha256:}  tools/$asset" | sha256sum -c -
+          unzip -q "tools/$asset" -d tools/ghidra
+          ghidra_home=$(find tools/ghidra -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)
+          [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless missing"; exit 1; }
+          echo "GHIDRA_HOME=$ghidra_home" >> "$GITHUB_ENV"
+      - name: Analyze V3 HTTP base configuration
+        run: |
+          set -euo pipefail
+          project="$GITHUB_WORKSPACE/ghidra-projects"
+          mkdir -p "$project" analysis/v3/http-base-config
+          log="$GITHUB_WORKSPACE/logs/ghidra/v3-http-base-config.log"
+          timeout 135m "$GHIDRA_HOME/support/analyzeHeadless" "$project" launcherV3_http_base_config \
+            -analysisTimeoutPerFile 7200 -import "$V3_GAME_SO" \
+            -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+            -postScript ExportV3HttpBaseConfig.java "$GITHUB_WORKSPACE/analysis/v3/http-base-config" > "$log" 2>&1
+          test -s analysis/v3/http-base-config/http-base-config-functions.c
+          test -s analysis/v3/http-base-config/http-base-config-xrefs.tsv
+          tail -n 80 "$log"
+      - name: Upload V3 HTTP base configuration evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV3HttpBaseConfig
+          path: |
+            analysis/v3/http-base-config
+            logs/ghidra/v3-http-base-config.log
+          retention-days: 14
