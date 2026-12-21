@@ -39,11 +39,12 @@ jobs:
           echo "V3_COMPAT_SO=$so" >> "$GITHUB_ENV"
           sha256sum "$so" | tee decoded/source.sha256
           readelf -lW "$so" > decoded/program-headers.txt
+          nm -D --defined-only "$so" > decoded/dynamic-exports.txt
       - name: Decode only endpoint string constants
         run: |
           set -euo pipefail
           python3 - "$V3_COMPAT_SO" decoded <<'PY'
-          import json, struct, sys
+          import json, re, struct, sys
           from pathlib import Path
 
           path = Path(sys.argv[1])
@@ -60,25 +61,42 @@ jobs:
               p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
               if p_type == 1:
                   segments.append((p_vaddr, p_vaddr+p_filesz, p_offset, p_flags))
-          def read_va(va, n):
+          exports = (out/"dynamic-exports.txt").read_text(encoding="utf-8",errors="replace").splitlines()
+          endpoint_symbol = "Java_com_macport_gtav_KeyGateOverlay_nativeKeyEndpoint"
+          raw_symbol = None
+          for line in exports:
+              parts = line.split()
+              if len(parts) >= 3 and parts[-1] == endpoint_symbol:
+                  raw_symbol = int(parts[0],16)
+                  break
+          if raw_symbol is None:
+              raise SystemExit("Could not find exported nativeKeyEndpoint to resolve Ghidra image base")
+          ghidra_symbol = 0x0014ee00
+          image_base = ghidra_symbol - raw_symbol
+          def read_ghidra_va(va, n):
+              raw_va = va - image_base
               for start, end, off, flags in segments:
-                  if start <= va and va+n <= end:
-                      return data[off + va-start:off + va-start+n], off + va-start, (start,end,flags)
-              raise ValueError(f"VA {va:#x}+{n:#x} is not in a file-backed PT_LOAD")
+                  if start <= raw_va and raw_va+n <= end:
+                      return data[off + raw_va-start:off + raw_va-start+n], off + raw_va-start, (start,end,flags), raw_va
+              raise ValueError(f"Ghidra VA {va:#x} -> ELF VA {raw_va:#x}+{n:#x} not in file-backed PT_LOAD")
           def decode(va, n, bias):
-              raw, fileoff, seg = read_va(va,n)
+              raw, fileoff, seg, raw_va = read_ghidra_va(va,n)
               clear = bytes(b ^ ((i*13 + bias) & 0xff) for i,b in enumerate(raw))
-              return {"virtual_address":hex(va),"file_offset":hex(fileoff),"segment_vaddr":hex(seg[0]),"segment_flags":seg[2],
+              return {"ghidra_va":hex(va),"elf_va":hex(raw_va),"file_offset":hex(fileoff),"segment_vaddr":hex(seg[0]),"segment_flags":seg[2],
                       "raw_hex":raw.hex(),"decoded_hex":clear.hex(),"decoded_ascii":clear.decode("ascii","backslashreplace")}
           values = {
+              "image_base": hex(image_base),
+              "nativeKeyEndpoint_elf_value": hex(raw_symbol),
               "index0_config_url": decode(0x00121f95,0x56,-0x39),
               "index3_license_url": decode(0x00121fec,0x26,-0x14),
           }
           (out/"decoded-endpoints.json").write_text(json.dumps(values,indent=2)+chr(10))
-          for name,item in values.items():
+          print("Resolved Ghidra image base:", values["image_base"])
+          for name in ("index0_config_url","index3_license_url"):
+              item = values[name]
               print(f"{name}: {item['decoded_ascii']}")
-              print(f"  VA={item['virtual_address']} file={item['file_offset']} raw={item['raw_hex']}")
-          if any(not item["decoded_ascii"].startswith(("http://","https://")) for item in values.values()):
+              print(f"  Ghidra VA={item['ghidra_va']} ELF VA={item['elf_va']} file={item['file_offset']} raw={item['raw_hex']}")
+          if any(not values[name]["decoded_ascii"].startswith(("http://","https://")) for name in ("index0_config_url","index3_license_url")):
               raise SystemExit("Decoded endpoint did not validate as an HTTP(S) URL; review mapping/formula before concluding.")
           PY
       - name: Upload endpoint decode evidence
