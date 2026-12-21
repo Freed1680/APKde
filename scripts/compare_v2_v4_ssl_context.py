@@ -219,87 +219,87 @@ def analyze(path: Path, md, expected_ssl_address=None, extra_function_specs=()):
         "disassembly": disassembly_parts,
     }
 
-def scan_context_field_offsets(path: Path, md, offsets=(0x99, 0x9b), max_hits=5000):
-    """Scan executable AArch64 code for direct memory operands at context field offsets."""
+def select_ssl_related_function_specs(path: Path):
+    """Select named SSL/TLS functions once from V4's rich symbol table.
+
+    The selected VA/size ranges are then scanned in both V2 and V4, so the
+    stripped V2 symbol names do not hide equivalent function bodies.
+    """
     image = path.read_bytes()
-    loads, map_va, symbols, relocated, relocation_types, sections = parse_elf(image)
-    function_symbols = [
-        s for s in symbols
-        if s["type"] == 2 and s["size"] > 0 and s["value"] > 0
-    ]
-    function_symbols.sort(key=lambda s: (s["value"], -s["size"], s["name"]))
-    starts = [s["value"] for s in function_symbols]
+    _, _, symbols, _, _, _ = parse_elf(image)
+    markers = ("wolfSSL", "GetSecureSslCtx", "GetInsecureSslCtx", "GetSslCtx", "rlInit")
+    grouped = {}
+    for sym in symbols:
+        if sym["type"] != 2 or sym["size"] <= 0 or sym["value"] <= 0:
+            continue
+        if not any(marker in sym["name"] for marker in markers):
+            continue
+        key = (sym["value"], sym["size"])
+        row = grouped.setdefault(key, {
+            "address": sym["value"],
+            "size": sym["size"],
+            "names": [],
+        })
+        if sym["name"] not in row["names"]:
+            row["names"].append(sym["name"])
+    return sorted(grouped.values(), key=lambda row: (row["address"], row["size"]))
+
+
+def scan_context_field_offsets(path: Path, md, function_specs, offsets=(0x99, 0x9b), max_hits=5000):
+    """Scan only known SSL/TLS-related function bodies, not every executable byte."""
+    image = path.read_bytes()
+    loads, map_va, _, _, _, _ = parse_elf(image)
     hits = []
     grouped = {}
+    scanned_function_count = 0
+    scanned_function_bytes = 0
 
-    def owners_at(pc):
-        from bisect import bisect_right
-        idx = bisect_right(starts, pc) - 1
-        owners = []
-        seen = set()
-        for j in range(idx, max(-1, idx - 24), -1):
-            sym = function_symbols[j]
-            if sym["value"] <= pc < sym["value"] + sym["size"]:
-                key = (sym["value"], sym["size"], sym["name"])
-                if key not in seen:
-                    owners.append(sym)
-                    seen.add(key)
-        return owners
-
-    for seg in loads:
-        if not (seg["flags"] & 1) or seg["filesz"] < 4:
+    for spec in function_specs:
+        address = spec["address"]
+        size = spec["size"]
+        fileoff, seg = map_va(address)
+        if fileoff is None or seg is None or fileoff + size > seg["offset"] + seg["filesz"]:
             continue
-        file_start = seg["offset"]
-        file_end = min(len(image), file_start + seg["filesz"])
-        code = image[file_start:file_end]
-        va_start = seg["vaddr"]
-        for insn in md.disasm(code, va_start):
-            mem_ops = [
-                operand for operand in insn.operands
-                if operand.type == 3 and operand.mem.disp in offsets
-            ]
-            if not mem_ops:
-                continue
-            owners = owners_at(insn.address)
-            owner_names = [owner["name"] for owner in owners[:8]]
-            owner = owners[0] if owners else None
-            for operand in mem_ops:
-                base = insn.reg_name(operand.mem.base)
+        code = image[fileoff:fileoff + size]
+        scanned_function_count += 1
+        scanned_function_bytes += size
+        for insn in md.disasm(code, address):
+            for operand in insn.operands:
+                if operand.type != 3 or operand.mem.disp not in offsets:
+                    continue
                 access = (
                     "read" if insn.mnemonic.startswith(("ldr", "ldur", "ldp", "ldnp"))
                     else "write" if insn.mnemonic.startswith(("str", "stur", "stp", "stnp"))
                     else "other"
                 )
+                names = spec["names"]
                 row = {
                     "pc": hex(insn.address),
                     "instruction": insn.bytes.hex(),
                     "mnemonic": insn.mnemonic,
                     "operands": insn.op_str,
                     "field_offset": hex(operand.mem.disp),
-                    "base_register": base,
+                    "base_register": insn.reg_name(operand.mem.base),
                     "access": access,
-                    "function": None if owner is None else owner["name"],
-                    "function_address": None if owner is None else hex(owner["value"]),
-                    "function_size": None if owner is None else owner["size"],
-                    "function_aliases": owner_names,
+                    "function": names[0] if names else None,
+                    "function_address": hex(address),
+                    "function_size": size,
+                    "function_aliases": names[:12],
                 }
                 if len(hits) < max_hits:
                     hits.append(row)
-                if owner is not None:
-                    key = (owner["value"], owner["size"], owner["name"])
-                    group = grouped.setdefault(key, {
-                        "address": hex(owner["value"]),
-                        "size": owner["size"],
-                        "names": [],
-                        "access_counts": {},
-                    })
-                    if owner["name"] not in group["names"]:
-                        group["names"].append(owner["name"])
-                    count_key = f'{row["field_offset"]}:{access}'
-                    group["access_counts"][count_key] = group["access_counts"].get(count_key, 0) + 1
+                key = (address, size)
+                group = grouped.setdefault(key, {
+                    "address": hex(address),
+                    "size": size,
+                    "names": names,
+                    "access_counts": {},
+                })
+                count_key = f'{row["field_offset"]}:{access}'
+                group["access_counts"][count_key] = group["access_counts"].get(count_key, 0) + 1
 
     function_rows = []
-    for (address, size, name), group in sorted(grouped.items()):
+    for (address, size), group in sorted(grouped.items()):
         fileoff, _ = map_va(address)
         code = image[fileoff:fileoff + size] if fileoff is not None else b""
         group["sha256"] = hashlib.sha256(code).hexdigest() if code else None
@@ -307,13 +307,14 @@ def scan_context_field_offsets(path: Path, md, offsets=(0x99, 0x9b), max_hits=50
     return {
         "path": str(path),
         "sha256": hashlib.sha256(image).hexdigest(),
-        "scanned_executable_bytes": sum(seg["filesz"] for seg in loads if seg["flags"] & 1),
+        "selection": "V4 symbol-table SSL/TLS function VA ranges reused for both builds",
+        "candidate_function_count": len(function_specs),
+        "scanned_function_count": scanned_function_count,
+        "scanned_function_bytes": scanned_function_bytes,
         "target_offsets": [hex(x) for x in offsets],
         "hit_count_total": sum(sum(g["access_counts"].values()) for g in function_rows),
         "hit_count_exported": len(hits),
-        "hit_truncated": (
-            sum(sum(g["access_counts"].values()) for g in function_rows) > len(hits)
-        ),
+        "hit_truncated": sum(sum(g["access_counts"].values()) for g in function_rows) > len(hits),
         "hits": hits,
         "functions": function_rows,
     }
@@ -370,10 +371,13 @@ def main():
         extra_function_specs=extra_specs,
     )
 
-    # The two factories write different mode bits into context fields +0x99/+0x9b.
-    # Scan both complete executable images for every direct access to those fields.
-    v2_field_accesses = scan_context_field_offsets(args.v2, md)
-    v4_field_accesses = scan_context_field_offsets(args.v4, md)
+    # Use V4's rich symbol table to select SSL/TLS functions once, then
+    # inspect only those exact VA ranges in both builds. This avoids a full
+    # disassembly of 125+ MB of executable segments and preserves V2 evidence
+    # even when V2 has stripped local function names.
+    ssl_consumer_specs = select_ssl_related_function_specs(args.v4)
+    v2_field_accesses = scan_context_field_offsets(args.v2, md, ssl_consumer_specs)
+    v4_field_accesses = scan_context_field_offsets(args.v4, md, ssl_consumer_specs)
     v2_field_functions = {
         (fn["address"], fn["size"]): fn for fn in v2_field_accesses["functions"]
     }
@@ -497,6 +501,9 @@ def main():
         "v2_relevant_functions": len(v2["relevant_functions"]),
         "v4_relevant_functions": len(v4["relevant_functions"]),
         "cross_build_function_comparisons": cross_build_function_comparisons,
+        "ssl_consumer_candidate_functions": len(ssl_consumer_specs),
+        "context_field_scan_bytes_v2": v2_field_accesses["scanned_function_bytes"],
+        "context_field_scan_bytes_v4": v4_field_accesses["scanned_function_bytes"],
         "context_field_accesses_v2": v2_field_accesses["hit_count_total"],
         "context_field_accesses_v4": v4_field_accesses["hit_count_total"],
         "context_field_functions_v2": len(v2_field_accesses["functions"]),
