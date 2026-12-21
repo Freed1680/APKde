@@ -48,11 +48,11 @@ jobs:
           source = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
           out = Path(sys.argv[2])
           out.mkdir(parents=True, exist_ok=True)
-          markers = list(re.finditer(r"(?m)^/\\* ([0-9a-fA-F]{8}) [^\\n]* \\*/[ \\t]*$", source))
+          markers = list(re.finditer(r"(?m)^/[*] ([0-9a-fA-F]{8}) .* [*]/ *$", source))
           blocks = {}
           for i, match in enumerate(markers):
               end = markers[i + 1].start() if i + 1 < len(markers) else len(source)
-              blocks[match.group(1).lower()] = source[match.start():end].rstrip() + "\\n"
+              blocks[match.group(1).lower()] = source[match.start():end].rstrip() + "\n"
 
           targets = {
               "0014d784": "gate_verify_helper.c",
@@ -91,7 +91,7 @@ jobs:
                   continue
               (out / name).write_text(block, encoding="utf-8")
               combined.append(block)
-          (out / "keygate-target-functions.c").write_text("\\n".join(combined), encoding="utf-8")
+          (out / "keygate-target-functions.c").write_text("\n".join(combined), encoding="utf-8")
           report = [
               f"source_bytes={len(source.encode('utf-8'))}",
               f"function_headers={len(markers)}",
@@ -99,8 +99,8 @@ jobs:
               f"extracted_targets={len(targets)-len(missing)}",
               "missing_targets=" + (", ".join(missing) if missing else "none"),
           ]
-          (out / "extraction-summary.txt").write_text("\\n".join(report) + "\\n", encoding="utf-8")
-          print("\\n".join(report))
+          (out / "extraction-summary.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+          print("\n".join(report))
           if missing:
               raise SystemExit(2)
           PY
