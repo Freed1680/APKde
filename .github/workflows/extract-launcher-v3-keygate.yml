@@ -1,0 +1,116 @@
+name: Extract Launcher V3 KeyGate Functions
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Completed V3 JNI Ghidra run containing LauncherV3NativePseudocode'
+        required: true
+        default: '50772921444'
+      artifact_name:
+        description: 'Artifact name containing functions-and-pseudocode.c'
+        required: true
+        default: 'LauncherV3NativePseudocode'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download existing pseudocode artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming unpacked extracted
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D incoming
+          archive=$(find incoming -type f -name '*.zip' -print -quit)
+          [ -n "$archive" ] || { echo "::error::Pseudocode artifact archive not found"; exit 1; }
+          unzip -q "$archive" -d unpacked
+          source=$(find unpacked -type f -name 'functions-and-pseudocode.c' -print -quit)
+          [ -n "$source" ] || { echo "::error::Ghidra pseudocode file not found"; exit 1; }
+          echo "PSEUDOCODE_FILE=$source" >> "$GITHUB_ENV"
+      - name: Extract focused JNI and helper functions
+        run: |
+          set -euo pipefail
+          python3 - "$PSEUDOCODE_FILE" extracted <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          source = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+          out = Path(sys.argv[2])
+          out.mkdir(parents=True, exist_ok=True)
+          markers = list(re.finditer(r"(?m)^/\\* ([0-9a-fA-F]{8}) [^\\n]* \\*/[ \\t]*$", source))
+          blocks = {}
+          for i, match in enumerate(markers):
+              end = markers[i + 1].start() if i + 1 < len(markers) else len(source)
+              blocks[match.group(1).lower()] = source[match.start():end].rstrip() + "\\n"
+
+          targets = {
+              "0014d784": "gate_verify_helper.c",
+              "0014d8a4": "key_init_helper_1.c",
+              "0014dbf0": "key_init_helper_2.c",
+              "0014dca0": "native_key_init.c",
+              "0014eb3c": "key_endpoint_helper.c",
+              "0014ee00": "native_key_endpoint.c",
+              "0014f99c": "native_set_cloud_user.c",
+              "0014fa54": "native_sync_surface.c",
+              "001514d0": "key_string_helper.c",
+              "00151afc": "native_check_killswitch.c",
+              "00151f30": "native_check_bypass.c",
+              "00152140": "native_check_blacklist.c",
+              "0015238c": "native_check_saved_license.c",
+              "00152524": "key_gate_helper.c",
+              "00152b88": "native_build_payload.c",
+              "00153424": "native_process_response.c",
+              "001546a0": "native_gate_allowed.c",
+              "001546b8": "native_needs_resume_verify.c",
+              "00154898": "native_release_surface.c",
+              "001549dc": "key_digest_helper.c",
+              "00154d6c": "key_digest_block_helper.c",
+              "00156974": "key_compare_helper.c",
+          }
+          combined = [
+              "/* Focused Ghidra pseudocode extraction from V3 libgtacompat.so. */",
+              "/* These are reconstructed decompiler outputs, not original source. */",
+              ""
+          ]
+          missing = []
+          for address, name in targets.items():
+              block = blocks.get(address)
+              if block is None:
+                  missing.append(f"{address} {name}")
+                  continue
+              (out / name).write_text(block, encoding="utf-8")
+              combined.append(block)
+          (out / "keygate-target-functions.c").write_text("\\n".join(combined), encoding="utf-8")
+          report = [
+              f"source_bytes={len(source.encode('utf-8'))}",
+              f"function_headers={len(markers)}",
+              f"requested_targets={len(targets)}",
+              f"extracted_targets={len(targets)-len(missing)}",
+              "missing_targets=" + (", ".join(missing) if missing else "none"),
+          ]
+          (out / "extraction-summary.txt").write_text("\\n".join(report) + "\\n", encoding="utf-8")
+          print("\\n".join(report))
+          if missing:
+              raise SystemExit(2)
+          PY
+          test -s extracted/keygate-target-functions.c
+          test -s extracted/native_key_endpoint.c
+          test -s extracted/native_build_payload.c
+          test -s extracted/native_process_response.c
+      - name: Upload focused V3 KeyGate pseudocode
+        uses: actions/upload-artifact@v4
+        with:
+          name: LauncherV3KeyGateFunctions
+          path: extracted
+          retention-days: 14
