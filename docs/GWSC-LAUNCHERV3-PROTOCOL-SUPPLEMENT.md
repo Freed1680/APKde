@@ -69,7 +69,18 @@ Evidence: Ghidra 12.2 decompilation of V3 `libgtacompat.so`, Run #2 (`5077292144
 - The GET response is Base64-decoded to a binary envelope. The envelope must begin `GPC1`, have at least `0x54` bytes, contain a 16-byte-aligned ciphertext length after its `0x44`-byte header, and is rejected otherwise.
 - Header layout confirmed by access offsets: `0x00..0x03` magic `GPC1`; `0x04..0x13` 16-byte salt; `0x14..0x23` 16-byte IV; `0x24..0x43` 32-byte HMAC; `0x44..end` AES ciphertext.
 - The code derives 64 bytes via PBKDF2-HMAC-SHA256 (10,000 iterations) from a fixed 15-byte native passphrase and the header salt. It calculates HMAC-SHA256 over header bytes `0x00..0x23` concatenated with the ciphertext, compares against the 32-byte MAC at `0x24`, then AES-CBC-decrypts the ciphertext using the header IV and PKCS#7 padding. The KDF output supplies the encryption/MAC key material; exact half-to-purpose mapping is not claimed here.
-- Parsed config populates runtime endpoint/config globals (including Cloud Save endpoint index 19) and is passed to `compat_PolicySetTpConfigRaw`. The decompiled `nativeSyncSurface` path contains no write to `.gs_seal`; that file is created by the separate successful-license path above. No live config response was obtained, so decrypted field values and the complete config schema remain unknown.
+- Six obfuscated JSON field names were recovered from the ELF constant arrays and their parser outputs mapped through the later global assignments in `nativeSyncSurface`:
+
+  | JSON key | Runtime global |
+  |---|---|
+  | `update_message` | `DAT_002200c0` |
+  | `donate_button_label` | `DAT_002200f0` |
+  | `donate_message` | `DAT_00220108` |
+  | `menu_locked_message` | `DAT_00220120` |
+  | `vip_blocked_message` | `DAT_00220138` |
+  | `cloud_offline_message` | `DAT_00220150` |
+
+- Parsed config also populates other runtime endpoint/config globals (including Cloud Save endpoint index 19) and is passed to `compat_PolicySetTpConfigRaw`. The decompiled `nativeSyncSurface` path contains no write to `.gs_seal`; that file is created by the separate successful-license path above. No live config response was obtained, so the actual values and the complete config schema remain unknown.
 
 ## 3. V3 Cloud Save HTTP API
 
