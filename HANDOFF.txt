@@ -1246,3 +1246,9 @@
 - Protocol §6.6 now records the GetCatalog queue/work-item addresses and offsets (+0x08 state, +0x0c sequence, +0x10/+0x18 links, +0x20 flags, +0x28 response pointer, +0x30 byte length); both engine values and surrounding paragraph were read back after commit c8a6594.
 - Tests #466 (50749083516) and #467 (50749108658) passed on exporter source commit e38a1e5. Tests #468 (50749458932) also completed successfully on latest main after commit c8a6594.
 - Run #75 (50749124353) is still in_progress on source commit e38a1e5. Its XREF artifact/log are not yet available (GitHub reports 404 while the job is active). Continue polling that exact run; no duplicate Ghidra export.
+
+
+## CONTINUATION UPDATE — Run #75 reviewed; initializer export follow-up (2026-12-21)
+- Run #75 (`50749124353`) completed successfully on `e38a1e5`; artifact `17416760295` contains both e161/e173 GetCatalog queue XREF tables and owner pseudocode. The references confirm `ProcessResponse` submits the static work item, `GameTransactionSessionMgr::Update` reads the work-item state, and two additional queue-global owners contain queue shutdown/cleanup paths. The direct owner set still does not expose a catalog payload parser/validator or a clear dequeue callback. The initial export deliberately skipped `_INIT_` owners, so absence of a parser in that output was not conclusive.
+- Commit `4773d56` changes the focused exporter to decompile all GetCatalog queue XREF owners, including static initializers, and adds a regression assertion. Tests #469 (`50753350185`) passed on `4773d56`.
+- Run #76 (`50753427739`) was dispatched once on `main` at `4773d56` to export the newly included initializer pseudocode. It is queued; do not start another Ghidra export until Run #76 completes. Next inspect whether the initializer exposes the work-item vtable or callback and trace that target if present.
