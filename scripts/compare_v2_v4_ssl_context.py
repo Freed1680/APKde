@@ -39,6 +39,13 @@ MARKERS = (
     "DoVerifyCallback",
     "ProcessPeerCerts",
     "wolfSSL_check_domain_name",
+    "GetCreateEndpoint",
+    "netTcp12WorkerUpdate",
+    "netRelay6Update",
+    "DoHandShakeMsgType",
+    "SendData",
+    "ReceiveData",
+    "HandleTlsResumption",
 )
 
 # Narrow HTTP/SSL bridge functions whose V4 symbol bodies can be compared at
