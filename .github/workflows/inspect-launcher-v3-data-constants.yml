@@ -135,15 +135,16 @@ jobs:
                           pointed.append({"elf_va":hex(candidate),"file_offset":hex(fo),"ascii":text_value})
               method_entries.append({"index":i//8,"table_offset":i,"raw_pointer":hex(value),"candidates":pointed})
 
-          # Itanium RTTI: the class type-info object stores its mangled-name pointer at +8.
-          # Each string-xref source address below is that name-pointer slot. A vtable's
-          # type-info pointer is normally the qword immediately before the address point.
+          # Itanium RTTI: type-info objects store their mangled-name pointer at +8.
+          # Locate that object by finding relocated data words that point to the class-name
+          # string itself; the DATA xref source addresses are instruction/reference sites,
+          # not the type_info pointer slot. A vtable's type_info pointer precedes its address point.
           rtti_specs = [
-              {"task":"HeartBeat","name_ghidra_va":0x0039e3de,"name_ref_ghidra_va":0x027964b4},
-              {"task":"SessionStart","name_ghidra_va":0x00264b7a,"name_ref_ghidra_va":0x0279677c},
-              {"task":"SessionRestart","name_ghidra_va":0x00190919,"name_ref_ghidra_va":0x027967c8},
-              {"task":"GetBalance","name_ghidra_va":0x0016a157,"name_ref_ghidra_va":0x02796824},
-              {"task":"GetCatalog","name_ghidra_va":0x0030252e,"name_ref_ghidra_va":0x027966b0}
+              {"task":"HeartBeat","name_ghidra_va":0x0039e3de},
+              {"task":"SessionStart","name_ghidra_va":0x00264b7a},
+              {"task":"SessionRestart","name_ghidra_va":0x00190919},
+              {"task":"GetBalance","name_ghidra_va":0x0016a157},
+              {"task":"GetCatalog","name_ghidra_va":0x0030252e}
           ]
           slot_offsets = [0x80,0x88,0x90,0xa0,0xb0,0xd0,0xd8,0xf0]
           data_segments = [s for s in loads if (s["flags"] & 4) and not (s["flags"] & 1) and s["filesz"] >= 8]
@@ -155,22 +156,35 @@ jobs:
           vtable_results=[]
           for spec in rtti_specs:
               name_elf_va=spec["name_ghidra_va"]-bias
-              name_ref_elf_va=spec["name_ref_ghidra_va"]-bias
-              name_ref_fileoff,name_ref_seg=map_va(name_ref_elf_va)
-              if name_ref_fileoff is None:
-                  vtable_results.append({"task":spec["task"],"error":"RTTI name-reference slot not file-backed"})
-                  continue
-              name_ptr_effective,name_ptr_file_raw,name_ptr_relocated=effective_word(name_ref_elf_va,name_ref_fileoff)
-              name_ptr_raw=name_ptr_effective
-              rtti_obj_ghidra=spec["name_ref_ghidra_va"]-8
-              rtti_obj_elf=rtti_obj_ghidra-bias
-              obj_fileoff,obj_seg=map_va(rtti_obj_elf)
-              name_candidates=[]
-              for candidate in (name_ptr_raw,name_ptr_raw-bias):
-                  name_candidates.append({"elf_va":hex(candidate),"ascii":ascii_at_va(candidate)})
-              # Search all aligned read-only data words for references to the type-info object.
-              rtti_pointer_forms={rtti_obj_elf,rtti_obj_ghidra}
-              refs=[]
+              rtti_objects=[]
+              # First locate actual type_info.name pointer slots (pointer -> class-name string).
+              for ds in data_segments:
+                  start=ds["offset"]
+                  end=start+ds["filesz"]
+                  first=start + ((8-(start % 8)) % 8)
+                  for fo in range(first,end-7,8):
+                      elf_loc=ds["vaddr"]+(fo-ds["offset"])
+                      q_effective,q_raw,q_relocated=effective_word(elf_loc,fo)
+                      if q_effective in (name_elf_va,spec["name_ghidra_va"]):
+                          rtti_obj_elf=elf_loc-8
+                          obj_fileoff,obj_seg=map_va(rtti_obj_elf)
+                          rtti_objects.append({
+                              "name_pointer_slot_elf_va":hex(elf_loc),
+                              "name_pointer_slot_file_offset":hex(fo),
+                              "name_pointer_effective":hex(q_effective),
+                              "name_pointer_raw":hex(q_raw),
+                              "name_pointer_relocated":q_relocated,
+                              "rtti_object_elf_va":hex(rtti_obj_elf),
+                              "rtti_object_ghidra_va":hex(rtti_obj_elf+bias),
+                              "rtti_object_file_offset":None if obj_fileoff is None else hex(obj_fileoff),
+                              "rtti_object_raw_hex":None if obj_fileoff is None else image[obj_fileoff:obj_fileoff+24].hex()
+                          })
+              task_vtables=[]
+              # Then locate all vtable type-info pointers referring to any discovered RTTI object.
+              rtti_pointer_forms=set()
+              for obj in rtti_objects:
+                  rtti_pointer_forms.add(int(obj["rtti_object_elf_va"],16))
+                  rtti_pointer_forms.add(int(obj["rtti_object_ghidra_va"],16))
               for ds in data_segments:
                   start=ds["offset"]
                   end=start+ds["filesz"]
@@ -184,7 +198,8 @@ jobs:
                           vtable={"typeinfo_pointer_file_offset":hex(fo),
                                   "typeinfo_pointer_elf_va":hex(elf_loc),
                                   "address_point_elf_va":hex(address_point_elf),
-                                  "address_point_ghidra_va":hex(address_point_elf+bias)}
+                                  "address_point_ghidra_va":hex(address_point_elf+bias),
+                                  "typeinfo_pointer_relocated":q_relocated}
                           methods=[]
                           if address_point_fileoff is not None:
                               for so in slot_offsets:
@@ -205,23 +220,14 @@ jobs:
                                                   "raw_file_pointer":hex(ptr_file_raw),"relocated":ptr_relocated,
                                                   "targets":candidates})
                           vtable["method_slots"]=methods
-                          refs.append(vtable)
+                          task_vtables.append(vtable)
               vtable_results.append({
                   "task":spec["task"],
                   "type_name_string_ghidra_va":hex(spec["name_ghidra_va"]),
                   "type_name_string_ascii":ascii_at_va(name_elf_va),
-                  "name_pointer_slot_ghidra_va":hex(spec["name_ref_ghidra_va"]),
-                  "name_pointer_slot_file_offset":hex(name_ref_fileoff),
-                  "name_pointer_effective":hex(name_ptr_raw),
-                  "name_pointer_file_raw":hex(name_ptr_file_raw),
-                  "name_pointer_relocated":name_ptr_relocated,
-                  "name_pointer_candidates":name_candidates,
-                  "rtti_object_ghidra_va":hex(rtti_obj_ghidra),
-                  "rtti_object_elf_va":hex(rtti_obj_elf),
-                  "rtti_object_file_offset":None if obj_fileoff is None else hex(obj_fileoff),
-                  "rtti_object_raw_hex":None if obj_fileoff is None else image[obj_fileoff:obj_fileoff+24].hex(),
-                  "vtable_reference_count":len(refs),
-                  "vtable_references":refs
+                  "rtti_object_candidates":rtti_objects,
+                  "vtable_reference_count":len(task_vtables),
+                  "vtable_references":task_vtables
               })
           result={
             "source_sha256":__import__("hashlib").sha256(image).hexdigest(),
