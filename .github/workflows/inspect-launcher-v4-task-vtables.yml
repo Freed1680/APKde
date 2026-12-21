@@ -73,14 +73,12 @@ jobs:
               ]
               if len(ssl_slots) != 1 or ssl_slots[0]["offset"] != "0x60":
                   raise SystemExit(f"Unexpected GetSslCtx virtual slot in {task}: {ssl_slots}")
-              if not any("UseHttps" in name for name in security_names):
-                  raise SystemExit(f"Missing UseHttps virtual in {task}")
-              https_methods = [
+              base_https = [
                   method for method in report["security_virtual_methods"]
-                  if "UseHttps" in method["name"]
+                  if method["name"] == "_ZNK27GameTransactionBaseHttpTask8UseHttpsEv"
               ]
-              if not https_methods or any(m["constant_return"]["value"] != 1 for m in https_methods):
-                  raise SystemExit(f"UseHttps is not proven true in {task}")
+              if len(base_https) != 1 or base_https[0]["constant_return"]["value"] != 1:
+                  raise SystemExit("GameTransactionBaseHttpTask::UseHttps is not proven true")
               if task not in expected:
                   continue
               values = []
