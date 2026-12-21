@@ -396,6 +396,13 @@ class GhidraExportWorkflowTests(unittest.TestCase):
         self.assertIn("ros-getcatalog-queue-init-instructions.tsv", source)
         self.assertIn("ros-getcatalog-queue-init-instructions.tsv", workflow)
         self.assertIn("GETCATALOG_QUEUE_STATIC_INIT", source)
+        self.assertIn('exportInstructionWindow("027ca6c4", "GETCATALOG_QUEUE_STATIC_INIT", catalogInitInstructions)', source)
+        self.assertIn('exportInstructionWindow("027e8804", "GETCATALOG_QUEUE_STATIC_INIT", catalogInitInstructions)', source)
+        for payload in ("e161", "e173"):
+            self.assertIn(
+                f"analysis/ghidra/launcherV2/assets/engine/{payload}.bin/ros-getcatalog-queue-init-instructions.tsv",
+                workflow,
+            )
     def test_transaction_specific_export_targets_endpoint_and_serializer_bodies(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
