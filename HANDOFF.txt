@@ -1672,3 +1672,13 @@
 - APKde dedicated helper test Run #567 (`51049192260`) passed 1/1 CTest. Full-root host Run #571 (`51050481132`) compiled the NSMemory bridge and all root CMake targets, passed 26/26 CTest and 185/185 APKde Python tests. It failed only when invoking arm64 CMake due a malformed multi-line shell continuation.
 - Pinned SDK/NDK installation succeeded during Run #571. Corrected configure command is in the temporary branch; Run #572 (`51050553693`) is in progress to build all modules for `arm64-v8a` with NDK `27.2.12479018` / CMake `3.22.1`. Inspect this exact run before any further dispatch.
 - After Run #572 completes, delete the temporary branch and record the final NDK result. Do not copy implementation files to APKde main.
+
+
+## COMPLETION UPDATE — Native Engine host + Android arm64 compile passed (2026-12-22)
+- Final validation run #573 (`51051184072`) succeeded on temporary APKde branch `native-engine-arm64-validation-20261222`. The branch was deleted after completion; no implementation source was added to APKde main.
+- Python tests: 185/185 passed. Clean-root CMake Release build: all configured targets built. CTest: 26/26 passed.
+- Android NDK `27.2.12479018` and CMake `3.22.1` configured successfully and compiled all configured Native Engine modules for `arm64-v8a`. Targets include JNI ABI contract, reconstructed JNI handlers, NSMemory bridge, Android bootstrap, Android asset provider, NativeActivity state and Replay ID library.
+- Configure platform was corrected to Android API 30 to match V-Clean's source APK `minSdkVersion: 30`; Bionic exposes `mallopt()` since API 26. The original numeric `mallopt(-104, 0)` / fallback `mallopt(-101, 0)` sequence was preserved without assigning semantics to the options.
+- Final evidence: Native-Engine-source `evidence/APKDE-NATIVE-ENGINE-BUILD-VALIDATION.md`; source repository handoff/status updated in commit `610c6583413ad70a6f72a9453b607d02c356549f` and HANDOFF commit `aa1848a520ee5cc29b7c9758f9d36be78ff63119`.
+- Validation boundary: successful host tests and Android arm64 cross-compile only. No APK was built/replaced; no native modules were linked into the game, and no emulator/device runtime or gameplay-equivalence test was performed.
+- NEXT ACTION: continue from the available V-Clean/APKde artifacts, choosing the next small evidence-backed function group and preserving reconstructed/unknown labels.
