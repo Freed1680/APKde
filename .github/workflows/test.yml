@@ -32,27 +32,8 @@ jobs:
           python3 -B -m unittest discover -s ../tests -p 'test_extract_v2_symbol_consumers.py' -v 2>&1 | tee -a ../test-output/unittest.log
           python3 -B -m unittest discover -s ../tests -p 'test_extract_v2_vtable_slots.py' -v 2>&1 | tee -a ../test-output/unittest.log
 
-      # Source stays in Native-Engine-source; APKde only checks it out for CI validation.
-      - name: Checkout Native Engine source
-        uses: actions/checkout@v4
-        with:
-          repository: Freed1680/Native-Engine-source
-          token: ${{ secrets.SOURCE_REPO_TOKEN }}
-          path: native-engine-source
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Build and run Native Engine source tests
-        run: |
-          cmake -S native-engine-source -B /tmp/native-engine-build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=ON \
-            -DCMAKE_CXX_FLAGS="-D_GNU_SOURCE -I$JAVA_HOME/include -I$JAVA_HOME/include/linux"
-          cmake --build /tmp/native-engine-build --parallel 2
-          ctest --test-dir /tmp/native-engine-build --output-on-failure
+      # Native Engine source is maintained in Freed1680/Native-Engine-source.
+      # Build validation runs from a temporary branch when source files are staged for CI.
 
       - name: Upload test diagnostics
         if: always()
