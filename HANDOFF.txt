@@ -1634,3 +1634,10 @@
 - V-Clean sharded export Run #1 (`51035767170`) completed with plan/smoke/analyze and all 16 shard jobs successful; only the merge job failed. Sixteen e161 shard artifacts plus analyze log artifact `17537858245` are available until 2027-01-05. Artifact `17539268084` sample marker reports 2,606 assigned functions, 2,573 decompiled OK, 5 failed, 28 no-body, 0 deferred. This is shard 0 only; no aggregate percentage or merged source tree is verified. Target repo records IDs in `evidence/V-CLEAN-E161-SHARD-EXPORT.md`.
 - Destination Native-Engine-source Android NDK workflow still reports failures with inaccessible logs; the verified result is host CMake/CTest only, not Android NDK or device runtime validation.
 - NEXT ACTION: use the preserved V-Clean shard artifacts to select a high-confidence class/function group for a later hand-reconstruction step; do not copy Ghidra pseudocode as original C++.
+
+
+## CONTINUATION UPDATE — Build-runner boundary finalized (2026-12-22)
+- Native-Engine-source commit `1a34c9c3a85853bffa19204016f9646d4db20c0b` removed its failing NDK workflow. User's requested boundary is now explicit: Native-Engine-source stores source/evidence; APKde runs builds, tests and further analysis.
+- Host validation is confirmed: Runs #554/#555 pass, 25/25 Replay ID tests and 185/185 APKde Python tests. Temporary source-staging branch was deleted; APKde main contains no implementation-source duplicate.
+- V-Clean Run #1 is not fully merged: 16/16 shards passed, merge failed. Artifact references and the verified shard-0 sample are preserved in Native-Engine-source `evidence/V-CLEAN-E161-SHARD-EXPORT.md`.
+- Next work should select one high-confidence class/function group from those existing artifacts and reconstruct a focused compilable C++ module. Do not re-run Ghidra or import bulk pseudocode until a concrete need is identified.
