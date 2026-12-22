@@ -1615,3 +1615,13 @@
 - Destination NDK workflow runs #1 (`51040027116`) and #2 (`51040029290`) both reported failure; logs are unavailable (GitHub API 404). Do not claim destination CI passed. The exact source had historical host tests pass in APKde Tests #222 (`49812025336`) and NDK arm64 compile pass in APKde Native Reconstruction #13 (`49812025116`), as recorded in RECOVERY-STATUS.md. Re-run validation only after diagnosing the destination workflow failure.
 - Do not dispatch another Ghidra analysis for V3.0: Run #33 (`50901141358`) already completed and its validated artifacts are recorded above.
 - NEXT ACTION: diagnose the new repository NDK workflow failure from its job/run metadata, then obtain a passing destination build before further source reconstruction.
+
+
+## CONTINUATION UPDATE — Native Engine source validation moved to APKde Actions (2026-12-22)
+- User's current direction: Native-Engine-source owns reconstructed source; V-clean and APKde provide evidence; APKde is the runner for additional analysis/build/test work. Do not move source back into APKde.
+- Native-Engine-source now contains 50 V-Clean Replay ID implementation/header files and 25 tests, plus V3.0 static evidence docs. See target commit `a8cc8772d071aec89e9f3ec88fa2f627bbbaa9eb` and target HANDOFF.md.
+- Updated APKde `.github/workflows/test.yml` to check out private `Freed1680/Native-Engine-source` using `SOURCE_REPO_TOKEN`, then configure/build with CMake and run CTest. Source remains outside APKde.
+- First attempt Tests Run #550 (`51041309596`) failed before the source build because `analyzer/tests/test_package_clean_source.py` still expected the old native CMake/source files inside APKde. This was a stale test after the deliberate source split, not a Replay ID compile failure.
+- Updated that test to expect APKde's analysis-only native workspace (README + status docs, no CMake/include/reconstructed/tests). New exact run #551 (`51041557445`) is queued; inspect it before any further changes.
+- Existing destination NDK workflow failures remain unexplained (job logs 404); use APKde host CMake/CTest for the imported module validation. No build pass is claimed yet.
+- NEXT ACTION: inspect APKde Tests Run #551 and address only its concrete result.
