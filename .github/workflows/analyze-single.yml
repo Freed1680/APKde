@@ -393,7 +393,105 @@ jobs:
             echo "Reusing cached Ghidra installation: $ghidra_home"
           fi
           [ -x "$ghidra_home/support/analyzeHeadless" ] || { echo "::error::Ghidra analyzeHeadless was not found"; exit 1; }
-          # Ghidra target discovery and export are updated in this block.
+          project_dir="$GITHUB_WORKSPACE/ModifiedProject"
+          apk_project=$(find "$project_dir/work" -mindepth 1 -maxdepth 1 -type d -print -quit)
+          engine_dir="$apk_project/assets/engine"
+          lib_dir="$apk_project/lib/arm64-v8a"
+          printf "payload\tcompanion\tpayload_build_id\tcompanion_build_id\tbuild_id_match\n" > analysis/ghidra/engine-payload-build-ids.tsv
+          for pair in "e161.bin libg161.so" "e173.bin libgtav.so"; do
+            set -- $pair
+            payload="$engine_dir/$1"
+            companion="$lib_dir/$2"
+            if [ ! -s "$payload" ] || [ ! -s "$companion" ]; then
+              continue
+            fi
+            payload_id=$(readelf -n "$payload" | awk '/Build ID:/ {print $3; exit}')
+            companion_id=$(readelf -n "$companion" | awk '/Build ID:/ {print $3; exit}')
+            match=false
+            if [ -n "$payload_id" ] && [ -n "$companion_id" ] && [ "$payload_id" = "$companion_id" ]; then
+              match=true
+            fi
+            if [ "$match" != true ]; then
+              echo "::warning::Build ID pair is not verified for $1 and $2; analyze each ELF independently and do not transfer version-specific offsets."
+            fi
+            printf "%s\t%s\t%s\t%s\t%s\n" "$1" "$2" "$payload_id" "$companion_id" "$match" >> analysis/ghidra/engine-payload-build-ids.tsv
+          done
+
+          # Analyze every native shared library and every bundled engine ELF that
+          # actually exists. Some launcher APKs have no assets/engine payloads.
+          scan_dirs=()
+          [ -d "$lib_dir" ] && scan_dirs+=("$lib_dir")
+          [ -d "$engine_dir" ] && scan_dirs+=("$engine_dir")
+          [ "${#scan_dirs[@]}" -gt 0 ] || { echo "::error::No native library or engine directory found"; exit 1; }
+          targets_file="analysis/ghidra/targets.txt"
+          : > "$targets_file"
+          mapfile -d '' targets < <(find "${scan_dirs[@]}" -maxdepth 1 -type f \( -name '*.so' -o -name '*.bin' \) -print0 | sort -z)
+          [ "${#targets[@]}" -gt 0 ] || { echo "::error::No native ELF candidates found"; exit 1; }
+          for so in "${targets[@]}"; do
+            readelf -h "$so" >/dev/null 2>&1 || continue
+            rel=${so#"$project_dir/work/"}
+            printf '%s\n' "$rel" >> "$targets_file"
+            key=$(printf '%s' "$rel" | tr '/.' '__' | tr -c 'A-Za-z0-9_-' '_')
+            out="$GITHUB_WORKSPACE/analysis/ghidra/$rel"
+            mkdir -p "$out"
+            project="native_$key"
+            log="$GITHUB_WORKSPACE/logs/ghidra/$key.log"
+            echo "Analyzing $rel"
+            size_bytes=$(stat -c '%s' "$so")
+            file_timeout=30m
+            if [ "$size_bytes" -ge 50000000 ] || [[ "$rel" == */assets/engine/*.bin ]]; then file_timeout=130m; fi
+            set +e
+            if [ -f "$ghidra_project_root/$project.gpr" ]; then
+              timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+                -process "$(basename "$so")" -noanalysis -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+                -postScript ExportNativeReport.java "$out" > "$log" 2>&1
+            else
+              timeout "$file_timeout" "$ghidra_home/support/analyzeHeadless" "$ghidra_project_root" "$project" \
+                -analysisTimeoutPerFile 7500 -import "$so" -scriptPath "$GITHUB_WORKSPACE/scripts/ghidra" \
+                -postScript ExportNativeReport.java "$out" > "$log" 2>&1
+            fi
+            code=$?
+            set -e
+            printf '%s\n' "$code" > "$out/ghidra.exit"
+            if [ "$code" -ne 0 ]; then echo "::error::Ghidra failed for $rel (exit $code); see $log"; fi
+          done
+
+          [ -s "$targets_file" ] || { echo "::error::No ELF binaries were accepted by readelf"; exit 1; }
+          python3 - <<'PY'
+          import csv
+          from pathlib import Path
+
+          targets = Path("analysis/ghidra/targets.txt").read_text(encoding="utf-8").splitlines()
+          failures = []
+          for rel in targets:
+              root = Path("analysis/ghidra") / rel
+              exit_file = root / "ghidra.exit"
+              index = root / "function-index.tsv"
+              source = root / "functions-and-pseudocode.c"
+              if not exit_file.is_file() or exit_file.read_text().strip() != "0":
+                  failures.append(f"{rel}: Ghidra did not complete")
+                  continue
+              if not index.is_file() or not source.is_file() or source.stat().st_size < 100:
+                  failures.append(f"{rel}: function index or pseudocode output is missing")
+                  continue
+              with index.open(encoding="utf-8", newline="") as stream:
+                  rows = list(csv.DictReader(stream, delimiter="\t"))
+              if not rows:
+                  failures.append(f"{rel}: no functions were indexed")
+                  continue
+              code_bearing = sum(int(row.get("body_addresses") or 0) > 1 for row in rows)
+              decompiled = sum(
+                  int(row.get("body_addresses") or 0) > 1 and row.get("decompile_status") == "ok"
+                  for row in rows
+              )
+              print(f"Validated {rel}: {len(rows)} functions indexed; {code_bearing} code-bearing; {decompiled} decompiled")
+          if failures:
+              raise SystemExit("Ghidra validation failed:\n" + "\n".join(failures))
+          print(f"Validated all {len(targets)} native ELF targets")
+          PY
+          mkdir -p ModifiedProject/analysis/ghidra
+          cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/
+          cp -a logs/ghidra ModifiedProject/analysis/ghidra/logs
           mkdir -p ModifiedProject/analysis/ghidra
           cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/
           cp -a logs/ghidra ModifiedProject/analysis/ghidra/logs
