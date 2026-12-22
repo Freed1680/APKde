@@ -119,24 +119,26 @@ public class ExportNativeReport extends ghidra.app.script.GhidraScript {
         } finally {
             decompiler.dispose();
         }
-        // Export incoming references for the ROS option descriptor and option-list globals.
-        // These addresses are specific to the currently analyzed e161 build.
-        String[] optionAddresses = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
-        try (BufferedWriter refsOut = new BufferedWriter(new FileWriter(xrefs, StandardCharsets.UTF_8))) {
-            refsOut.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
-            for (String value : optionAddresses) {
-                Address target;
-                try { target = toAddr(value); }
-                catch (Exception ex) { continue; }
-                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
-                while (refs.hasNext() && !monitor.isCancelled()) {
-                    Reference ref = refs.next();
-                    Address from = ref.getFromAddress();
-                    Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
-                    String ownerName = owner == null ? "<no_function>" : owner.getName();
-                    refsOut.write(programName + "\t" + target + "\t" + from + "\t" +
-                        ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
-                        ref.getReferenceType().getName() + "\n");
+        // These fixed ROS option-descriptor addresses are specific to the e161.bin build.
+        // Never apply them to unrelated shared libraries or other engine revisions.
+        if ("e161.bin".equals(programName)) {
+            String[] optionAddresses = {"047b0048", "047b0060", "0479c3c8", "03f763b0"};
+            try (BufferedWriter refsOut = new BufferedWriter(new FileWriter(xrefs, StandardCharsets.UTF_8))) {
+                refsOut.write("program\ttarget_address\tfrom_address\tfrom_function\treference_type\n");
+                for (String value : optionAddresses) {
+                    Address target;
+                    try { target = toAddr(value); }
+                    catch (Exception ex) { continue; }
+                    ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+                    while (refs.hasNext() && !monitor.isCancelled()) {
+                        Reference ref = refs.next();
+                        Address from = ref.getFromAddress();
+                        Function owner = currentProgram.getFunctionManager().getFunctionContaining(from);
+                        String ownerName = owner == null ? "<no_function>" : owner.getName();
+                        refsOut.write(programName + "\t" + target + "\t" + from + "\t" +
+                            ownerName.replace("\t", " ").replace("\n", " ") + "\t" +
+                            ref.getReferenceType().getName() + "\n");
+                    }
                 }
             }
         }
