@@ -32,22 +32,27 @@ jobs:
           python3 -B -m unittest discover -s ../tests -p 'test_extract_v2_symbol_consumers.py' -v 2>&1 | tee -a ../test-output/unittest.log
           python3 -B -m unittest discover -s ../tests -p 'test_extract_v2_vtable_slots.py' -v 2>&1 | tee -a ../test-output/unittest.log
 
+      # Source stays in Native-Engine-source; APKde only checks it out for CI validation.
+      - name: Checkout Native Engine source
+        uses: actions/checkout@v4
+        with:
+          repository: Freed1680/Native-Engine-source
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: native-engine-source
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compile and test reconstructed native memory layout
-        run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -I native-reconstruction/reconstructed native-reconstruction/tests/ns_memory_layout_test.cpp -o /tmp/ns-memory-layout-test
-          /tmp/ns-memory-layout-test
-          g++ -std=c++17 -D_GNU_SOURCE -Wall -Wextra -Werror -fsyntax-only -I native-reconstruction/reconstructed -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/linux" native-reconstruction/reconstructed/NSMemoryBridge.cpp
-          g++ -std=c++17 -Wall -Wextra -Werror -I native-reconstruction/include -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/linux" native-reconstruction/reconstructed/GTAVNativeActivityNoopHandlers.cpp native-reconstruction/tests/gtav_noop_handlers_test.cpp -o /tmp/gtav-noop-handlers-test
-          /tmp/gtav-noop-handlers-test
 
-      - name: Compile and test reconstructed Android bootstrap
+      - name: Build and run Native Engine source tests
         run: |
-          g++ -std=c++17 -D_GNU_SOURCE -Wall -Wextra -Werror -I native-reconstruction/include native-reconstruction/reconstructed/AndroidEngineBootstrap.cpp native-reconstruction/tests/android_engine_bootstrap_test.cpp -o /tmp/android-engine-bootstrap-test
-          /tmp/android-engine-bootstrap-test
+          cmake -S native-engine-source -B /tmp/native-engine-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_CXX_FLAGS="-D_GNU_SOURCE -I$JAVA_HOME/include -I$JAVA_HOME/include/linux"
+          cmake --build /tmp/native-engine-build --parallel 2
+          ctest --test-dir /tmp/native-engine-build --output-on-failure
 
       - name: Upload test diagnostics
         if: always()
