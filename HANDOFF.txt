@@ -1625,3 +1625,12 @@
 - Updated that test to expect APKde's analysis-only native workspace (README + status docs, no CMake/include/reconstructed/tests). New exact run #551 (`51041557445`) is queued; inspect it before any further changes.
 - Existing destination NDK workflow failures remain unexplained (job logs 404); use APKde host CMake/CTest for the imported module validation. No build pass is claimed yet.
 - NEXT ACTION: inspect APKde Tests Run #551 and address only its concrete result.
+
+
+## COMPLETION UPDATE — Replay ID source host build/test passed (2026-12-22)
+- Temporary private cross-repository checkout failed because `SOURCE_REPO_TOKEN` is not configured. Do not add or assume a secret. Instead, staged the exact Native-Engine-source Replay ID module and tests on temporary branch `native-engine-validation-20261222`, using the APKde Actions runner, then deleted the branch after validation.
+- APKde Tests Run #555 (`51042106193`) and #554 (`51042095175`) both succeeded on branch commit `4dd2b68`. CMake compiled the Replay ID static library and all 25 test executables; CTest reported `100% tests passed, 0 tests failed out of 25`. The APKde Python suite also passed 185/185.
+- APKde main Tests Run #553 (`51042079457`) succeeded after removing the unavailable cross-repo checkout from the normal test workflow. Main retains no duplicate Native Engine source.
+- V-Clean sharded export Run #1 (`51035767170`) completed with plan/smoke/analyze and all 16 shard jobs successful; only the merge job failed. Sixteen e161 shard artifacts plus analyze log artifact `17537858245` are available until 2027-01-05. Artifact `17539268084` sample marker reports 2,606 assigned functions, 2,573 decompiled OK, 5 failed, 28 no-body, 0 deferred. This is shard 0 only; no aggregate percentage or merged source tree is verified. Target repo records IDs in `evidence/V-CLEAN-E161-SHARD-EXPORT.md`.
+- Destination Native-Engine-source Android NDK workflow still reports failures with inaccessible logs; the verified result is host CMake/CTest only, not Android NDK or device runtime validation.
+- NEXT ACTION: use the preserved V-Clean shard artifacts to select a high-confidence class/function group for a later hand-reconstruction step; do not copy Ghidra pseudocode as original C++.
