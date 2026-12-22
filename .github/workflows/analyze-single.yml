@@ -492,9 +492,6 @@ jobs:
           mkdir -p ModifiedProject/analysis/ghidra
           cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/
           cp -a logs/ghidra ModifiedProject/analysis/ghidra/logs
-          mkdir -p ModifiedProject/analysis/ghidra
-          cp -a analysis/ghidra/. ModifiedProject/analysis/ghidra/
-          cp -a logs/ghidra ModifiedProject/analysis/ghidra/logs
 
       - name: Build test APK
         if: env.PROJECT_OK == 'true'
