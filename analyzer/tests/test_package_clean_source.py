@@ -18,7 +18,7 @@ class CleanSourcePackageTests(unittest.TestCase):
         (project / ".github" / "workflows" / "build.yml").write_text("name: build\n", encoding="utf-8")
         return project
 
-    def test_includes_native_workspace_without_ghidra_output(self):
+    def test_includes_analysis_only_native_workspace_without_ghidra_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             project = self.make_modified_project(root)
@@ -30,15 +30,13 @@ class CleanSourcePackageTests(unittest.TestCase):
             self.assertEqual(manifest["native_pseudocode_files"], 0)
             self.assertEqual(manifest["native_function_indexes"], 0)
             self.assertTrue((native / "README.md").is_file())
-            self.assertTrue((native / "CMakeLists.txt").is_file())
-            self.assertTrue((native / "include" / "gtav_jni_contract.hpp").is_file())
-            self.assertTrue((native / "reconstructed" / "GTAVNativeActivityNoopHandlers.cpp").is_file())
-            self.assertTrue((native / "tests" / "gtav_noop_handlers_test.cpp").is_file())
+            self.assertTrue((native / "RECOVERY-STATUS.md").is_file())
+            self.assertFalse((native / "CMakeLists.txt").exists())
+            self.assertFalse((native / "include").exists())
+            self.assertFalse((native / "reconstructed").exists())
+            self.assertFalse((native / "tests").exists())
             self.assertFalse((native / "GHIDRA-EXPORT-README.md").exists())
-            self.assertIn(
-                "native-reconstruction/reconstructed/GTAVNativeActivityNoopHandlers.cpp",
-                manifest["independently_reconstructed_sources"],
-            )
+            self.assertEqual(manifest["independently_reconstructed_sources"], [])
             stored = json.loads((output / "CLEAN-SOURCE-MANIFEST.json").read_text(encoding="utf-8"))
             self.assertEqual(stored["native_pseudocode_files"], 0)
 
