@@ -86,8 +86,12 @@ def copy_native_reconstruction(project: Path, output: Path):
             "The files in this section are static decompiler output from the ELF payloads. "
             "They are not original C/C++ source and may contain incomplete or incorrect decompilation.",
             "",
-            "The APK contains e161.bin and e173.bin engine payloads. Their GNU Build IDs must "
-            "match the companion libraries before applying version-specific addresses or offsets.",
+            "Ghidra targets are the native shared libraries and any bundled engine ELF payloads "
+            "that were present in this APK. Read each index path as its actual source path.",
+            "",
+            "When an e161.bin/e173.bin payload and its named companion are both present, "
+            "engine-payload-build-ids.tsv records whether their GNU Build IDs match. A missing "
+            "payload or a mismatch means version-specific addresses and offsets must not be transferred.",
             "",
             "The exporter indexes discovered functions and resumes later passes from cached Ghidra "
             "projects. Rows marked deferred remain indexed but do not contain pseudocode. Full raw "
