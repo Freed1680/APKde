@@ -41,7 +41,7 @@ jobs:
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
         run: |
           set -euo pipefail
-          test -n "$GH_TOKEN" || { echo "::error::SOURCE_REPO_TOKEN secret is missing"; exit 1; }
+          test -n "$GH_TOKEN" || { echo "::error::Add repository secret SOURCE_REPO_TOKEN (read-only access to tanakorn1680/V-clean)"; exit 1; }
           mkdir -p shards flat-shards tools/native-export
           gh run download "$SOURCE_RUN_ID" --repo "$SOURCE_REPOSITORY" --dir shards
           echo "Downloaded files:"
