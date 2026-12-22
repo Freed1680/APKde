@@ -1,0 +1,108 @@
+name: Merge V-Clean Native Engine export shards
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: V-Clean sharded export run ID
+        required: true
+        type: string
+      source_repository:
+        description: Private source repository
+        required: true
+        default: tanakorn1680/V-clean
+        type: string
+      payload:
+        description: Engine payload to merge
+        required: true
+        type: choice
+        options: [e161.bin, e173.bin]
+      shards:
+        description: Expected number of shards
+        required: true
+        default: "16"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download retained shard artifacts from V-Clean
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::SOURCE_REPO_TOKEN secret is missing"; exit 1; }
+          mkdir -p shards flat-shards tools/native-export
+          gh run download "$SOURCE_RUN_ID" --repo "$SOURCE_REPOSITORY" --dir shards
+          echo "Downloaded files:"
+          find shards -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort
+
+      - name: Normalize shard artifact layout and verify completeness
+        shell: bash
+        env:
+          EXPECTED_SHARDS: ${{ inputs.shards }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' donefile; do
+            parent="${donefile%/*}"
+            filename="${donefile##*/}"
+            index="${filename#shard-}"
+            index="${index%.done}"
+            for file in "$parent"/"shard-$index".*; do
+              [ -f "$file" ] && cp "$file" flat-shards/
+            done
+          done < <(find shards -type f -name 'shard-*.done' -print0)
+          count=$(find flat-shards -maxdepth 1 -type f -name 'shard-*.done' | wc -l)
+          echo "Finished shard markers: $count / $EXPECTED_SHARDS"
+          [ "$count" -eq "$EXPECTED_SHARDS" ]
+          for ((i=0; i<EXPECTED_SHARDS; i++)); do
+            test -s "flat-shards/shard-$i.done"
+            test -s "flat-shards/shard-$i.c"
+            test -s "flat-shards/shard-$i.tsv"
+          done
+
+      - name: Fetch the matching merge utility from V-Clean
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$SOURCE_REPOSITORY/contents/scripts/merge_native_shards.py?ref=main" --jq .content | base64 --decode > tools/native-export/merge_native_shards.py
+          python3 -m py_compile tools/native-export/merge_native_shards.py
+
+      - name: Merge into the per-class pseudocode tree
+        shell: bash
+        env:
+          PAYLOAD: ${{ inputs.payload }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          set -euo pipefail
+          mkdir -p "native-source/$PAYLOAD"
+          python3 tools/native-export/merge_native_shards.py flat-shards "native-source/$PAYLOAD" "$PAYLOAD" "$SHARDS" | tee "native-source/$PAYLOAD/merge-run.log"
+          grep -q "^shards_finished=$SHARDS$" "native-source/$PAYLOAD/progress.txt"
+          grep -q '^shards_missing=none$' "native-source/$PAYLOAD/progress.txt"
+          grep -q '^complete=yes$' "native-source/$PAYLOAD/progress.txt"
+          cat "native-source/$PAYLOAD/progress.txt"
+          zip -qr "NativeSource-$PAYLOAD-merged.zip" "native-source/$PAYLOAD"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NativeSource-${{ inputs.payload }}-merged-${{ github.run_number }}
+          path: |
+            native-source/${{ inputs.payload }/**
+            NativeSource-${{ inputs.payload }}-merged.zip
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
