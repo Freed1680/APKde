@@ -101,8 +101,8 @@ jobs:
         with:
           name: NativeSource-${{ inputs.payload }}-merged-${{ github.run_number }}
           path: |
-            native-source/${{ inputs.payload }/**
-            NativeSource-${{ inputs.payload }}-merged.zip
+            native-source/**
+            NativeSource-*-merged.zip
           if-no-files-found: warn
           retention-days: 30
           compression-level: 6
