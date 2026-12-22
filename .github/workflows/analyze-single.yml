@@ -567,6 +567,22 @@ jobs:
             for f in analysis/rea/*.exit; do [ -f "$f" ] && echo "- REA/$(basename "$f"): $(cat "$f")"; done
             for f in logs/*.exit; do [ -f "$f" ] && echo "- Pipeline/$(basename "$f"): $(cat "$f")"; done
             echo
+            echo "### Rebuild validation"
+            if [ -f logs/build-status.json ]; then
+              cat logs/build-status.json
+            fi
+            if [ -f logs/build-error.txt ]; then
+              tail -n 100 logs/build-error.txt
+            elif [ -f logs/build.log ]; then
+              echo "Last 80 lines of Apktool build log:"
+              tail -n 80 logs/build.log
+            fi
+            if [ -f analysis/ghidra/targets.txt ]; then
+              echo
+              echo "### Ghidra targets"
+              sed 's/^/- /' analysis/ghidra/targets.txt
+            fi
+            echo
             echo "### Outputs"
             for f in AnalysisReport.zip ModifiedProject.zip CleanSourceProject.zip JADX-Java-Source.zip ModifiedProject.apk ModifiedProject.xapk; do
               [ -f "$OUT/$f" ] && echo "- $f ($(du -h "$OUT/$f" | cut -f1))" || echo "- $f: not produced"
