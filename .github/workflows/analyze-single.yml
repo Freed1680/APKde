@@ -484,7 +484,8 @@ jobs:
                   int(row.get("body_addresses") or 0) > 1 and row.get("decompile_status") == "ok"
                   for row in rows
               )
-              print(f"Validated {rel}: {len(rows)} functions indexed; {code_bearing} code-bearing; {decompiled} decompiled")
+              payload = Path(rel).name
+              print(f"Validated {payload}: {len(rows)} functions indexed; {code_bearing} code-bearing; {decompiled} decompiled ({rel})")
           if failures:
               raise SystemExit("Ghidra validation failed:\n" + "\n".join(failures))
           print(f"Validated all {len(targets)} native ELF targets")
