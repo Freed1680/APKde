@@ -1682,3 +1682,9 @@
 - Final evidence: Native-Engine-source `evidence/APKDE-NATIVE-ENGINE-BUILD-VALIDATION.md`; source repository handoff/status updated in commit `610c6583413ad70a6f72a9453b607d02c356549f` and HANDOFF commit `aa1848a520ee5cc29b7c9758f9d36be78ff63119`.
 - Validation boundary: successful host tests and Android arm64 cross-compile only. No APK was built/replaced; no native modules were linked into the game, and no emulator/device runtime or gameplay-equivalence test was performed.
 - NEXT ACTION: continue from the available V-Clean/APKde artifacts, choosing the next small evidence-backed function group and preserving reconstructed/unknown labels.
+
+
+## STATUS CHECK — NSlauncherV3.1 Run #35 still active (2026-12-22 13:02 UTC)
+- Rechecked Analyze Single Run #35 (`51046671605`): still `in_progress`; its only job `analyze` (`157608094997`) is also `in_progress`. GitHub Actions log retrieval currently returns 404 while the job is active, and `list_artifacts` reports no artifacts for this run. This is not evidence of a failed or successful analysis.
+- No duplicate Analyze Single/Ghidra run was started. Preserve this run as the active source of truth and recheck it after it reaches a terminal state. Run #35 is pinned to commit `5903982`; ignore only its e161-specific `option-xrefs.tsv` if present, because the fixed-address exporter guard landed later in `2072f17` and was covered by Tests #563.
+- Do not mark the V3.1 Ghidra inventory, CleanSourceProject, or APK rebuild/sign/verification as complete until Run #35 finishes and its artifacts are inspected. Port boundary remains unchanged: no edits or branches in `tanakorn1680/V-Clean-Source`.
