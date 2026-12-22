@@ -472,7 +472,7 @@ jobs:
                   failures.append(f"{rel}: Ghidra did not complete")
                   continue
               if not index.is_file() or not source.is_file() or source.stat().st_size < 100:
-                  failures.append(f"{rel}: function index or pseudocode output is missing")
+                  failures.append(f"{rel}: Missing meaningful Ghidra output; function index or pseudocode output is absent")
                   continue
               with index.open(encoding="utf-8", newline="") as stream:
                   rows = list(csv.DictReader(stream, delimiter="\t"))
