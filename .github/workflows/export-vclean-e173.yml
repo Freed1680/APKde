@@ -1,0 +1,219 @@
+name: Export V-Clean e173 Native Engine (APKde runner)
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: Parallel decompile shards
+        required: true
+        default: "16"
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  PAYLOAD: e173.bin
+  SHARDS: ${{ inputs.shards }}
+  SOURCE_REPOSITORY: tanakorn1680/V-clean
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SHARDS" in ''|*[!0-9]*) echo "::error::shards must be numeric"; exit 1;; esac
+          [ "$SHARDS" -ge 1 ] && [ "$SHARDS" -le 20 ]
+          python3 -c "import json,sys; print('matrix=' + json.dumps(list(range(int(sys.argv[1])))))" "$SHARDS" >> "$GITHUB_OUTPUT"
+
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout private V-Clean source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: main
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: vclean
+      - name: Setup pinned Ghidra
+        uses: ./vclean/.github/actions/setup-ghidra
+        with:
+          github-token: ${{ github.token }}
+      - name: Verify e173 payload identity and compute cache key
+        id: key
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload="vclean/work/launcher/assets/engine/$PAYLOAD"
+          library="vclean/work/launcher/lib/arm64-v8a/libgtav.so"
+          test -s "$payload" && test -s "$library"
+          payload_id=$(readelf -n "$payload" | awk '/Build ID:/ {print $3; exit}')
+          [ "$payload_id" = "46cdde8e7217738c7749f76a787b5c74c9f4ef25" ] || {
+            echo "::error::e173 Build ID mismatch: $payload_id"
+            exit 1
+          }
+          sha=$(sha256sum "$payload" | cut -c1-16)
+          echo "db=vclean-ghidra-db-e173.bin-$sha-g12.2-v1" >> "$GITHUB_OUTPUT"
+          echo "payload_sha256=$(sha256sum "$payload" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - name: Restore analyzed Ghidra database
+        id: dbcache
+        uses: actions/cache/restore@v4
+        with:
+          path: ghidra-projects
+          key: ${{ steps.key.outputs.db }}
+      - name: Import and analyze e173 (only on cache miss)
+        id: analyze_db
+        if: steps.dbcache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ghidra-projects logs
+          set +e
+          timeout 340m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "vclean-e173.bin"             -import "vclean/work/launcher/assets/engine/e173.bin"             -analysisTimeoutPerFile 18000 > logs/analyze-e173.log 2>&1
+          code=$?
+          set -e
+          tail -n 60 logs/analyze-e173.log
+          [ "$code" -eq 0 ] || { echo "::error::Ghidra analysis exit code $code"; exit "$code"; }
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: Save analyzed Ghidra database
+        if: steps.analyze_db.outputs.ok == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ghidra-projects
+          key: ${{ steps.key.outputs.db }}
+      - name: Upload e173 analysis log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e173-analyze-log-${{ github.run_number }}
+          path: logs/analyze-e173.log
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Write analysis metadata
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "payload=e173.bin"
+            echo "build_id=46cdde8e7217738c7749f76a787b5c74c9f4ef25"
+            echo "payload_sha256=${{ steps.key.outputs.payload_sha256 }}"
+            echo "ghidra_version=12.2"
+            echo "shards=$SHARDS"
+            echo "cache_hit=${{ steps.dbcache.outputs.cache-hit }}"
+          } > e173-analysis-metadata.txt
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: e173-analysis-metadata-${{ github.run_number }}
+          path: e173-analysis-metadata.txt
+          retention-days: 30
+
+  shard:
+    needs: [plan, analyze]
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout private V-Clean source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: main
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: vclean
+      - name: Setup pinned Ghidra
+        uses: ./vclean/.github/actions/setup-ghidra
+        with:
+          github-token: ${{ github.token }}
+      - name: Restore analyzed Ghidra database
+        uses: actions/cache/restore@v4
+        with:
+          path: ghidra-projects
+          key: vclean-ghidra-db-e173.bin-${{ hashFiles('vclean/work/launcher/assets/engine/e173.bin') }}-g12.2-v1
+          restore-keys: |
+            vclean-ghidra-db-e173.bin-
+          fail-on-cache-miss: true
+      - name: Decompile this e173 shard
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          out="export/e173.bin"
+          mkdir -p "$out"
+          set +e
+          timeout 330m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "vclean-e173.bin"             -process e173.bin -noanalysis -readOnly             -scriptPath "$GITHUB_WORKSPACE/vclean/scripts/ghidra"             -postScript ExportShard.java "$GITHUB_WORKSPACE/$out" "$SHARD" "$SHARDS" 300             > "$out/shard-$SHARD.log" 2>&1
+          code=$?
+          set -e
+          tail -n 30 "$out/shard-$SHARD.log"
+          test -s "$out/shard-$SHARD.done" || {
+            echo "::error::e173 shard $SHARD did not finish (exit $code)"
+            exit "$code"
+          }
+          cat "$out/shard-$SHARD.done"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e173.bin-shard-${{ matrix.shard }}
+          path: export/e173.bin/shard-${{ matrix.shard }}*
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
+
+  merge:
+    needs: [analyze, shard]
+    if: always() && needs.analyze.result == 'success' && needs.shard.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout private V-Clean merge utility
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: main
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: vclean
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e173.bin-shard-*
+          path: shards
+          merge-multiple: true
+      - name: Verify and merge all shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=$(find shards -maxdepth 1 -type f -name 'shard-*.done' | wc -l)
+          echo "Finished shards: $count / $SHARDS"
+          [ "$count" -eq "$SHARDS" ]
+          for ((i=0; i<SHARDS; i++)); do
+            test -s "shards/shard-$i.done"
+            test -s "shards/shard-$i.c"
+            test -s "shards/shard-$i.tsv"
+          done
+          mkdir -p native-source/e173.bin
+          python3 vclean/scripts/merge_native_shards.py shards native-source/e173.bin e173.bin "$SHARDS" | tee native-source/e173.bin/merge-run.log
+          grep -q "^shards_finished=$SHARDS$" native-source/e173.bin/progress.txt
+          grep -q '^shards_missing=none$' native-source/e173.bin/progress.txt
+          grep -q '^complete=yes$' native-source/e173.bin/progress.txt
+          zip -qr NativeSource-e173.bin-merged.zip native-source/e173.bin
+          cat native-source/e173.bin/progress.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NativeSource-e173.bin-merged-${{ github.run_number }}
+          path: |
+            native-source/e173.bin/**
+            NativeSource-e173.bin-merged.zip
+          retention-days: 30
+          compression-level: 6
