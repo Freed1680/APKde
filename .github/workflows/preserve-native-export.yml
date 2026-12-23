@@ -1,0 +1,85 @@
+name: Preserve Native Engine export
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: APKde merge workflow run ID
+        required: true
+        type: string
+      artifact_name:
+        description: Exact merged artifact name
+        required: true
+        type: string
+      release_tag:
+        description: Durable release tag
+        required: true
+        type: string
+      release_title:
+        description: Release title
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download merged export artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloaded reports
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir downloaded
+          export_zip=$(find downloaded -type f -name 'NativeSource-*.zip' -print -quit)
+          index_file=$(find downloaded -type f -name function-index.tsv -print -quit)
+          progress_file=$(find downloaded -type f -name progress.txt -print -quit)
+          test -s "$export_zip"
+          test -s "$index_file"
+          test -s "$progress_file"
+          cp "$export_zip" reports/
+          cp "$index_file" reports/
+          cp "$progress_file" reports/
+          awk -F '\t' 'NR == 1 { print; next } $5 == "failed" { print }' "$index_file" > reports/failed-functions.tsv
+          awk -F '\t' 'NR > 1 { count[$5]++ } END { for (status in count) print status "\t" count[status] }' "$index_file" | sort > reports/decompile-status-counts.tsv
+          failed_count=$(($(wc -l < reports/failed-functions.tsv) - 1))
+          {
+            echo "artifact=$ARTIFACT_NAME"
+            echo "source_run=$SOURCE_RUN_ID"
+            echo "failed_function_rows=$failed_count"
+            echo "index_rows=$(($(wc -l < "$index_file") - 1))"
+            echo "export_zip_sha256=$(sha256sum "$export_zip" | awk '{print $1}')"
+            echo "index_sha256=$(sha256sum "$index_file" | awk '{print $1}')"
+            echo
+            cat "$progress_file"
+          } > reports/verification.txt
+          cat reports/verification.txt
+          test "$failed_count" -eq 33
+          (cd reports && zip -9 "NativeEngine-export-reports.zip" function-index.tsv progress.txt failed-functions.tsv decompile-status-counts.tsv verification.txt)
+          echo "EXPORT_ZIP=$export_zip" >> "$GITHUB_ENV"
+
+      - name: Create or update durable release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          This release preserves the merged Ghidra decompiler export and its verification reports.
+
+          Important: the source tree is Ghidra pseudocode, not recovered original C/C++ source and not directly buildable. See progress.txt and failed-functions.tsv for export status. This asset is evidence for further reconstruction only.
+          EOF
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes-file release-notes.md
+          fi
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$EXPORT_ZIP" reports/NativeEngine-export-reports.zip
