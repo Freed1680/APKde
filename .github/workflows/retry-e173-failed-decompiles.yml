@@ -33,6 +33,7 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       shard_count: ${{ steps.matrix.outputs.shard_count }}
     steps:
+      - uses: actions/checkout@v4
       - name: Download original failed-function report
         shell: bash
         env:
