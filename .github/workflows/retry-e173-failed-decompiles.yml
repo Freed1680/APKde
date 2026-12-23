@@ -1,0 +1,176 @@
+name: Retry e173 failed Ghidra decompilations
+
+on:
+  workflow_dispatch:
+    inputs:
+      shard_count:
+        description: Parallel retry jobs
+        required: true
+        default: "4"
+        type: string
+      timeout_seconds:
+        description: Timeout per function in seconds
+        required: true
+        default: "240"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+env:
+  SOURCE_REPOSITORY: tanakorn1680/V-clean
+  RELEASE_TAG: native-engine-e173-export-2026-12-23
+  EXPECTED_BUILD_ID: 46cdde8e7217738c7749f76a787b5c74c9f4ef25
+  EXPECTED_PAYLOAD_SHA: 84aba54f079ea7bc8d1412a2df488c09f92572ae052da96df099936ef2afb1f6
+  GhidraProject: vclean-e173.bin
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      shard_count: ${{ steps.matrix.outputs.shard_count }}
+    steps:
+      - name: Download original failed-function report
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p reports failed-input
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "NativeEngine-export-reports.zip" --dir reports
+          unzip -p reports/NativeEngine-export-reports.zip failed-functions.tsv > failed-input/failed-functions.tsv
+          count=$(($(wc -l < failed-input/failed-functions.tsv) - 1))
+          echo "Original failed rows: $count"
+          test "$count" -eq 30
+      - name: Prepare retry matrix
+        id: matrix
+        shell: bash
+        env:
+          SHARD_COUNT: ${{ inputs.shard_count }}
+        run: |
+          set -euo pipefail
+          case "$SHARD_COUNT" in ''|*[!0-9]*) exit 2;; esac
+          [ "$SHARD_COUNT" -ge 1 ] && [ "$SHARD_COUNT" -le 8 ]
+          python3 -c "import json,sys; print('matrix=' + json.dumps(list(range(int(sys.argv[1])))) )" "$SHARD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "shard_count=$SHARD_COUNT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e173-failed-function-input
+          path: failed-input/failed-functions.tsv
+          retention-days: 14
+
+  retry:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout private V-Clean source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: main
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: vclean
+      - name: Setup pinned Ghidra
+        uses: ./vclean/.github/actions/setup-ghidra
+        with:
+          github-token: ${{ github.token }}
+      - name: Verify exact e173 payload
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload="vclean/work/launcher/assets/engine/e173.bin"
+          test -s "$payload"
+          actual_id=$(readelf -n "$payload" | awk '/Build ID:/ {print $3; exit}')
+          actual_sha=$(sha256sum "$payload" | awk '{print $1}')
+          [ "$actual_id" = "$EXPECTED_BUILD_ID" ]
+          [ "$actual_sha" = "$EXPECTED_PAYLOAD_SHA" ]
+          echo "Verified $actual_id / $actual_sha"
+          echo "cache_key=vclean-ghidra-db-e173.bin-84aba54f079ea7bc-g12.2-v1" >> "$GITHUB_OUTPUT"
+      - name: Restore exact analyzed Ghidra project cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ghidra-projects
+          key: ${{ steps.verify.outputs.cache_key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: e173-failed-function-input
+          path: failed-input
+      - name: Run selective decompile retry
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ needs.prepare.outputs.shard_count }}
+          TIMEOUT_SECONDS: ${{ inputs.timeout_seconds }}
+        run: |
+          set -euo pipefail
+          cp scripts/native-export/RetryFailedFunctions.java vclean/scripts/ghidra/
+          mkdir -p retry-output logs
+          set +e
+          timeout 110m "$GHIDRA_HOME/support/analyzeHeadless" "$GITHUB_WORKSPACE/ghidra-projects" "$GhidraProject" \
+            -process e173.bin -noanalysis -readOnly \
+            -scriptPath "$GITHUB_WORKSPACE/vclean/scripts/ghidra" \
+            -postScript RetryFailedFunctions.java "$GITHUB_WORKSPACE/failed-input/failed-functions.tsv" \
+              "$GITHUB_WORKSPACE/retry-output" "$SHARD" "$SHARD_COUNT" "$TIMEOUT_SECONDS" \
+            > "logs/retry-shard-$SHARD.log" 2>&1
+          code=$?
+          set -e
+          tail -n 60 "logs/retry-shard-$SHARD.log"
+          test -s "retry-output/retry-shard-$SHARD.done" || exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e173-failed-retry-shard-${{ matrix.shard }}
+          path: |
+            retry-output/retry-shard-${{ matrix.shard }}*
+            logs/retry-shard-${{ matrix.shard }}.log
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 6
+
+  merge:
+    needs: [prepare, retry]
+    if: always() && needs.prepare.result == 'success' && needs.retry.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e173-failed-retry-shard-*
+          path: retry-shards
+          merge-multiple: true
+      - name: Aggregate retry results
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/native-export/merge_failed_retries.py retry-shards retry-merged
+          cat retry-merged/retry-summary.txt
+          zip -qr e173-failed-retry.zip retry-merged
+      - name: Attach retry result to e173 release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber e173-failed-retry.zip retry-merged/retry-summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e173-failed-retry-results-${{ github.run_number }}
+          path: |
+            e173-failed-retry.zip
+            retry-merged/retry-summary.txt
+            retry-merged/retry-index.tsv
+          retention-days: 30
+          compression-level: 6
