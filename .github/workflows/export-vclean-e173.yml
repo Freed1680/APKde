@@ -137,13 +137,18 @@ jobs:
         uses: ./vclean/.github/actions/setup-ghidra
         with:
           github-token: ${{ github.token }}
+      - name: Compute exact analyzed database key
+        id: key
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(sha256sum vclean/work/launcher/assets/engine/e173.bin | cut -c1-16)
+          echo "db=vclean-ghidra-db-e173.bin-$sha-g12.2-v1" >> "$GITHUB_OUTPUT"
       - name: Restore analyzed Ghidra database
         uses: actions/cache/restore@v4
         with:
           path: ghidra-projects
-          key: vclean-ghidra-db-e173.bin-${{ hashFiles('vclean/work/launcher/assets/engine/e173.bin') }}-g12.2-v1
-          restore-keys: |
-            vclean-ghidra-db-e173.bin-
+          key: ${{ steps.key.outputs.db }}
           fail-on-cache-miss: true
       - name: Decompile this e173 shard
         shell: bash
