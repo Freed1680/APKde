@@ -65,7 +65,7 @@ public class RetryFailedFunctions extends ghidra.app.script.GhidraScript {
             while ((line = in.readLine()) != null && !monitor.isCancelled()) {
                 if (header) { header = false; continue; }
                 String[] cols = line.split("\\t", -1);
-                if (cols.length < 6 || !"failed".equals(cols[5])) continue;
+                if (cols.length < 6 || !"failed".equals(cols[4])) continue;
 
                 long currentOrdinal = ordinal++;
                 if ((currentOrdinal % shardCount) != shardIndex) continue;
@@ -75,7 +75,7 @@ public class RetryFailedFunctions extends ghidra.app.script.GhidraScript {
                 String namespace = cols[1];
                 String name = cols[2];
                 String bodyAddresses = cols[3];
-                String originalPrototype = cols[5].equals("failed") ? cols[4] : "";
+                String originalPrototype = cols[5];
                 String status = "missing_function";
                 String retryPrototype = "";
                 String error = "";
@@ -84,6 +84,7 @@ public class RetryFailedFunctions extends ghidra.app.script.GhidraScript {
                     Function fn = currentProgram.getFunctionManager().getFunctionAt(toAddr(entry));
                     if (fn != null) {
                         attempted++;
+                        status = "retry_exception";
                         retryPrototype = clean(fn.getPrototypeString(true, true));
                         DecompileResults result = decompiler.decompileFunction(fn, timeoutSeconds, monitor);
                         boolean ok = result != null && result.decompileCompleted() &&
