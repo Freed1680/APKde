@@ -305,7 +305,9 @@ class WorkflowFileTests(unittest.TestCase):
             "actions/cache@v4", "ghidra-projects", "-process", "-noanalysis",
             "tools/uber-apk-signer.jar", "Reusing cached Ghidra installation", "rea-main/node_modules",
             "rea-main/.turbo", "steps.rea-cache.outputs.cache-hit", "Reusing cached REA node_modules",
-            "ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-",
+            "id: source_apk", 'echo "sha256=$source_sha" >> "$GITHUB_OUTPUT"',
+            "ghidra-engine-${{ steps.source_apk.outputs.sha256 }}-v12.2-${{ github.run_id }}",
+            "ghidra-engine-${{ steps.source_apk.outputs.sha256 }}-v12.2-",
             "zip -qr9 \"$GITHUB_WORKSPACE/$OUT/JADX-Java-Source.zip\" sources",
             "Resources, assets, manifest and native libraries are kept there once",
         ):

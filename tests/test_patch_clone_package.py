@@ -175,24 +175,6 @@ class PackagePatchTests(unittest.TestCase):
 
 
 class GhidraExportWorkflowTests(unittest.TestCase):
-    def test_analyze_single_ghidra_cache_is_scoped_to_exact_apk_sha(self):
-        repo = Path(__file__).resolve().parents[1]
-        workflow = (repo / ".github/workflows/analyze-single.yml").read_text(
-            encoding="utf-8"
-        )
-        source_step = workflow.split("      - name: Get source APK", 1)[1].split(
-            "      - name: Prepare APK or split bundle", 1
-        )[0]
-        self.assertIn("id: source_apk", source_step)
-        self.assertIn('echo "sha256=$source_sha" >> "$GITHUB_OUTPUT"', source_step)
-
-        cache_step = workflow.split("      - name: Restore incremental Ghidra project", 1)[1].split(
-            "      - name: Ghidra headless analysis", 1
-        )[0]
-        expected_key = "ghidra-engine-${{ steps.source_apk.outputs.sha256 }}-v12.2-"
-        self.assertIn("key: " + expected_key + "${{ github.run_id }}", cache_step)
-        self.assertIn(expected_key, cache_step)
-        self.assertNotIn("15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80", cache_step)
     def test_service_index_caller_export_restores_main_function_writer(self):
         repo = Path(__file__).resolve().parents[1]
         source = (repo / "scripts/ghidra/ExportRosHostResultXrefs.java").read_text(
