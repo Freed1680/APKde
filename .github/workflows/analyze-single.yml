@@ -125,6 +125,7 @@ jobs:
           done
 
       - name: Get source APK
+        id: source_apk
         run: |
           if [ -n "$TAG" ]; then
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK_FILE" --dir inputs --clobber
@@ -134,6 +135,8 @@ jobs:
           fi
           [ -s "inputs/$APK_FILE" ] || { echo "::error::Input APK is missing or empty"; exit 1; }
           sha256sum "inputs/$APK_FILE" | tee logs/source.sha256
+          source_sha=$(awk '{print $1}' logs/source.sha256)
+          echo "sha256=$source_sha" >> "$GITHUB_OUTPUT"
           stat -c '%n %s bytes' "inputs/$APK_FILE" | tee logs/source.size
 
       - name: Prepare APK or split bundle
@@ -365,10 +368,9 @@ jobs:
             tools/ghidra
           # Keep the cache independent of exporter-script edits: the Ghidra database
           # remains reusable, while the run-id suffix allows each run to save progress.
-          key: ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-${{ github.run_id }}
+          key: ghidra-engine-${{ steps.source_apk.outputs.sha256 }}-v12.2-${{ github.run_id }}
           restore-keys: |
-            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-v12.2-
-            ghidra-engine-15812b0cc50b9d89e69caa744f9d881fdea812d1d66c08ef1f35fe9eae19bb80-${{ hashFiles('scripts/ghidra/ExportNativeReport.java') }}-
+            ghidra-engine-${{ steps.source_apk.outputs.sha256 }}-v12.2-
 
       - name: Ghidra headless analysis for native libraries and engine ELF payloads
         if: env.PROJECT_OK == 'true' && env.WITH_GHIDRA == 'true'
