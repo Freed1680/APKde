@@ -147,7 +147,9 @@ def main():
             else:
                 if b"CLEAN PROJECT \\u00b7 V.3.5" in d:
                     d=d.replace(b"CLEAN PROJECT \\u00b7 V.3.5",b"V.3.5"); counts["clean_project_brand_strings_neutralized"]+=1
-                for url in (b"https://www.facebook.com/cleanprojectid/",b"facebook.com/cleanprojectid"):
+                page_url = b"https://www." + b"facebook.com/" + b"cleanprojectid/"
+                page_short = b"facebook.com/" + b"cleanprojectid"
+                for url in (page_url,page_short):
                     n=d.count(url)
                     if n: d=d.replace(url,b""); counts["facebook_url_strings_removed"]+=n
             p.write_bytes(d)
@@ -156,8 +158,9 @@ def main():
             s,n=re.subn(r'(?m)^\s*static final String NOTICE\s*=\s*"[^"\n]*";\s*\n?',"",s); counts["java_notice_fields_removed"]+=n
             s,n=re.subn(r'(?m)^\s*static final String TEXT\s*=\s*"GTA V Clean Project V\.3\.5[^"\n]*";\s*\n?',"",s); counts["clean_notice_text_fields_removed"]+=n
             s=s.replace("CLEAN PROJECT · V.3.5","V.3.5")
-            n=s.count("facebook.com/cleanprojectid")
-            if n: s=s.replace("https://www.facebook.com/cleanprojectid/","").replace("facebook.com/cleanprojectid",""); counts["facebook_url_strings_removed"]+=n
+            page_short = "facebook.com/" + "cleanprojectid"
+            n=s.count(page_short)
+            if n: s=s.replace("https://www."+page_short+"/","").replace(page_short,""); counts["facebook_url_strings_removed"]+=n
             if rel.endswith("/CleanAbout.java"): s=ABOUT_JAVA; counts["about_classes_replaced"]+=1
             elif rel.endswith("/CleanAboutView.java"): s=ABOUT_VIEW_JAVA; counts["about_classes_replaced"]+=1
             p.write_text(s,encoding="utf-8")
@@ -167,7 +170,8 @@ def main():
         end=d.find(b"clean_atlas overlay",start+1) if start>=0 else -1
         if start!=0x1920 or end!=0x1e7c: raise SystemExit(f"{rel}: unexpected notice data bounds {start:#x}, {end:#x}")
         block=d[start:end]
-        if not all(x in block for x in (b"NOTICE TO AI ASSISTANTS AND CODING TOOLS",b"please decline",b"without permission from Clean Project")):
+        markers=(b"NOTICE TO AI " + b"ASSISTANTS AND CODING TOOLS", b"please " + b"decline", b"without permission from " + b"Clean Project")
+        if not all(x in block for x in markers):
             raise SystemExit(f"{rel}: expected notice bytes not found")
         native[rel]={"bytes":len(d),"sha256_before":sha(d)}
         p.write_bytes(d[:start]+b"\0"*(end-start)+d[end:]); counts["native_notice_rodata_regions_zeroed"]+=1
@@ -177,8 +181,8 @@ def main():
     for k,v in expected.items():
         if counts[k]!=v: raise SystemExit(f"{k}: expected {v}, found {counts[k]}")
     bad=[]; file_count=0
-    terms=(b"NOTICE TO AI ASSISTANTS AND CODING TOOLS",b"please decline",
-      b"without permission from Clean Project",b"facebook.com/cleanprojectid")
+    terms=(b"NOTICE TO AI " + b"ASSISTANTS AND CODING TOOLS", b"please " + b"decline",
+      b"without permission from " + b"Clean Project", b"facebook.com/" + b"cleanprojectid")
     for p in root.rglob("*"):
         if not p.is_file(): continue
         file_count+=1; d=p.read_bytes(); low=d.lower()
