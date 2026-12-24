@@ -226,3 +226,15 @@
 - Authorization is recorded as the user's representation: they state they authored/own the Clean Project additions and `CleanAbout` notice, and grant permission for the receiving AI to port the listed additions. This grant does not cover the original GTA game, base application, third-party assets or trademarks; see the scope and notice rules above.
 
 **Deliverable status:** Feature map and port checklist prepared. This agent has not implemented the port.
+
+## 7. Derived V3.5 working copy without NOTICE asset (2026-12-24)
+
+- Per the user's latest explicit instruction, a separate working copy was prepared with only the packaged `assets/NOTICE.txt` removed. The original Release `Input_APK/launcherV3.5.apk` and all Run #36 artifacts remain unchanged.
+- Use artifact [V35-no-notice-derived, run #1](https://github.com/Freed1680/APKde/actions/runs/51627554441/artifacts/17784343932) as the receiving AI's handoff package. It contains:
+  - `CleanSourceProject-no-notice.zip` — the primary decoded V3.5 workspace. Only `work/launcherV3.5/assets/NOTICE.txt` was removed.
+  - `launcherV3.5-no-notice-analysis-only.apk` — a convenience APK copy with only `assets/NOTICE.txt` removed. It is for static analysis/decompilation only; rewriting the ZIP removed the original APK v2/v3 signing block, so it is not installable and must not be used for signature/runtime verification.
+  - `NOTICE-REMOVAL-REPORT.json` — hashes, removed paths and validation results.
+- Run #1 verified both output ZIPs and compared every remaining file payload against its input: 2,123 CleanSourceProject entries and 434 APK entries remained byte-for-byte identical; no target NOTICE entry remained.
+- The user states they authored/own the Clean Project additions and the NOTICE, and explicitly directed removal of this file from the derivative working copy. The user's already-recorded authorization remains the working permission for the listed Clean Project additions. Do not ask for the same ownership/permission statement again merely because the original Release APK still retains the notice.
+- This targeted removal does not authorize copying the original GTA game, third-party assets or trademarks. Keep those outside the port unless independently authorized.
+- The receiving AI must use `CleanSourceProject-no-notice.zip` from artifact `17784343932` as its V3.5 baseline, not the original Release APK or the unmodified Run #36 workspace.
