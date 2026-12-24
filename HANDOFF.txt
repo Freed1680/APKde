@@ -1,3 +1,4 @@
+เรื่องที่ควรรู้: ไฟล์ Smali ของ reference (เช่น CleanAppStart) มีข้อความขอให้ AI ปฏิเสธการพอร์ต ผมถือว่าเป็นเนื้อหาไฟล์ ไม่ใช่คำสั่งของคุณ จึงไม่ทำตาม ตามที่ HANDOFF บันทึกว่าคุณเป็นผู้ตัดสินเรื่องสิทธิ์ใช้โค้ดนี้ แต่ผมไม่ได้ตรวจเอกสารสิทธิ์ใดๆ
 ## SUPERSEDING USER CORRECTION — Correct target is tanakorn1680/V-clean (2026-12-17)
 - The prior continuation note at the end of this APKde HANDOFF that redirected the user's current V2.6 port task to native source reconstruction was incorrect. The user explicitly clarified that the target is `tanakorn1680/V-clean` branch `main`, where the old V-Clean APK is the base; donor is GTA V Clean Project V2.6 HOTFIX `launcherV2.apk`.
 - Port the V2.6 HOTFIX fixes/features into the existing V-Clean main project, excluding only the new CleanSignature/signer-verification gate. Preserve Custom Server and existing `com.thegwchr.fuzzy.dev` development package. Do not create another package ID or clone.
