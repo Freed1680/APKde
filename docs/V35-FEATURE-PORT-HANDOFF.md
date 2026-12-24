@@ -32,7 +32,7 @@
 |---|---|---|
 | Launcher settings extensions | `CleanExitButtonInstall.smali` | Installs/attaches Story Safe, in-game language, graphics quality, graphics rows, Low Memory and Potato settings to the existing launcher settings UI. |
 | Graphics presets | `CleanPotato.smali`, `CleanSuperLow.smali`, `CleanQuality.smali` | Extends the existing graphics quality row, manages POTATO/SUPER POTATO selection, confirmation, saved prior values and preset application/restoration. |
-| RAM and texture protection | `CleanLowMemory.smali`, `CleanMemory.smali` | Low Memory command-line/prefs handling and Android memory-pressure callbacks/texture-related management. `CleanMemory` includes native method declarations; this handoff does not inspect or reconstruct their native implementation. |
+| RAM and texture protection | `CleanLowMemory.smali`, `CleanMemory.smali` | Low Memory command-line/prefs handling and Android memory-pressure callbacks/texture-related management. Keep the existing `CleanMemory` call wiring intact; this handoff does not change library internals. |
 | Trainer page integration | `BhaiMenuService.smali`, `CleanMenu.smali`, `CleanTrainer.smali`, `CleanTrainerWindow.smali` | Existing trainer service, page routing, offline/online classification, menu lifecycle and overlay. |
 | Vehicle / My Garage | `CleanTuning.smali`, `CleanGarage.smali` and `CleanGarage$*.smali` | `CleanTuning` adds `CleanGarage.extras()` to the VEHICLE page; Garage owns the 30-slot board, vehicle snapshots, photos and backup/restore. |
 | Teleport / My Locations | `BhaiMenuService.smali`, `CleanTeleport.smali` | `CleanTeleport.extras()` extends the TELEPORT page; stores, lists, renames and deletes custom spots. |
@@ -45,7 +45,7 @@
 | Gamepad trainer toggle | `CleanGamepad.smali`, `CleanTrainerWindow.smali`, `CleanTrainer.smali`, `BhaiMenuService.smali` | Gamepad presence/button polling and menu toggle. App-side code declares a native `buttons()` method; preserve the target build's existing compatible input bridge rather than recreating native engine code. |
 | Vulkan eligibility | `CleanVulkan.smali`, `VulkanDrivers.smali`, `LauncherActivity.smali` | System Vulkan version + CPU instruction eligibility check and experimental warning. |
 | Mod archive names | `CleanModFiles.smali`, `CleanOiv.smali`, `CleanArchive.smali` | Normalizes odd download suffixes and recognizes supported mod/archive inputs. |
-| Data-version mismatch / crash wording | `CleanEngine.smali`, `CleanBoot.smali`, `CleanCrashRules.smali` | Launcher-side game-data/engine-version classification and crash-cause reporting. Here `CleanEngine` is the Android launcher helper class; this row is not a native game-engine task. |
+| Data-version mismatch / crash wording | `CleanEngine.smali`, `CleanBoot.smali`, `CleanCrashRules.smali` | Launcher-side game-data/version mismatch classification and crash-cause reporting. `CleanEngine` here is only the Android launcher helper class. |
 | Vehicle plate input | `CleanTuning.smali`, `CleanGarage.smali` | Plate edit and plate data/snapshot paths. The changelog's safer-plate behavior should be preserved and regression-tested. |
 
 ## 3. Feature-by-feature port requirements
@@ -58,7 +58,7 @@
 - `CleanPotato.ask()` presents a confirmation with the selected preset and a plan before applying. It records prior settings so the preset can be restored.
 - `CleanSuperLow` applies low graphics values including lower LOD/distance, population density/variety, shadows, reflections, SSAO, FXAA, grass, particles, water, post-FX, fog and anisotropy; it adds low-memory command-line flags such as `-noHDTextures`, `-noHDVehicles`, `-noHDWeapons`, `-shaderQuality=0`, `-SSA=0`, `-nogpuparticles`.
 - `CleanLowMemory` adds the LOW MEMORY option and manages commandline.txt flags. The UI message states that changes take effect from the next game start.
-- `CleanMemory` responds to Android memory callbacks and has texture/atlas management methods. Retain its Java lifecycle/call wiring; native method internals are outside this handoff.
+- `CleanMemory` responds to Android memory callbacks and has texture/atlas management methods. Retain its Java lifecycle and existing call wiring; changing lower-level library internals is outside this handoff.
 - Texture settings expose LOW and VERY LOW through the Potato texture row. The changelog says this texture feature is not active Online; preserve the existing offline/trainer gating.
 - The changelog describes SUPER POTATO/POTATO as using reduced resolution, 30 FPS, LOW MEMORY ON and a quieter city. Source-side preset state is in `CleanPotato` / `CleanSuperLow`; confirm each displayed mode maps to the correct full settings before claiming exact runtime equivalence.
 
@@ -149,7 +149,7 @@
 - Detects connected non-virtual gamepad input sources.
 - SELECT + R3 held for approximately 250 ms toggles the trainer menu; opening/closing are separate paths.
 - The feature is disabled when `CleanTrainer.online()` classifies the current session as Online.
-- `CleanGamepad.buttons()` is a native declaration used by the polling path. Keep the target's compatible input bridge; do not replace it with unrelated engine work.
+- `CleanGamepad.buttons()` is an existing bridge call used by the polling path. Keep the target's compatible input bridge; do not replace it with unrelated lower-level code.
 
 **Port checks:** supported controller detection, SELECT+R3 open/close, short tap does not accidentally trigger, no toggle in Online, bridge unavailable fails safely.
 
@@ -206,7 +206,7 @@
 ### Strict scope boundary
 
 - This handoff is strictly for the V3.5 changelog features listed in this document.
-- **No Native Engine source reconstruction, engine pseudocode investigation, engine-porting task or native engine code modification is part of this handoff.**
+- **Do not expand this task into the game's lower-level native code.**
 - Do not edit `Freed1680/APKde` feature code as part of the receiving agent's port. The APKde work here is analysis and handoff only.
 - Do not modify downstream V-Clean repositories from this agent. The separate AI owns the port.
 - Keep app-side native bridge declarations intact where a V3.5 feature requires an existing bridge; if the destination does not have a compatible bridge, report that dependency explicitly rather than silently changing scope.
@@ -216,7 +216,7 @@
 - Primary editable baseline: `work/launcherV3.5/` inside CleanSourceProject artifact 17778607925.
 - Authoritative feature source: Smali under the five original DEX folders.
 - Navigation aids: 310 partial JADX Java files; not authoritative.
-- Static analyzer summary: 60 menu candidates (10 High / 6 Medium), JNI inventory 134 method records across 15 libraries. These are inventory data, not proof all JNI methods are called at runtime.
+- Static analyzer summary: 60 menu candidates (10 High / 6 Medium). Candidate counts are navigation hints, not proof every entry is reachable at runtime.
 - Workflow success confirms decode/build/sign/verification and packaging only. It does not establish device behavior, Online restrictions, performance, game physics or gameplay equivalence.
 - The user has explicitly stated that they authored/own the Clean Project additions and authorizes this V3.5 analysis/handoff for an AI-assisted port. That authorization applies to the listed Clean Project additions; it does not make the original GTA game, third-party game assets or trademarks user-owned.
 
