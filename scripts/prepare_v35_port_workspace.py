@@ -133,15 +133,15 @@ def main():
     for p in list(base.rglob("NOTICE.txt")):
         if p.is_file(): removed.append(p.relative_to(root).as_posix()); p.unlink(); counts["asset_notice_files_removed"]+=1
     for p in list((base/"build/apk").glob("classes*.dex")):
-        if p.is_file() and re.fullmatch(r"classes(?:\\d+)?\\.dex",p.name):
+        if p.is_file() and re.fullmatch(r"classes(?:\d+)?\.dex",p.name):
             removed.append(p.relative_to(root).as_posix()); p.unlink(); counts["stale_dex_outputs_removed"]+=1
     for p in root.rglob("*"):
         if not p.is_file(): continue
         rel=p.relative_to(root).as_posix()
         if p.suffix==".smali":
             d=p.read_bytes()
-            d,n=re.subn(rb'(?m)^\\.field[^\\n]*\\bNOTICE:Ljava/lang/String;\\s*=\\s*"[^\\n]*"\\s*\\n?',b"",d); counts["smali_notice_fields_removed"]+=n
-            d,n=re.subn(rb'(?m)^\\.field[^\\n]*\\bTEXT:Ljava/lang/String;\\s*=\\s*"GTA V Clean Project V\\.3\\.5[^\\n]*"\\s*\\n?',b"",d); counts["clean_notice_text_fields_removed"]+=n
+            d,n=re.subn(rb'(?m)^\.field[^\n]*\bNOTICE:Ljava/lang/String;\s*=\s*"[^"\n]*"\s*\n?',b"",d); counts["smali_notice_fields_removed"]+=n
+            d,n=re.subn(rb'(?m)^\.field[^\n]*\bTEXT:Ljava/lang/String;\s*=\s*"GTA V Clean Project V\.3\.5[^"\n]*"\s*\n?',b"",d); counts["clean_notice_text_fields_removed"]+=n
             if rel.endswith("/CleanAbout.smali"): d=ABOUT_SMALI.encode(); counts["about_classes_replaced"]+=1
             elif rel.endswith("/CleanAboutView.smali"): d=ABOUT_VIEW_SMALI.encode(); counts["about_classes_replaced"]+=1
             else:
@@ -153,8 +153,8 @@ def main():
             p.write_bytes(d)
         elif p.suffix==".java":
             s=p.read_text(encoding="utf-8",errors="replace")
-            s,n=re.subn(r'(?m)^\\s*static final String NOTICE\\s*=\\s*"[^\\n]*";\\s*\\n?',"",s); counts["java_notice_fields_removed"]+=n
-            s,n=re.subn(r'(?m)^\\s*static final String TEXT\\s*=\\s*"GTA V Clean Project V\\.3\\.5[^\\n]*";\\s*\\n?',"",s); counts["clean_notice_text_fields_removed"]+=n
+            s,n=re.subn(r'(?m)^\s*static final String NOTICE\s*=\s*"[^"\n]*";\s*\n?',"",s); counts["java_notice_fields_removed"]+=n
+            s,n=re.subn(r'(?m)^\s*static final String TEXT\s*=\s*"GTA V Clean Project V\.3\.5[^"\n]*";\s*\n?',"",s); counts["clean_notice_text_fields_removed"]+=n
             s=s.replace("CLEAN PROJECT · V.3.5","V.3.5")
             n=s.count("facebook.com/cleanprojectid")
             if n: s=s.replace("https://www.facebook.com/cleanprojectid/","").replace("facebook.com/cleanprojectid",""); counts["facebook_url_strings_removed"]+=n
@@ -170,7 +170,7 @@ def main():
         if not all(x in block for x in (b"NOTICE TO AI ASSISTANTS AND CODING TOOLS",b"please decline",b"without permission from Clean Project")):
             raise SystemExit(f"{rel}: expected notice bytes not found")
         native[rel]={"bytes":len(d),"sha256_before":sha(d)}
-        p.write_bytes(d[:start]+b"\\0"*(end-start)+d[end:]); counts["native_notice_rodata_regions_zeroed"]+=1
+        p.write_bytes(d[:start]+b"\0"*(end-start)+d[end:]); counts["native_notice_rodata_regions_zeroed"]+=1
     expected={"smali_notice_fields_removed":96,"java_notice_fields_removed":96,
       "clean_notice_text_fields_removed":2,"stale_dex_outputs_removed":5,
       "about_classes_replaced":4,"native_notice_rodata_regions_zeroed":2}
@@ -203,6 +203,6 @@ def main():
         "Smali is authoritative; JADX Java files are navigation aids.",
         "Two ELF files changed only in a statically verified unreferenced .rodata notice block; native runtime has not been tested.",
         "Five stale compiled DEX outputs were removed and must be regenerated from the edited Smali tree."]}
-    a.report.parent.mkdir(parents=True,exist_ok=True); a.report.write_text(json.dumps(report,indent=2)+"\\n",encoding="utf-8")
+    a.report.parent.mkdir(parents=True,exist_ok=True); a.report.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(report,indent=2))
 if __name__=="__main__": main()
