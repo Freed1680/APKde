@@ -1,0 +1,143 @@
+name: Prepare V3.5 working copy without NOTICE asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed Analyze Single APK run containing CleanSourceProject and ModifiedProject-apk"
+        required: true
+        default: "51589266500"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  strip-notice-from-derived-copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download existing V3.5 source artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::source_run_id must be numeric"; exit 1; }
+          mkdir -p incoming/source incoming/apk out
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name CleanSourceProject --dir incoming/source
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name ModifiedProject-apk --dir incoming/apk
+          find incoming -maxdepth 4 -type f -printf '%p (%s bytes)\n'
+
+      - name: Remove only assets/NOTICE.txt from derived working copies
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+
+          source_archives = list(Path("incoming/source").rglob("CleanSourceProject.zip"))
+          apk_files = list(Path("incoming/apk").rglob("ModifiedProject.apk"))
+          if len(source_archives) != 1:
+              raise SystemExit(f"Expected one CleanSourceProject.zip, found {len(source_archives)}")
+          if len(apk_files) != 1:
+              raise SystemExit(f"Expected one ModifiedProject.apk, found {len(apk_files)}")
+
+          def sha256(data: bytes) -> str:
+              return hashlib.sha256(data).hexdigest()
+
+          def strip_entry(src_path: Path, dst_path: Path, target_match, label: str):
+              with ZipFile(src_path, "r") as zin:
+                  matches = [info.filename for info in zin.infolist() if target_match(info.filename)]
+                  if len(matches) != 1:
+                      raise SystemExit(f"{label}: expected exactly one target NOTICE entry, found {matches}")
+                  removed = matches[0]
+                  before_hashes = {
+                      info.filename: sha256(zin.read(info))
+                      for info in zin.infolist()
+                      if info.filename != removed and not info.is_dir()
+                  }
+                  with ZipFile(dst_path, "w") as zout:
+                      zout.comment = zin.comment
+                      for info in zin.infolist():
+                          if info.filename == removed:
+                              continue
+                          zout.writestr(info, zin.read(info))
+              with ZipFile(dst_path, "r") as zout:
+                  bad = zout.testzip()
+                  if bad is not None:
+                      raise SystemExit(f"{label}: output ZIP CRC failure at {bad}")
+                  if any(target_match(name) for name in zout.namelist()):
+                      raise SystemExit(f"{label}: NOTICE entry remains")
+                  after_hashes = {
+                      info.filename: sha256(zout.read(info))
+                      for info in zout.infolist()
+                      if not info.is_dir()
+                  }
+                  if before_hashes != after_hashes:
+                      raise SystemExit(f"{label}: another archive entry changed")
+              return {
+                  "input": str(src_path),
+                  "output": str(dst_path),
+                  "removed_entry": removed,
+                  "entries_preserved_byte_for_byte": len(before_hashes),
+                  "input_sha256": sha256(src_path.read_bytes()),
+                  "output_sha256": sha256(dst_path.read_bytes()),
+                  "output_bytes": dst_path.stat().st_size,
+              }
+
+          source_match = lambda name: (
+              name == "work/launcherV3.5/assets/NOTICE.txt"
+              or name.endswith("/work/launcherV3.5/assets/NOTICE.txt")
+              or name == "launcherV3.5/assets/NOTICE.txt"
+              or name.endswith("/launcherV3.5/assets/NOTICE.txt")
+          )
+          apk_match = lambda name: name == "assets/NOTICE.txt"
+
+          source_result = strip_entry(
+              source_archives[0],
+              Path("out/CleanSourceProject-no-notice.zip"),
+              source_match,
+              "CleanSourceProject",
+          )
+          apk_result = strip_entry(
+              apk_files[0],
+              Path("out/launcherV3.5-no-notice-analysis-only.apk"),
+              apk_match,
+              "ModifiedProject APK",
+          )
+
+          report = {
+              "source_run_id": __import__("os").environ["SOURCE_RUN_ID"],
+              "purpose": "Derived analysis/porting copies; original Release APK and original Actions artifacts are unchanged.",
+              "removed": [
+                  source_result["removed_entry"],
+                  apk_result["removed_entry"],
+              ],
+              "source_workspace": source_result,
+              "apk_copy": apk_result,
+              "signature_warning": (
+                  "The APK archive was rewritten after removing one asset. Its original APK v2/v3 signing block "
+                  "is not preserved, so this copy is for static analysis/decompilation only and is not installable. "
+                  "Use the unchanged original Release APK for signature/runtime verification."
+              ),
+          }
+          Path("out/NOTICE-REMOVAL-REPORT.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload derived copies
+        uses: actions/upload-artifact@v4
+        with:
+          name: V35-no-notice-derived
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
