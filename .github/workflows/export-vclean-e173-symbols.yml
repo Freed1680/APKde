@@ -1,7 +1,8 @@
 name: Export V-Clean e173 with symbols
 
-# Same pipeline as export-vclean-e173.yml, but Ghidra imports the unstripped
-# libgtav.so from launcher.V4.apk (Release Input_APK) under the name e173.bin.
+# Same pipeline as export-vclean-e173.yml, but Ghidra imports e173.bin from
+# launcherV3.5.apk. Code and data stay V3.5; only .symtab/.strtab (function
+# names) come from the unstripped libgtav.so in launcher.V4.apk.
 on:
   workflow_dispatch:
     inputs:
@@ -20,6 +21,8 @@ env:
   SOURCE_REPOSITORY: tanakorn1680/V-clean
   APK_URL: https://github.com/Freed1680/APKde/releases/download/Input_APK/launcher.V4.apk
   LIB_SHA256: d033400197c52d7baeafadea0097baca63786a44cd313a0068d7fda54b9ef5bf
+  ENGINE_APK_URL: https://github.com/Freed1680/APKde/releases/download/Input_APK/launcherV3.5.apk
+  ENGINE_SHA256: 37596c025e961cb5f50c3564751d2e52f65260a5e8ba4e4e36b1ace4ac8819d5
 
 jobs:
   plan:
@@ -51,29 +54,47 @@ jobs:
         uses: ./vclean/.github/actions/setup-ghidra
         with:
           github-token: ${{ github.token }}
-      - name: Fetch unstripped libgtav.so and check it matches e173.bin
+      - name: Build V3.5 e173.bin with the V4 function names
         shell: bash
         run: |
           set -euo pipefail
-          curl -sfL -o launcher.apk "$APK_URL"
           mkdir -p input
-          unzip -p launcher.apk lib/arm64-v8a/libgtav.so > input/e173.bin
-          echo "$LIB_SHA256  input/e173.bin" | sha256sum -c -
-          text_hash() {
-            local off size
-            read -r off size < <(readelf -SW "$1" | awk '/ \.text /{sub(/.*\.text +PROGBITS +/, ""); print $2, $3; exit}')
-            dd if="$1" iflag=skip_bytes,count_bytes skip=$((16#$off)) count=$((16#$size)) status=none | sha256sum | awk '{print $1}'
-          }
-          a=$(text_hash input/e173.bin)
-          b=$(text_hash vclean/work/launcher/assets/engine/e173.bin)
-          echo "text libgtav=$a e173=$b"
-          [ "$a" = "$b" ] || { echo "::error::.text differs between libgtav.so and e173.bin"; exit 1; }
+          curl -sfL -o v35.apk "$ENGINE_APK_URL"
+          unzip -p v35.apk assets/engine/e173.bin > engine.bin
+          echo "$ENGINE_SHA256  engine.bin" | sha256sum -c -
+          curl -sfL -o v4.apk "$APK_URL"
+          unzip -p v4.apk lib/arm64-v8a/libgtav.so > names.so
+          echo "$LIB_SHA256  names.so" | sha256sum -c -
+          cat > addsym.py <<'EOF'
+          import struct,sys
+          base,names,out=sys.argv[1:]
+          def load(p):
+              d=bytearray(open(p,'rb').read())
+              off,=struct.unpack_from('<Q',d,0x28); es,n,si=struct.unpack_from('<HHH',d,0x3a)
+              S=[list(struct.unpack_from('<IIQQQQIIQQ',d,off+i*es)) for i in range(n)]
+              st=S[si][4]
+              nm=[bytes(d[st+s[0]:d.index(b'\0',st+s[0])]).decode() for s in S]
+              return d,off,es,S,nm
+          a,off,es,A,an=load(base); b,_,_,B,bn=load(names)
+          alloc=lambda S,n:[(n[i],s[3],s[5]) for i,s in enumerate(S) if s[2]&2]
+          assert alloc(A,an)==alloc(B,bn),'section layout differs'
+          assert an==bn,'section order differs'
+          for sec in ('.symtab','.strtab'):
+              i=an.index(sec); s=B[i]
+              while len(a)%8: a.append(0)
+              A[i][4]=len(a); A[i][5]=s[5]; A[i][7]=s[7]
+              a+=b[s[4]:s[4]+s[5]]
+              struct.pack_into('<IIQQQQIIQQ',a,off+i*es,*A[i])
+          open(out,'wb').write(a)
+          EOF
+          python3 addsym.py engine.bin names.so input/e173.bin
+          echo "function symbols: $(readelf -W -s input/e173.bin | awk '$4=="FUNC"&&$7!="UND"' | wc -l)"
       - name: Restore analyzed Ghidra database
         id: dbcache
         uses: actions/cache/restore@v4
         with:
           path: ghidra-projects
-          key: vclean-ghidra-db-e173-sym-${{ env.LIB_SHA256 }}-g12.2-v1
+          key: vclean-ghidra-db-e173-sym-${{ env.ENGINE_SHA256 }}-g12.2-v1
       - name: Import and analyze (only on cache miss)
         id: analyze_db
         if: steps.dbcache.outputs.cache-hit != 'true'
@@ -93,7 +114,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ghidra-projects
-          key: vclean-ghidra-db-e173-sym-${{ env.LIB_SHA256 }}-g12.2-v1
+          key: vclean-ghidra-db-e173-sym-${{ env.ENGINE_SHA256 }}-g12.2-v1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -126,7 +147,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ghidra-projects
-          key: vclean-ghidra-db-e173-sym-${{ env.LIB_SHA256 }}-g12.2-v1
+          key: vclean-ghidra-db-e173-sym-${{ env.ENGINE_SHA256 }}-g12.2-v1
           fail-on-cache-miss: true
       - name: Decompile this shard
         shell: bash
